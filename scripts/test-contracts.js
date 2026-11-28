@@ -40,7 +40,8 @@ function t(name, fn) {
 const section = (s) => console.log('\n' + s);
 const assert = require('assert');
 
-const mainSrc = read('main/main.js');
+const MAIN_FILES = ['main/orb-controller.js', 'main/main.js', 'main/ipc-handlers.js'];
+const mainSrc = MAIN_FILES.map(read).join('\n');
 const preloadSrc = read('preload/preload.js');
 const KB_APP_FILES = [
   'renderer/kanban-core.js',
