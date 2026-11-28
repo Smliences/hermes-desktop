@@ -1,0 +1,281 @@
+/* ══════════════════════════════════════════════════════════════════════
+   Claude Code 组件细化层
+   原则：只覆盖 color / background / border / radius / shadow / font / 状态反馈，
+   不触碰任何 width / height / margin / padding / zoom / transform / flex 度量，
+   因此侧栏对齐、logo 位置、拖拽宽度等已定稿的像素全部保持原样。
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. 基础：暖纸底、衬线标题、陶土选区、键盘焦点、暖调滚动条 ── */
+::selection { background: color-mix(in srgb, var(--accent) 26%, transparent); color: var(--text); }
+.sb-wordmark { font-family: var(--serif); font-weight: 600; letter-spacing: -.01em; }
+.pp-title, .pp-detail-title, .set-title, .gw-hero-state, .pv-empty-title,
+.md h1, .md h2, .md h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -.01em; }
+.md h1, .md h2, .md h3 { color: var(--text); }
+/* Claude 用发丝描边而非投影分层；浮层保留极轻投影即可 */
+#frame, #main, .subpage { background: var(--canvas); }
+#iconrail, #sidebar, #rail, .set-nav { background: var(--sidebar-fill); }
+#iconrail, #sidebar, .set-nav, .sb-bottom, .set-body, .set-foot, .rail-head {
+  border-color: var(--line);
+}
+/* 键盘可达性：全局统一陶土焦点环，WCAG AA 可见焦点 */
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible,
+[tabindex]:focus-visible, .cat-card:focus-visible, .mk-card:focus-visible,
+#session-list li:focus-visible, .tool-row:focus-visible {
+  outline: 2px solid var(--blue); outline-offset: 2px; border-radius: var(--r-sm);
+}
+/* 输入占位符此前过浅，提升到 ≥ 4.5:1 */
+input::placeholder, textarea::placeholder { color: var(--text-3); opacity: 1; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 16%, transparent); }
+::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--text) 28%, transparent); }
+button:active:not(:disabled) { filter: brightness(.96); }
+
+/* ── 2. 侧栏：选中态陶土竖条、入口常显、hover 更明确 ── */
+#sidebar, #iconrail { border-right-color: var(--line); }
+.ir-btn, .sb-hbtn, .main-ibtn, .sb-gear, .pp-icon-btn { color: var(--text-3); }
+.ir-btn:hover, .sb-hbtn:hover, .main-ibtn:hover, .sb-gear:hover, .pp-icon-btn:hover,
+.sb-item:hover, .set-nav-item:hover { background: var(--nav-hover); color: var(--text); }
+.main-ibtn.on { background: var(--blue-soft); color: var(--blue); }
+.sb-item.active, .sb-item.on { background: var(--nav-active); color: var(--text); }
+.new-session-btn {
+  background: var(--text); color: var(--canvas);
+  border: 1px solid var(--text); font-weight: 500;
+}
+.new-session-btn:hover { background: color-mix(in srgb, var(--text) 85%, var(--canvas)); border-color: color-mix(in srgb, var(--text) 85%, var(--canvas)); }
+[data-theme="dark"] .new-session-btn { background: var(--text); color: #1a1a18; }
+[data-theme="dark"] .new-session-btn:hover { background: #e8e4d8; }
+.sb-pill { color: var(--text-3); font-family: var(--mono); }
+#session-search { background: var(--fill-2); color: var(--text); }
+#session-search:focus { background: var(--canvas); box-shadow: 0 0 0 1px var(--line-2); }
+#session-list li.active {
+  background: var(--blue-soft); color: var(--text);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+#session-list li.active .s-title { font-weight: 500; }
+#session-list mark { background: color-mix(in srgb, var(--yellow) 34%, transparent); }
+/* 交互修复：搜索/空间管理入口此前完全隐藏，触控与键盘用户无法发现 */
+/* 交互修复：⋯ 菜单常显，且不再用 display:none 抽掉时间字段造成 hover 跳动 */
+#session-list .s-actions { opacity: .42; transition: opacity .14s; }
+#session-list li:hover .s-actions, #session-list .s-actions:focus-within { opacity: 1; }
+#session-list li:hover .s-meta { display: block; }
+.storage-pop, .session-menu, .palette-box, .settings-box, .pf-menu {
+  background: var(--canvas); border-color: var(--line-2); box-shadow: var(--elev);
+}
+.storage-grid div { background: var(--fill-2); }
+.storage-copy { color: var(--blue); }
+/* 拖拽手柄：此前只有一条透明线，hover 才出现且是灰色，改为陶土细线 */
+#sb-resize:hover::after, body.resizing #sb-resize::after { background: var(--accent); }
+
+/* ── 3. 顶栏 / 页签 / 主按钮 ── */
+.vt.active { color: var(--text); }
+.vt.active::after { background: var(--accent); }
+/* 交互修复：页签命中区此前只有文字高度，用伪元素向外扩展不改变任何布局 */
+.vt::before { content: ''; position: absolute; inset: -9px -7px; }
+.badge { border-color: var(--line-2); color: var(--text-3); }
+.pp-add {
+  background: var(--text); color: var(--canvas);
+  border: 1px solid var(--text);
+}
+.pp-add:hover { background: color-mix(in srgb, var(--text) 85%, var(--canvas)); border-color: color-mix(in srgb, var(--text) 85%, var(--canvas)); opacity: 1; }
+/* 组合按钮：主按钮右侧不描边、不圆角，caret 接左侧分隔线，避免出现双边框与中间凹陷 */
+.pp-add-wrap .pp-add-main { border-right: none; border-radius: var(--r-sm) 0 0 var(--r-sm); }
+.pp-add-wrap .pp-add-caret {
+  border-left-color: color-mix(in srgb, var(--canvas) 30%, transparent);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+}
+.pp-save.dirty { background: var(--blue); color: var(--on-blue); }
+.pp-save, .set-cancel, .gw-btn, .mk-btn, .pv-btn, .pv-icon, .set-select,
+.set-provider-edit, .set-add-provider, .pf-card-btn, .set-input, .pp-input {
+  border-color: var(--line-2); background: var(--canvas); color: var(--text);
+}
+.pp-save.dirty:hover, .mk-btn.primary, .mk-go {
+  background: var(--blue); border-color: var(--blue); color: var(--on-blue);
+}
+.set-cancel:hover, .gw-btn:hover, .mk-btn:hover, .pv-btn:hover, .pv-icon:hover,
+.set-select:hover, .set-provider-edit:hover, .set-add-provider:hover,
+.pf-card-btn:hover { background: var(--fill-2); }
+.set-head .pp-add { background: transparent; color: var(--text); border-color: var(--line-2); }
+.set-head .pp-add:hover { background: var(--fill-2); }
+.pp-input:focus, .set-input:focus, #gw-search:focus, #mk-query:focus,
+.pp-search-wrap input:focus, #pv-path:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.s-rename-input { border-color: var(--blue); background: var(--canvas); color: var(--text); }
+.pp-menu, #chip-menu, .set-menu { background: var(--canvas); border-color: var(--line-2); box-shadow: var(--elev); }
+.pp-menu button:hover, .set-menu button:hover, .wb-menu-row:hover, .session-menu button:hover { background: var(--fill-2); }
+.wb-menu-check, .set-menu button.active { color: var(--blue); }
+.wb-menu-tag { background: var(--fill-3); color: var(--text-3); }
+
+/* ── 4. 消息流 / Markdown：冷调蓝气泡（dsh 同款，无描边）、发丝描边代码块、衬线小标题 ── */
+.msg-user .bubble {
+  background: var(--bubble); border: none;
+  border-radius: 16px; color: var(--text);
+}
+.turn-name { font-family: var(--serif); font-size: 14px; font-weight: 600; }
+/* 行高跟着正文色号走：dsh 是 calc(22px + 每级 4px)，16px 字 ≈ 26px 行高 */
+.msg-assistant .content, .md p { line-height: calc(var(--msg-font-size) * 1.625); }
+.md a, .md-code-copy:hover { color: var(--blue); }
+.md code { background: var(--fill-2); color: var(--text); }
+.md pre { background: var(--fill-2); color: var(--text-2); }
+.md blockquote { border-left-color: var(--accent); color: var(--text-2); }
+.md hr { border-top-color: var(--line-2); }
+.md .cursor { background: var(--accent); }
+.md-code { border-color: var(--line-2); background: var(--canvas); }
+.md-code-head { background: var(--fill-2); border-bottom-color: var(--line); }
+.md-code pre code, .tool-detail { color: var(--text-2); }
+.md-table-wrap { border-color: var(--line-2); }
+.md-table th, .md-table td { border-color: var(--line); }
+.md-table th { background: var(--fill-2); color: var(--text); }
+.md-table td { color: var(--text-2); }
+.md-table tbody tr:hover td { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.md-img, .md-img-fallback { border-color: var(--line-2); }
+.md-img-fallback:hover { color: var(--blue); border-color: var(--blue); }
+.md-details { border-color: var(--line-2); }
+.tool-detail { background: var(--fill-2); }
+/* 运行中的图标必须与 --red 分得开：--blue 是陶土橙，和失败同色系，这里用赭黄 */
+.tool-row.running .ticon { color: var(--yellow); }
+.spin { color: var(--blue); }
+.tool-row.error .ticon, .tool-detail pre.err-text, .error-card .e-title, .msg-error .content { color: var(--red); }
+.error-card { border-color: color-mix(in srgb, var(--red) 32%, transparent); }
+.error-card .e-dot { background: var(--red); }
+.error-card .e-badge { color: var(--red); background: var(--red-soft); }
+.msg-foot { color: var(--text-3); }
+
+/* ── 5. Composer / 状态条 ── */
+#composer {
+  border-color: var(--line-2); border-radius: var(--r-2xl);
+  background: var(--canvas);
+}
+[data-theme="dark"] #composer {
+  background: color-mix(in srgb, var(--fill-2) 55%, var(--canvas));
+}
+#composer:focus-within {
+  border-color: color-mix(in srgb, var(--text) 34%, var(--line-2));
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--n-1000) 6%, transparent),
+              0 12px 32px color-mix(in srgb, var(--n-1000) 8%, transparent),
+              0 0 0 3px color-mix(in srgb, var(--text) 8%, transparent);
+}
+.cr-btn { color: var(--text-2); }
+.cr-btn:hover { background: var(--fill-2); color: var(--text); }
+#chip-yolo.on { color: var(--yellow); }
+.chip { background: var(--fill-2); color: var(--text-2); }
+/* 空输入=暖灰软键，有内容=实心墨黑（与左侧「+ 新会话」呼应，深色主题自动反转成暖白底深字） */
+.send-btn { background: var(--fill-2); color: var(--text-3); }
+.send-btn:hover { background: var(--fill-3); color: var(--text-2); }
+.send-btn.ready { background: var(--text); color: var(--canvas); }
+.send-btn.ready:hover { background: color-mix(in srgb, var(--text) 84%, var(--canvas)); color: var(--canvas); }
+.stop-btn { background: var(--fill-3); color: var(--text-2); }
+#status-strip { color: var(--text-3); }
+#st-model { color: var(--text-2); }
+#st-tps { color: var(--text-3); }
+#st-ctx.hot { color: var(--yellow); }
+
+/* ── 6. 卡片页：插件 / 技能 / 市场 / 消息平台 / 设置 / Profile ── */
+.subpage { animation: page-in .16s ease-out; }
+@keyframes page-in { from { opacity: .5; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+.gw-hero { background: var(--fill-2); border-color: var(--line-2); }
+.gw-live { background: var(--line-2); }
+.gw-live.on { background: var(--green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 18%, transparent); }
+.gw-stat, .gw-card, .gw-prof-card, .gw-empty, .gw-grid > * { border-color: var(--line); }
+.gw-stat b { font-family: var(--serif); font-weight: 600; }
+.gw-card:hover, .mk-card:hover, .cat-card:hover, .set-provider:hover,
+.set-card:hover, .pp-row:hover { border-color: var(--line-2); }
+.gw-card { background: var(--canvas); }
+.gw-card-actions button:hover { color: var(--blue); }
+.gw-badge.ok { color: var(--green); background: color-mix(in srgb, var(--green) 11%, transparent); border-color: color-mix(in srgb, var(--green) 30%, transparent); }
+.gw-badge.part { color: var(--yellow); background: color-mix(in srgb, var(--yellow) 12%, transparent); border-color: color-mix(in srgb, var(--yellow) 30%, transparent); }
+.gw-badge.off { color: var(--red); background: var(--red-soft); border-color: color-mix(in srgb, var(--red) 26%, transparent); }
+.gw-env-keys code.present { background: color-mix(in srgb, var(--green) 11%, transparent); color: var(--green); }
+.gw-prof-card.current { border-color: var(--accent); background: var(--blue-soft); }
+.gw-prof-badge { background: var(--blue); }
+.gw-prof-badge.dim { background: var(--fill-3); color: var(--text-3); }
+.gw-profiles-note, .gw-footnote { color: var(--text-3); }
+#gateway-page .pp-sub code, .gw-footnote code, .pp-sub code,
+.storage-tip code, .pf-note code, .mk-detail code, .cat-foot code {
+  background: var(--fill-2); color: var(--text-2); border: 1px solid var(--line);
+}
+.gw-btn:disabled, .mk-btn:disabled, .mk-go:disabled { opacity: .45; }
+.pp-filters, .rail-tabs { background: var(--fill-2); }
+.pp-filters button.on { background: var(--canvas); color: var(--text); box-shadow: none; border: 1px solid var(--line); }
+.pp-filters button:hover { color: var(--text); }
+.cat-card, .mk-card, .pf-card {
+  background: var(--canvas); border-color: var(--line);
+}
+.cat-card:hover, .mk-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+  box-shadow: none;
+}
+.cat-card.off { opacity: .62; }
+.cat-badge.ok { color: var(--green); background: color-mix(in srgb, var(--green) 11%, transparent); border-color: color-mix(in srgb, var(--green) 28%, transparent); }
+.cat-badge.off { color: var(--text-3); background: var(--fill-2); border-color: var(--line-2); }
+.cat-tag, .mk-trust { border-color: var(--line-2); color: var(--text-3); }
+.cat-card.expanded .cat-foot span { color: var(--blue); }
+.cat-group-label span { background: var(--fill-2); color: var(--text-3); }
+.cat-ico { border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent); }
+.mk-ico, .gw-card-ico { color: var(--blue); }
+/* --blue 压在 --fill-3 上浅色仅 4.30:1；换 --fill-2 后 4.70:1 达 AA，且保留陶土点缀 */
+.mk-ico { background: var(--fill-2); }
+.mk-tabs { border-bottom-color: var(--line); }
+.mk-tab.active { color: var(--text); border-bottom-color: var(--accent); font-weight: 500; }
+.mk-chip:hover { background: var(--fill-2); color: var(--text); }
+.mk-status.busy { color: var(--blue); }
+.mk-status.err, .mk-btn.danger { color: var(--red); }
+.mk-trust.safe, .mk-installed { background: var(--blue-soft); color: var(--blue); border-color: transparent; }
+.mk-actions, .mk-detail { border-top-color: var(--line); }
+.mk-confirm { background: var(--fill-2); border-color: var(--line-2); }
+.mk-empty, .mk-error { border-color: var(--line-2); color: var(--text-3); }
+.mk-error { border-color: color-mix(in srgb, var(--red) 30%, transparent); background: var(--red-soft); color: var(--red); }
+.mk-skel { background: var(--fill-2); border-color: var(--line); }
+.mk-skel span { background: var(--fill-3); }
+.plg-switch { background: var(--fill-3); }
+.plg-switch::after { background: var(--canvas); box-shadow: 0 1px 2px #14141333; }
+.plg-switch.on { background: var(--blue); }
+/* 交互修复：开关点击热区向外扩展 8px，不改变视觉尺寸与布局 */
+.plg-switch::before { content: ''; position: absolute; inset: -8px; }
+.set-card.active { border-color: var(--accent); background: var(--blue-soft); }
+.set-provider-dot { background: var(--green); }
+.set-nav-item.active { background: var(--blue-soft); color: var(--blue); box-shadow: inset 2px 0 0 var(--accent); }
+.set-row { border-bottom-color: var(--line); }
+.set-stepper { background: var(--fill-2); }
+.pf-chip { background: color-mix(in srgb, var(--canvas) 72%, var(--fill-2)); border-color: var(--line); color: var(--text-2); }
+.pf-chip:hover { background: var(--canvas); border-color: var(--line-2); color: var(--text); }
+.pf-chip.open, .pf-chip[aria-expanded="true"] { background: var(--canvas); border-color: var(--accent); color: var(--text); }
+.pf-dot { background: var(--green); }
+.pf-dot.muted { background: transparent; border-color: var(--line-2); }
+.pf-menu { background: var(--canvas); border-color: var(--line-2); box-shadow: var(--elev); }
+.pf-menu-item:hover { background: var(--fill-2); }
+.pf-menu-item.is-current { background: var(--blue-soft); }
+.pf-menu-item .pf-mi-tag, .pf-badge { color: var(--blue); border-color: var(--blue); }
+.pf-card.active { border-color: var(--accent); background: var(--blue-soft); }
+.pf-note { border-left-color: var(--accent); }
+.pf-badge { border: 1px solid var(--blue); }
+
+/* ── 7. 右侧 rail / 预览 / 终端 ── */
+.rail-head { border-bottom-color: var(--line); }
+.rail-tabs .rt.active { background: var(--canvas); color: var(--text); box-shadow: none; border: 1px solid var(--line); }
+.pv-stage { background: var(--canvas); }
+#pv-frame { background: #fff; } /* 预览网页保持白底，阶段容器跟随主题 */
+.pv-empty { background: var(--sidebar-fill); }
+.pv-empty-ico { background: var(--fill-2); color: var(--blue); }
+.pv-state.err, .pv-state.err:hover { color: var(--red); }
+.pv-auto input, input[type="checkbox"] { accent-color: var(--blue); }
+/* 卡片已改成单列密排行（无卡面、无描边），不再需要深色主题的不透明底 */
+
+/* ── 8. 浮层 / 遮罩 / Toast ── */
+/* 遮罩统一在此收口：不用 backdrop-filter（全屏模糊实测让关闭慢 220ms），
+   改用略深的半透明填补失去的层级感，与 .kb-modal-mask 同款配方。 */
+.palette { background: color-mix(in srgb, var(--n-1000) 32%, transparent); }
+.palette-box, .settings-box { animation: pop-in .14s ease-out; }
+@keyframes pop-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+#palette-input { border-bottom-color: var(--line); }
+#palette-list li.sel, #palette-list li:hover { background: var(--fill-2); }
+#toast { background: var(--text); color: var(--canvas); box-shadow: var(--elev); }
+
+/* ── 9. 骨架屏：暖色微光，去掉冷灰渐变 ── */
+.skel-ava, .skel-line {
+  background: linear-gradient(100deg, var(--fill-2) 30%, var(--fill-3) 50%, var(--fill-2) 70%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+}

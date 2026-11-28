@@ -60,10 +60,17 @@ const appSrc = [
   ...KB_APP_FILES,
 ].map(read).join('\n');
 const htmlSrc = read('renderer/index.html');
-const cssSrc = [
+const CSS_FILES = [
   'renderer/styles.css',
-  ...readTree('renderer/styles', '.css'),
-].map(read).join('\n');
+  'renderer/styles/chat.css',
+  'renderer/styles/rail.css',
+  'renderer/styles/pages.css',
+  'renderer/styles/claude-theme.css',
+  'renderer/styles/enhancements.css',
+  'renderer/styles/kanban.css',
+  'renderer/styles/settings-ops.css',
+];
+const cssSrc = CSS_FILES.map(read).join('\n');
 const sessSrc = read('main/services/hermes-sessions.js');
 
 section('1. IPC 契约：main ↔ preload ↔ renderer');
@@ -143,6 +150,10 @@ t(`${jsFiles.length} 个 JS 文件全部通过 node --check`, () => {
 });
 t('CSS 花括号平衡', () => {
   assert.strictEqual((cssSrc.match(/\{/g) || []).length, (cssSrc.match(/\}/g) || []).length);
+  for (const f of readTree('renderer/styles', '.css')) {
+    assert.ok(CSS_FILES.includes(f), 'CSS_FILES 漏收样式文件：' + f);
+    assert.ok(htmlSrc.includes(`href="${f.replace(/^renderer\//, '')}"`), 'index.html 未挂载样式：' + f);
+  }
 });
 t('亮/深两主题都定义了 --on-blue 与四级文字色', () => {
   assert.strictEqual((cssSrc.match(/--on-blue:/g) || []).length, 2, '--on-blue 应在 :root 与 [data-theme="dark"] 各定义一次');

@@ -1,0 +1,622 @@
+/* ══════════ 消息流（dsh 版式：无头像头，正文顶格，底部一行元信息） ══════════ */
+/* 每条消息是纵向 flex：正文/气泡在上，信息行紧随其下。
+   曾经让信息行 absolute 脱离流，结果它悬在两条消息正中间（离上一条 32px、离下一条 14px），
+   看着像属于下一条。回到流内后 padding-top 6px 就精确贴住消息底边。 */
+.msg { min-width: 0; display: flex; flex-direction: column; }
+.msg-user { align-items: flex-end; margin: 22px 0 0; }
+.msg-user:first-child { margin-top: 8px; }
+.msg-user .avatar { display: none; }
+.msg-user .bubble {
+  /* dsh 实测（2x 截图逐行量左缘拟合）：圆角 16px、单行气泡高 45~46px
+     → padding 10px 16px + 行高 26px。文字与助手正文同字号（dsh 走 --dsh-content-font-size）。 */
+  background: var(--bubble); border-radius: 16px; padding: 10px 16px;
+  border: 1px solid color-mix(in srgb, var(--text) 6%, transparent);
+  white-space: pre-wrap; word-break: break-word; max-width: 76%;
+  font-size: var(--msg-font-size); line-height: 26px;
+  color: var(--text);
+}
+.msg-assistant { align-items: stretch; margin: 10px 0 0; }
+/* 轮次摘要行：dsh 的「已完成，用时 33 秒 · ⌁ x tok/s」压在正文上方，
+   下方紧跟一条整列发丝横线（dsh 实测：行底 8px → 1px 线 → 12px → 正文）。
+   用户 2026-11-11 曾要求挪到底部信息行，随即改回上方 —— 以「上方」为准。 */
+.turn-meta {
+  display: flex; align-items: center; gap: 6px;
+  padding: 0 0 8px; margin: 2px 0 12px;
+  border-bottom: 1px solid var(--meta-line);
+  font-size: var(--fs-sm); line-height: 22px;
+  color: var(--meta-fg); font-variant-numeric: tabular-nums;
+}
+/* 轮次头：dsh a-head 规格（小标 + 名字） */
+.turn-head { display: flex; align-items: center; gap: 7px; margin-bottom: 7px; }
+.turn-avatar { width: 18px; height: 18px; border-radius: 5px; object-fit: cover; }
+.turn-name { font-size: 13px; font-weight: 500; color: var(--text); }
+.msg-assistant .content { min-width: 0; font-size: 14px; line-height: 24px; color: var(--text); }
+.msg-error .content { color: var(--red); font-size: 13px; }
+
+/* Markdown：段距/标题/代码字号全部按 dsh 的 16px 正文比例（实测段距 16px、h2 22px） */
+.md p { margin: 0 0 16px; white-space: pre-wrap; word-break: break-word; }
+.md p:last-child { margin-bottom: 0; }
+.md h1, .md h2, .md h3 { font-weight: 600; letter-spacing: -.15px; }
+.md h1 { font-size: 1.5em; margin: 22px 0 12px; }
+.md h2 { font-size: 1.375em; margin: 20px 0 10px; }
+.md h3 { font-size: 1.125em; margin: 16px 0 8px; }
+.md code { background: var(--fill-2); border-radius: var(--r-xs); padding: 1px 5px; font-size: 0.875em; font-family: var(--mono); }
+.md pre {
+  background: var(--fill-2); border: none; border-radius: var(--r-sm);
+  padding: 12px 14px; overflow-x: auto; margin: 0 0 16px;
+  font: 400 12.5px/20px var(--mono); color: var(--text-2);
+}
+.md pre code { background: none; padding: 0; }
+.md ul, .md ol { margin: 0 0 16px; padding-left: 24px; }
+.md ul { list-style: disc; }
+.md ol { list-style: decimal; }
+.md li { margin: 2px 0; padding-left: 2px; }
+.md blockquote { border-left: 2px solid var(--line-2); padding-left: 12px; color: var(--text-2); margin: 0 0 16px; }
+.md hr { border: none; border-top: 1px solid var(--line-2); margin: 16px 0; }
+.md a { color: var(--blue); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--text) 32%, transparent); text-underline-offset: 3px; }
+.md a:hover { text-decoration-color: var(--text); }
+.md .cursor { display: inline-block; width: 7px; height: 15px; background: var(--blue); vertical-align: -2px; animation: blink .9s step-end infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* 代码块：语言标签 / 行数 / 复制按钮，长行横向滚动 */
+.md-code { border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; margin: 0 0 12px; background: var(--canvas); }
+.md-code-head {
+  display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px 0 11px;
+  border-bottom: 1px solid var(--line); background: var(--fill-2);
+}
+.md-code-lang { font: 500 10.5px/1 var(--mono); color: var(--text-2); }
+.md-code-lines { font: 400 10.5px/1 var(--mono); color: var(--caption); }
+.md-code-copy { margin-left: auto; font-size: 11px; color: var(--text-3); padding: 3px 8px; border-radius: 5px; }
+.md-code-copy:hover { background: var(--fill-3); color: var(--text); }
+.md-code pre {
+  margin: 0; border-radius: 0; background: transparent; padding: 10px 12px;
+  white-space: pre; overflow-x: auto; line-height: 18px;
+}
+.md-code pre code { background: none; padding: 0; color: var(--text-2); }
+
+/* 表格：可横向滚动，表头浅底，避免宽表撑破聊天列 */
+.md-table-wrap { max-width: 100%; overflow-x: auto; margin: 0 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.md-table { width: 100%; border-collapse: collapse; font-size: 12.5px; line-height: 1.6; }
+.md-table th, .md-table td { padding: 7px 12px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); vertical-align: top; }
+.md-table th:last-child, .md-table td:last-child { border-right: none; }
+.md-table tbody tr:last-child td { border-bottom: none; }
+.md-table th { background: var(--fill-2); font-weight: 600; color: var(--text-2); white-space: nowrap; }
+.md-table td { color: var(--text-2); }
+.md-table tbody tr:hover td { background: color-mix(in srgb, var(--blue) 3%, transparent); }
+.md-table code { font-size: 11.5px; }
+
+/* 消息内图片（仅 http/https/data:image，由 renderInline 白名单保证） */
+.md-img {
+  display: block; width: auto; max-width: 100%; max-height: 420px; margin: 8px 0;
+  border: 1px solid var(--line); border-radius: var(--r-sm); object-fit: contain;
+}
+.md-img-fallback {
+  display: inline-flex; align-items: center; gap: 5px; margin: 6px 0;
+  font-size: 12px; color: var(--text-3); text-decoration: none;
+  border: 1px dashed var(--line-2); border-radius: var(--r-sm); padding: 5px 9px;
+}
+.md-img-fallback:hover { color: var(--blue); border-color: var(--blue); }
+
+/* 「响应中」状态行 */
+.typing-msg { margin: 2px 0 10px; }
+.status-line {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 12.5px; line-height: 18px; color: var(--text-3); padding: 2px 0;
+}
+.typing-msg .t-status { font-size: 12.5px; color: var(--text-2); }
+.typing-msg .t-elapsed { font-size: 12px; line-height: 18px; color: var(--caption); font-family: var(--mono); }
+
+/* <details> 统计折叠块 */
+.md-details { border: 1px solid var(--line-2); border-radius: var(--r-sm); padding: 6px 12px; margin: 8px 0; background: transparent; }
+.md-details summary { cursor: pointer; font: 400 11px/1 var(--mono); color: var(--caption); user-select: none; }
+.md-details-body { font-size: 12px; color: var(--text-3); padding: 6px 0 2px; white-space: pre-wrap; word-break: break-word; }
+
+/* ══════════ 工具调用 ══════════
+   照抄 WorkBuddy 的 single-line-tool-header（解包看过 renderer/assets/src-*.css）：
+   一行五段 · gap 8px · min-height 1.75em · 字号 = 正文 · 行距 1.75 · 行间 12px。
+   WB 自己的取值是 icon 14 / 字号 14 / 箭头 16 / min-height 25 —— 全部相对字号，
+   所以这里用 em 派生（icon 1em、箭头 1.14em），换字号不跑比例。
+   状态词、对象、次要信息三段各自一档颜色：状态词最弱、对象可读、增删行数上绿下红。
+   运行中的状态词走渐变扫光（background-clip:text + 2.2s 往复），这是 WB 的做法，
+   不是转圈图标 —— 扫光在原地闪，行高不会跳。
+   折叠只切 .card-content.hidden；箭头默认朝右（rotate(-90deg)），展开转正。 */
+.tool-stream { display: flex; flex-direction: column; margin: 4px 0 0; min-width: 0; }
+/* 行间距 12px：WB 的 .cb-task-tool-item{margin-bottom:12px}。实测也是这个数 ——
+   顶层行 14×1.75=24.5 → min-height 25 + 容器 padding-bottom 2 + 12 = 39（截图量到 38.5），
+   子行 13×1.5=19.5 + 12 = 31.5（量到 32）。两条独立路径都对上，不是估的。 */
+.tool-item { min-width: 0; margin-bottom: 12px; }
+/* 顶层单步工具：轻量卡片态（hover 浮起、展开/运行/失败时给发丝描边，与 .step-group 同语言） */
+.tool-stream > .tool-item {
+  border: 1px solid transparent; border-radius: var(--r-md);
+  padding: 2px 6px; margin: 0 -6px 10px;
+  transition: border-color .15s, background-color .15s;
+}
+.tool-stream > .tool-item:hover {
+  background: color-mix(in srgb, var(--fill-2) 55%, transparent);
+}
+.tool-stream > .tool-item.open {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--fill-2) 42%, var(--canvas));
+  padding: 5px 8px 8px; margin: 0 -8px 12px;
+}
+.tool-stream > .tool-item.open:has(> .tool-row.error) {
+  border-color: color-mix(in srgb, var(--red) 32%, var(--line));
+  background: color-mix(in srgb, var(--red-soft) 35%, var(--canvas));
+}
+.tool-stream > .tool-item.open:has(> .tool-row.running) {
+  border-color: color-mix(in srgb, var(--yellow) 34%, var(--line));
+  background: color-mix(in srgb, var(--yellow) 4%, var(--canvas));
+}
+/* 字号跟正文同一档（WB 的工具行和正文都是 14px，比例 1:1）。
+   本项目正文是 --msg-font-size（默认 16），所以这里不能再写死 14 —— 写死就变成
+   0.875 倍，工具行比正文小一号，长会话里像脚注。几何按 em 派生，icon/箭头/行高
+   与 WB 的比例完全一致（WB：icon 14/字号 14 = 1em，箭头 16/14 = 1.14em）。 */
+.tool-row {
+  display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 1.75em;
+  font: 400 var(--msg-font-size)/1.75 var(--sans); color: var(--text-2);
+  padding: 2px 4px; border-radius: var(--r-xs);
+  cursor: pointer; user-select: none; transition: background-color .12s, color .12s;
+}
+.tool-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: var(--r-xs); }
+.tool-row .ticon {
+  flex: 0 0 auto; width: 1em; height: 1em;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--caption);
+}
+.tool-row .ticon svg { display: block; width: 1em; height: 1em; }
+/* 三段文字：状态词（最弱）→ 对象（可读）→ 附加量（弱）。
+   三段都跟 WB 一样是 14px 行内字号，附加量不换等宽字体（WB 的 .secondary-info 也是 14px）。 */
+.tool-row .tstate { flex: 0 0 auto; color: var(--caption); white-space: nowrap; }
+.tool-row .tobj {
+  flex: 0 1 auto; min-width: 0; color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.tool-row .tmeta {
+  flex: 0 0 auto; display: inline-flex; gap: 4px;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.tool-row .tmeta-dur { font-size: .82em; color: var(--caption); }
+.tool-row .tmeta .ta { color: var(--green); font-style: normal; }
+.tool-row .tmeta .td { color: var(--red); font-style: normal; }
+/* 箭头常显（WB 原版是 hover 才显），默认朝右，展开转朝下；贴右缘对齐 */
+.tool-row .tchev {
+  flex: 0 0 auto; width: 1.14em; height: 1.14em; margin-left: auto; padding-left: 4px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--text-3); opacity: .55;
+  transition: color .16s, transform .16s, opacity .16s;
+}
+.tool-row .tchev svg { width: 1.14em; height: 1.14em; transform: rotate(-90deg); transition: transform .16s; }
+.tool-item.open .tchev svg { transform: rotate(0deg); }
+.tool-row:hover { color: var(--text); }
+.step-body .tool-row:hover { background: var(--hover); }
+.tool-row:hover .tstate, .tool-row:hover .tobj, .tool-row:hover .tchev { color: var(--text); }
+.tool-row:hover .tchev, .tool-item.open .tchev { opacity: 1; }
+/* 失败：状态词与对象一起变红（WorkBuddy 的 .tool-status.error 就是整段染红） */
+.tool-row.error .tstate, .tool-row.error .tobj { color: var(--red); }
+.tool-row.error .ticon { color: var(--red); }
+/* 运行中：文字做成一条从左扫到右的高光（WB 的 cb-shining-text-sweep） */
+.tool-row .tstate.loading-text {
+  background: linear-gradient(110deg,
+    color-mix(in srgb, var(--text-2) 26%, transparent) 0%,
+    color-mix(in srgb, var(--text-2) 26%, transparent) 35%,
+    color-mix(in srgb, var(--text-2) 62%, transparent) 50%,
+    color-mix(in srgb, var(--text-2) 26%, transparent) 65%,
+    color-mix(in srgb, var(--text-2) 26%, transparent) 100%);
+  background-size: 200% 100%; background-clip: text;
+  -webkit-text-fill-color: transparent; color: transparent;
+  animation: tool-sweep 2.2s linear infinite;
+}
+.step-head .tstate.loading-text {
+  background: linear-gradient(110deg,
+    color-mix(in srgb, var(--text-2) 26%, transparent) 0%,
+    color-mix(in srgb, var(--text-2) 26%, transparent) 35%,
+    color-mix(in srgb, var(--text-2) 62%, transparent) 50%,
+    color-mix(in srgb, var(--text-2) 26%, transparent) 65%,
+    color-mix(in srgb, var(--text-2) 26%, transparent) 100%);
+  background-size: 200% 100%; background-clip: text;
+  -webkit-text-fill-color: transparent; color: transparent;
+  animation: tool-sweep 2.2s linear infinite;
+}
+.tool-row.running .ticon { color: var(--yellow); }
+@keyframes tool-sweep { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+/* 展开的详情：WB 的 .default-tool-details —— 软底、圆角 4、padding 12，
+   段与段之间 12px；字体 sans，等宽只给里面的 .detail-content。
+   字号 = 正文 × 0.86，对齐 WB 的 12/14。 */
+.tool-detail {
+  display: block; box-sizing: border-box; min-width: 0;
+  margin: 4px 0; padding: 12px;
+  border: 1px solid var(--line); border-radius: 4px;
+  background: var(--fill-2); color: var(--text-2);
+  font: 400 calc(var(--msg-font-size) * 0.86)/1.5 var(--sans);
+  word-break: break-word;
+}
+.step-body .tool-detail { background: var(--canvas); }
+.tool-detail.hidden { display: none; }
+/* 标题行：WB 的 .default-tool-title —— gap 8，底部分隔线让头与内容分层。
+   名字按 .tool-name：500 字重、继承正文字号与字体（不是等宽）。 */
+.tool-detail-head {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 0 10px; padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--caption);
+}
+.tool-detail-head .tdh-name {
+  color: var(--text); font-weight: 500;
+  overflow-wrap: anywhere;
+}
+/* 状态胶囊：WB 的 .tool-status —— 2px 8px、圆角 3、12px；成功是绿底绿字
+   （不是中性灰），失败红，进行中赭黄。
+   类名跟渲染层对齐：tool-item 的三态是 running / error / done（不是 ok）。 */
+.tool-detail-head .tdh-state {
+  margin-left: auto; white-space: nowrap;
+  border-radius: 3px; padding: 2px 8px; font-size: 1em;
+  background: color-mix(in srgb, var(--text-2) 10%, transparent);
+}
+.tool-detail-head .tdh-state.done { color: var(--green); background: color-mix(in srgb, var(--green) 12%, transparent); }
+.tool-detail-head .tdh-state.error { color: var(--red); background: color-mix(in srgb, var(--red) 10%, transparent); }
+.tool-detail-head .tdh-state.running { color: var(--yellow); background: color-mix(in srgb, var(--yellow) 12%, transparent); }
+.tool-detail-head .tdh-pv-btn {
+  border: 1px solid var(--line-2); border-radius: 4px;
+  background: var(--canvas); color: var(--text-2);
+  padding: 1px 7px; font-size: 11px; cursor: pointer;
+}
+.tool-detail-head .tdh-pv-btn:hover { color: var(--blue); border-color: var(--blue); }
+/* 段：WB 是 .detail-section:not(:last-child){margin-bottom:12px} */
+.tool-detail .detail-section:not(:last-child) { margin-bottom: 12px; }
+/* 分段标签：WB 的 .detail-label —— 与详情正文同字号 / 600 / 大写 / 字距 .5px / 下距 6px；
+   颜色取 WB 的 text-secondary，在暖色板里对应 --text-3：比正文暗一档，不抢内容。 */
+.tool-detail .detail-label {
+  font: 600 1em/1 var(--sans); letter-spacing: .5px;
+  text-transform: uppercase;
+  color: var(--text-3); margin: 0 0 6px;
+}
+/* 代码块：WB 的 .detail-content —— 描边 + 圆角 4 + 8/12 内边距 + 最高 300px */
+.tool-detail .detail-content {
+  margin: 0; padding: 8px 12px;
+  border: 1px solid var(--line); border-radius: 4px;
+  background: var(--canvas); color: var(--text-2);
+  font: 400 1em/1.5 var(--mono);
+  max-height: 300px; overflow: auto;
+  white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;
+}
+.tool-detail .detail-content.err-text { color: var(--red); }
+/* 命令类：WB 的 .execute-command .stdout-content —— 详情里只有输出本身，
+   不重复命令行、无底色无描边，等宽 1.5 倍行高、break-all（WB 是 12px/18px）。 */
+.tool-detail .stdout-content { display: flex; padding: 0 4px; min-width: 0; }
+.tool-detail .stdout-content .content {
+  margin: 0; min-width: 0; padding: 0;
+  font: 400 1em/1.5 var(--mono);
+  white-space: pre-wrap; word-break: break-all; color: var(--text-2);
+  max-height: 320px; overflow: auto;
+}
+.tool-detail .stdout-content .content.err-text { color: var(--red); }
+.tool-detail .stdout-content .exec-status-text { color: var(--text-3); font: 400 1em/1.5 var(--sans); }
+.tool-detail .stdout-content .exec-status-text.err { color: var(--red); }
+/* 改动：照 WB 的 diff-viewer —— 每行 18px、左侧 16px 竖条（2px 左边框），
+   增行绿、删行红，未变的行只有代码不着色。 */
+.tool-detail .dv {
+  border: 1px solid var(--line); border-radius: 4px; background: var(--canvas);
+  max-height: 300px; overflow: auto; padding: 4px 0;
+  font: 400 1em/1.5 var(--mono);
+}
+.tool-detail .dv-row { display: flex; align-items: stretch; width: max-content; min-width: 100%; }
+.tool-detail .dv-g { flex: 0 0 auto; width: 16px; border-left: 2px solid transparent; }
+.tool-detail .dv-t { flex: 1; min-width: 0; padding-right: 12px; white-space: pre; }
+.tool-detail .dv-row.add .dv-g {
+  background: color-mix(in srgb, var(--green) 20%, transparent);
+  border-left-color: color-mix(in srgb, var(--green) 50%, transparent);
+}
+.tool-detail .dv-row.add .dv-t { background: color-mix(in srgb, var(--green) 20%, transparent); }
+.tool-detail .dv-row.del .dv-g {
+  background: color-mix(in srgb, var(--red) 20%, transparent);
+  border-left-color: color-mix(in srgb, var(--red) 50%, transparent);
+}
+.tool-detail .dv-row.del .dv-t { background: color-mix(in srgb, var(--red) 20%, transparent); }
+.tool-detail .dv-more { color: var(--text-3); padding: 6px 12px 2px; font-style: italic; }
+
+/* ══════════ 步骤组（连续调用的父行卡片）══════════
+   WB 的 task-compact 树形：父行与工具行同几何，外层收敛成轻量卡片，
+   展开后子项缩进 12px + 2px 竖线，子项字号比父行小一号（0.93 派生）。 */
+.step-group {
+  min-width: 0; margin-bottom: 12px;
+  border: 1px solid var(--line); border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--fill-2) 48%, var(--canvas));
+  padding: 4px 6px;
+  transition: border-color .15s, background-color .15s;
+}
+.step-group:hover { border-color: var(--line-2); }
+.step-group.running {
+  border-color: color-mix(in srgb, var(--yellow) 36%, var(--line));
+  background: color-mix(in srgb, var(--yellow) 4%, var(--canvas));
+}
+.step-group.error {
+  border-color: color-mix(in srgb, var(--red) 34%, var(--line));
+  background: color-mix(in srgb, var(--red-soft) 36%, var(--canvas));
+}
+.step-head {
+  display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 1.75em;
+  padding: 4px 6px; border-radius: var(--r-sm);
+  font: 400 var(--msg-font-size)/1.75 var(--sans); color: var(--text-2);
+  cursor: pointer; user-select: none; transition: background-color .12s, color .12s;
+}
+.step-head:hover { background: var(--hover); }
+.step-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: var(--r-xs); }
+.step-head .ticon {
+  flex: 0 0 auto; width: 1em; height: 1em;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--caption);
+}
+.step-head .ticon svg { display: block; width: 1em; height: 1em; }
+.step-head .tstate { flex: 0 0 auto; color: var(--text-2); font-weight: 500; white-space: nowrap; }
+.step-head .tobj {
+  flex: 0 1 auto; min-width: 0; color: var(--text-3);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.step-head .tmeta {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px;
+  font-size: .82em; color: var(--caption); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.step-head .tmeta .td { color: var(--red); font-style: normal; font-weight: 500; }
+.step-head .tchev {
+  flex: 0 0 auto; width: 1.14em; height: 1.14em; margin-left: auto; padding-left: 4px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--text-3); opacity: .55;
+  transition: color .16s, opacity .16s;
+}
+.step-head .tchev svg { width: 1.14em; height: 1.14em; transform: rotate(-90deg); transition: transform .16s; }
+.step-group.open .step-head .tchev svg { transform: rotate(0deg); }
+.step-head:hover .tstate, .step-head:hover .tobj, .step-head:hover .tchev { color: var(--text); }
+.step-head:hover .tchev, .step-group.open .step-head .tchev { opacity: 1; }
+.step-head.error .tstate, .step-head.error .tobj { color: var(--red); }
+.step-head.error .ticon { color: var(--red); }
+.step-head.running .ticon { color: var(--yellow); }
+/* 子项容器：那条 2px 竖线对齐父行图标中心（WB 的 .cb-task-tool-item-inner） */
+.step-body { border-left: 2px solid var(--line-2); margin: 4px 4px 4px 13px; padding-left: 12px; }
+.step-body.hidden { display: none; }
+.step-body .tool-item { margin-bottom: 6px; }
+.step-body .tool-item:last-child { margin-bottom: 0; }
+.step-body .tool-row { font-size: calc(var(--msg-font-size) * 0.93); }
+
+/* 详情卡与行同宽（WB 也不缩进），窄栏不需要额外回落；只留减少动效那条 */
+@media (prefers-reduced-motion: reduce) {
+  .tool-row .tchev, .tool-row .tchev svg, .step-head .tchev svg { transition: none; }
+  .tool-row .tstate.loading-text,
+  .step-head .tstate.loading-text { animation: none; -webkit-text-fill-color: currentColor; color: var(--text-2); background: none; }
+}
+
+/* 错误卡 */
+.error-card {
+  display: flex; align-items: flex-start; gap: 10px;
+  border: 1px solid color-mix(in srgb, var(--red) 30%, transparent); border-radius: var(--r-sm); background: transparent;
+  padding: 11px 14px; margin: 6px 0 18px; font-size: 13px;
+}
+.error-card .e-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); margin-top: 6px; flex-shrink: 0; }
+.error-card .e-body { flex: 1; min-width: 0; }
+.error-card .e-title { color: var(--red); font-weight: 600; margin-bottom: 2px; }
+.error-card .e-desc { color: var(--text-2); word-break: break-word; }
+.error-card .e-badge {
+  font: 400 10.5px/1 var(--mono); color: var(--red);
+  background: color-mix(in srgb, var(--red) 9%, transparent);
+  border-radius: var(--r-xs); padding: 4px 7px; flex-shrink: 0; margin-top: 2px;
+}
+
+/* 状态只保留聊天流里的 .typing-msg 行（带计时），输入框上方不再重复一条「思考中…」 */
+.spin { display: inline-block; animation: spin 1.2s linear infinite; color: var(--blue); }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ══════════ Composer（dsh 大圆角白卡：r20 + 双层柔影 + 聚焦加深） ══════════ */
+/* 左右 24px 与 #chat 的 24px gutter 对齐，窄屏下也不会贴边 */
+#composer-wrap { padding: 6px 24px 10px; }
+#composer {
+  max-width: 720px; margin: 0 auto;
+  border: 1px solid var(--line-2); border-radius: var(--r-2xl);
+  background: var(--canvas); padding: 13px 12px 9px;
+  /* 白卡浮起来的观感靠「贴地 1px + 大范围极淡」两层，单层大阴影会发灰 */
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--n-1000) 5%, transparent),
+              0 10px 26px color-mix(in srgb, var(--n-1000) 5%, transparent);
+  transition: border-color .15s, box-shadow .15s;
+}
+#composer:focus-within {
+  border-color: var(--line-2);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--n-1000) 6%, transparent),
+              0 12px 32px color-mix(in srgb, var(--n-1000) 8%, transparent);
+}
+.composer-foot {
+  max-width: 720px; margin: 6px auto 0; text-align: center;
+  font-size: 11px; color: var(--caption); user-select: none;
+}
+#input {
+  width: 100%; background: none; border: none; outline: none; resize: none;
+  color: var(--text);
+  font-family: var(--sans); font-size: var(--ui-fs); font-weight: 400; line-height: 1.625;
+  min-height: 52px; max-height: 208px; padding: 4px 4px 10px;
+}
+#input::placeholder { color: var(--caption); }
+#composer-row { display: flex; align-items: center; gap: 4px; }
+/* chip 按钮：dsh cchip 规格（28px、r8、12.5px） */
+.cr-btn {
+  height: 28px; display: inline-flex; align-items: center; gap: 5px;
+  border-radius: var(--r-sm); padding: 0 8px;
+  font-size: var(--fs-sm); font-weight: 400; line-height: 20px; color: var(--text-2);
+  white-space: nowrap; user-select: none; transition: background .12s, color .12s;
+}
+.cr-btn:hover { background: var(--hover); color: var(--text); }
+.cr-model { color: var(--text-2); }
+/* 附件按钮：无边框统一为 28px 轻按钮（与模型选择同规格） */
+.cr-icon {
+  flex: 0 0 auto; width: 28px; height: 28px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: none; border-radius: var(--r-sm);
+  background: transparent; color: var(--text-2);
+  font: 400 17px/1 var(--sans);
+  transition: background .12s, color .12s;
+}
+.cr-icon svg { width: 15px; height: 15px; display: block; }
+.cr-icon:hover { background: var(--fill-2); color: var(--text); }
+.cr-icon:active { transform: scale(.94); }
+/* 审批模式按钮：去边框统一为 28px 轻按钮，仅开启态带柔底提示 */
+.cr-pill {
+  flex: 0 0 auto; height: 28px; display: inline-flex; align-items: center; gap: 5px;
+  padding: 0 8px; border: none; border-radius: var(--r-sm);
+  background: transparent; color: var(--text-2);
+  font-size: var(--fs-sm); font-weight: 400; line-height: 20px; white-space: nowrap;
+  user-select: none; transition: background .12s, color .12s;
+}
+.cr-pill:hover { background: var(--fill-2); color: var(--text); }
+.cr-pill.on {
+  color: var(--yellow);
+  background: color-mix(in srgb, var(--yellow) 13%, transparent);
+}
+.cr-pill.on:hover {
+  background: color-mix(in srgb, var(--yellow) 20%, transparent);
+  color: var(--yellow);
+}
+/* 项目选择：与选模型一致的 28px 无边框自绘下拉按钮；颜色全走双主题 token，字号跟随 --ui-fs */
+.ui-select.cr-project {
+  flex: 0 1 auto; min-width: 0; max-width: 168px; height: 28px;
+}
+.cr-project .us-trigger {
+  width: auto; height: 28px; min-height: 28px; padding: 0 8px; gap: 5px;
+  border: none; border-radius: var(--r-sm);
+  background: transparent; color: var(--text-2);
+  font-size: var(--fs-sm); font-weight: 400; line-height: 20px;
+  transition: background .12s, color .12s;
+}
+.cr-project .us-trigger:hover { background: var(--fill-2); color: var(--text); }
+.cr-project .us-trigger:focus-visible, .ui-select.cr-project:focus-within .us-trigger {
+  background: var(--fill-2); box-shadow: none;
+  outline: 2px solid var(--blue); outline-offset: 2px;
+}
+.cr-project .us-value { flex: 0 1 auto; }
+.cr-project .us-value.is-placeholder { color: var(--text-2); }
+.cr-spacer { flex: 1; }
+#composer-row .send-btn, #composer-row .stop-btn { margin-left: 4px; }
+.chip { font-size: 11.5px; color: var(--text-2); background: var(--fill-2); border-radius: var(--r-xs); padding: 3px 8px; }
+/* ── chip 下拉菜单（dsh pop 规格：r12、menu-bg、elev 投影） ── */
+#chip-menu {
+  position: fixed; z-index: 1000;
+  background: var(--canvas); border: 1px solid var(--line-2);
+  box-shadow: var(--elev);
+  border-radius: var(--r-md); min-width: 240px; max-height: 392px;
+  /* CLI 的 desc 可以很长（/compress 带整段 usage）：没有上限时菜单会被撑到
+     比屏幕还宽，命令名反而被挤没。上限留出视口边距，超宽内容交给行内省略号。 */
+  max-width: min(640px, calc(100vw - 16px));
+  padding: 5px; display: flex; flex-direction: column; overflow: hidden;
+  animation: menu-in .1s ease-out;
+}
+@keyframes menu-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+/* overflow-y:auto 会把另一轴的 visible 计算成 auto → 长内容横向撑出滚动条，
+   必须显式 hidden 掉 */
+.wb-menu-list { display: flex; flex-direction: column; gap: 1px; padding: 0; overflow: hidden auto; min-height: 0; }
+.wb-menu-list::-webkit-scrollbar { width: 4px; }
+.wb-menu-list::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 2px; }
+.wb-menu-row {
+  display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px;
+  border-radius: var(--r-sm); cursor: default; flex-shrink: 0; min-width: 0;
+}
+.wb-menu-row:hover { background: var(--hover); }
+/* 内联指令菜单的「无匹配」占位行：纯提示，不参与交互 */
+.wb-menu-row.wb-menu-empty { color: var(--text-3); cursor: default; font-size: 12.5px; height: 30px; }
+.wb-menu-row.wb-menu-empty:hover { background: none; }
+/* 名字：撑满剩余空间（短名时把徽标/说明推到右边），但**绝不收缩**——
+   之前 flex:1(basis 0) 遇上超长说明会把名字挤成 0 宽，整行只剩徽标 */
+.wb-menu-name { flex: 1 0 auto; min-width: 0; font-size: 13px; line-height: 20px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb-menu-tag {
+  flex: 0 1 auto; min-width: 0; margin-left: 6px; padding: 2px 5px; border-radius: var(--r-xs);
+  font: 500 10px/1 var(--mono); color: var(--text-3); background: var(--fill-3); letter-spacing: .02em;
+  /* 说明必须能缩（不许写死成不可收缩）：超长 desc 会把整行撑爆（横向滚动条就是这么来的） */
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.wb-menu-check { flex-shrink: 0; width: 16px; text-align: center; font-size: 13px; color: var(--blue); font-weight: 600; }
+/* 斜杠菜单里区分「桌面动作」与「CLI 命令」：只给 CLI 打标，本地动作不加噪 */
+.wb-menu-badge {
+  flex-shrink: 0; margin-left: 6px; padding: 2px 4px; border-radius: var(--r-xs);
+  font: 600 9px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase;
+  color: var(--text-3); background: var(--fill-3); border: 1px solid var(--line);
+}
+.wb-menu-row.selected .wb-menu-name { font-weight: 500; }
+/* ── 二级菜单（模型 → 思考程度）──
+   宿主 #chip-menu 是 overflow:hidden，子菜单塞进去会被裁掉一条，
+   所以它挂在 body 上单独 fixed 定位；层级比宿主高一层。 */
+.wb-menu-row.has-sub { cursor: pointer; }
+.wb-menu-row.has-sub:hover,
+.wb-menu-row.has-sub[aria-expanded="true"] { background: var(--hover); }
+.wb-menu-caret { flex: 0 0 auto; width: 12px; text-align: center; color: var(--caption); font-size: 13px; line-height: 1; }
+.wb-menu-row.has-sub[aria-expanded="true"] .wb-menu-caret { color: var(--accent); }
+#chip-submenu {
+  position: fixed; z-index: 1001;
+  background: var(--canvas); border: 1px solid var(--line-2);
+  box-shadow: var(--elev); border-radius: var(--r-md);
+  min-width: 172px; max-height: 392px; padding: 5px;
+  display: flex; flex-direction: column; overflow: hidden;
+  animation: menu-in .1s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  #chip-menu, #chip-submenu { animation: none; }
+}
+/* 发送键：空输入时是「淡底 + 强调色箭头」（可点但低调），有内容才落成实心强调色。
+   dsh 用淡紫底+紫箭头；这里换成暖色 soft 底 + 陶土箭头，保持品牌冷暖一致。 */
+.send-btn {
+  width: 36px; height: 36px; border-radius: 50%; margin-left: 5px; flex: 0 0 auto;
+  background: var(--fill-2); color: var(--text-3);
+  font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+  transition: background .14s, color .14s, transform .08s, opacity .14s;
+}
+.send-btn svg { width: 16px; height: 16px; display: block; }
+.send-btn:hover { background: var(--fill-3); color: var(--text-2); }
+.send-btn.ready { background: var(--text); color: var(--canvas); }
+.send-btn.ready:hover { background: color-mix(in srgb, var(--text) 84%, var(--canvas)); color: var(--canvas); }
+.send-btn:active { transform: scale(.94); }
+.stop-btn {
+  width: 36px; height: 36px; border-radius: 50%; border: none; flex: 0 0 auto;
+  color: var(--text-2); font-size: 11px; background: var(--fill-3);
+  display: flex; align-items: center; justify-content: center;
+}
+.stop-btn svg { width: 13px; height: 13px; display: block; }
+#chip-yolo.on { color: var(--yellow); }
+
+/* 状态条（dsh 用量带：12px caption、组内 · 分隔、组间留白、tabular-nums） */
+#status-strip {
+  /* 三段式：模型靠左、用量/上下文居中、状态与会话靠右。
+     中间列用 auto 宽度 + justify-self:center，才能相对整条状态条真正居中，
+     而不是相对左右剩余空间居中。 */
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center; gap: 14px; padding: 4px 26px 10px;
+  font-size: var(--fs-xs); color: var(--text-3); flex-shrink: 0; font-variant-numeric: tabular-nums;
+}
+#status-strip > .st-metrics { display: flex; align-items: center; gap: 16px; justify-self: center; min-width: 0; }
+/* 空的速率 / 时长 / 上下文占位不参与布局，否则 flex gap 会把整组重心推偏 */
+#status-strip > .st-metrics > :empty { display: none; }
+#status-strip > .st-end { display: flex; align-items: center; gap: 14px; justify-self: end; min-width: 0; max-width: 100%; overflow: hidden; }
+#status-strip > #st-model { justify-self: start; }
+#st-model, #st-activity, #st-session { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 会话 id 是 48 位哈希：不封顶会把中间那组用量顶出格子（实测溢出到状态文字上） */
+#st-session { max-width: 210px; }
+.dim { color: var(--text-3); }
+/* 用量带的图标格：dsh 原版字形（database-outline / refresh-outline），
+   12px 文字配 13px 描边图标；字符 ▤ / ↻ 的宽度随系统字体乱飘，会和数字基线错位 */
+#st-rounds, #st-tokens { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.st-ico { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+.st-ico svg { width: 13px; height: 13px; display: block; stroke-width: 1.45; }
+/* 助手消息脚注：本轮耗时与输出速率（真实用量，仅在拿到数据时出现） */
+.msg-foot { margin-top: 6px; font-size: 10.5px; line-height: 1.5; color: var(--caption); font-variant-numeric: tabular-nums; user-select: none; }
+#st-model { color: var(--text-2); font-weight: 500; }
+#st-tps { color: var(--text-3); }
+/* 上下文占用：细环 + 百分比（dsh 口径）。环是纯 SVG，周长 = 2π×8 ≈ 50.27 */
+#st-ctx { display: inline-flex; align-items: center; gap: 6px; transition: color .15s; }
+/* display:inline-flex 会盖掉 [hidden] 的默认 display:none，必须显式收回 */
+#st-ctx[hidden] { display: none; }
+.ctx-ring { width: 14px; height: 14px; flex: 0 0 auto; overflow: visible; }
+.ctx-ring circle { fill: none; stroke-width: 2.2; }
+/* 底环用「文字色的低透明度」而不是固定浅色：深色主题下会自己变亮，不用第二套值 */
+.ctx-ring-bg { stroke: color-mix(in srgb, var(--text-3) 22%, transparent); }
+.ctx-ring-arc {
+  stroke: var(--text-3); stroke-linecap: round;
+  stroke-dasharray: 50.27; stroke-dashoffset: 50.27;
+  transform: rotate(-90deg); transform-origin: 50% 50%;
+  transition: stroke-dashoffset .45s ease, stroke .2s;
+}
+#st-ctx.hot { color: var(--yellow); }
+#st-ctx.hot .ctx-ring-arc { stroke: var(--yellow); }
+@media (prefers-reduced-motion: reduce) { .ctx-ring-arc { transition: none; } }
