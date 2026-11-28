@@ -980,7 +980,7 @@ async function run() {
   section('13. 模型候选列表共享规则（提取纯函数，零 DOM / 零 CLI）');
   // chip 菜单与设置页下拉共用 modelRows；用 vm 直接执行源码片段，保证测的是真实实现而非副本。
   const vm = require('vm');
-  const appText = fs.readFileSync(path.join(ROOT, 'renderer/app.js'), 'utf8');
+  const appText = fs.readFileSync(path.join(ROOT, 'renderer/chat/models.js'), 'utf8');
   const fnText = appText.slice(appText.indexOf('function modelRows('), appText.indexOf('async function openModelPicker('));
   assert.ok(fnText.includes('function modelRows('), '未能从 renderer 提取 modelRows 源码');
   const mctx = {
