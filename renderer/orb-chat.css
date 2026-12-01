@@ -497,7 +497,7 @@ body[data-running="true"] .oc-rail {
 /* 助手 / 工具 / 错误：左侧顶格文字，不加气泡 */
 .oc-msg.is-ai { flex-direction: column; align-items: flex-start; gap: 4px; }
 .oc-copy {
-  opacity: 0; border: 0; background: transparent; color: var(--text-3);
+  opacity: .55; border: 0; background: transparent; color: var(--text-3);
   font: 11px/1.2 var(--sans); padding: 2px 6px; border-radius: 4px; cursor: pointer;
   transition: opacity .12s, background .12s, color .12s;
 }
@@ -759,4 +759,5 @@ body[data-running="true"] .oc-rail {
     opacity: 1;
     transform: translateY(-50%) scaleY(1);
   }
+  .oc-typing i { animation: none !important; opacity: 0.7; }
 }

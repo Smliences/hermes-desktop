@@ -93,7 +93,9 @@ const TASK_FIELDS = Object.freeze([
   'created_at', 'updated_at', 'started_at', 'completed_at', 'workspace_kind', 'branch_name', 'project_id',
   'session_id', 'result', 'latest_summary', 'comment_count', 'link_counts',
   'progress', 'current_run_started_at', 'max_runtime_seconds', 'model_override',
-  'goal_mode', 'block_kind', 'consecutive_failures', 'warnings', 'diagnostics',
+  'provider_override', 'reasoning_effort',
+  'goal_mode', 'block_kind', 'block_recurrences', 'last_failure_error',
+  'consecutive_failures', 'warnings', 'diagnostics',
 ]);
 const RUN_FIELDS = Object.freeze([
   'id', 'task_id', 'profile', 'step_key', 'status', 'outcome', 'started_at',
@@ -144,7 +146,11 @@ function projectTask(t, { full = false } = {}) {
   p.body = full ? text(t && t.body) : str(t && t.body, 400);
   p.priority = num(p.priority) || 0;
   p.goal_mode = bool(p.goal_mode);
-  if (!full) delete p.diagnostics;
+  if (!full) {
+    delete p.diagnostics;
+    delete p.last_failure_error;
+    delete p.block_recurrences;
+  }
   return p;
 }
 function projectList(v, fields) {
@@ -248,8 +254,16 @@ function buildWritePath(op, params = {}) {
     case 'setStatus':
       if (!TASK_ID_RE.test(String(p.taskId || ''))) return null;
       return '/tasks/' + encodeURIComponent(String(p.taskId)) + suffix;
-    // 编辑任务（标题 / 描述 / 优先级）：复用 PATCH /tasks/{id}，body 过 cleanTaskPatch 白名单
+    // 编辑任务（标题 / 描述 / 优先级 / 模型覆盖）：复用 PATCH /tasks/{id}，body 过 cleanTaskPatch 白名单
     case 'updateTask':
+      if (!TASK_ID_RE.test(String(p.taskId || ''))) return null;
+      return '/tasks/' + encodeURIComponent(String(p.taskId)) + suffix;
+    // 回收运行中认领：POST /tasks/{id}/reclaim（服务层要求显式 confirm === true）
+    case 'reclaim':
+      if (!TASK_ID_RE.test(String(p.taskId || ''))) return null;
+      return '/tasks/' + encodeURIComponent(String(p.taskId)) + '/reclaim' + suffix;
+    // 单向归档：PATCH /tasks/{id}（服务层固定写 { status: 'archived' } 并要求 confirm === true）
+    case 'archive':
       if (!TASK_ID_RE.test(String(p.taskId || ''))) return null;
       return '/tasks/' + encodeURIComponent(String(p.taskId)) + suffix;
     case 'dispatch':
@@ -353,7 +367,7 @@ function cleanTaskInput(raw) {
   if (sid && /^[A-Za-z0-9_.:-]{1,128}$/.test(sid)) out.session_id = sid;
   return out;
 }
-/** 编辑任务：只允许修改 title / body / priority 三个内容字段，至少提供一项。 */
+/** 编辑任务：允许修改 title / body / priority / 模型覆盖，至少提供一项。 */
 function cleanTaskPatch(raw) {
   const o = raw && typeof raw === 'object' ? raw : {};
   const out = {};
@@ -368,6 +382,15 @@ function cleanTaskPatch(raw) {
   if (Object.prototype.hasOwnProperty.call(o, 'priority')) {
     if (!Number.isInteger(o.priority) || o.priority < 0 || o.priority > 100) return null;
     out.priority = o.priority;
+  }
+  if (Object.prototype.hasOwnProperty.call(o, 'model_override')) {
+    out.model_override = cleanText(o.model_override, 120);
+  }
+  if (Object.prototype.hasOwnProperty.call(o, 'provider_override')) {
+    out.provider_override = cleanText(o.provider_override, 80);
+  }
+  if (Object.prototype.hasOwnProperty.call(o, 'reasoning_effort')) {
+    out.reasoning_effort = cleanText(o.reasoning_effort, 40);
   }
   return Object.keys(out).length ? out : null;
 }
@@ -1144,7 +1167,31 @@ function createKanbanClient(getBackendInfo) {
       return { ok: true, generation: info().generation || 0, status, task: raw ? projectTask(raw) : null };
     },
 
-    /** 编辑任务内容（标题 / 描述 / 优先级），只走 PATCH /tasks/:id。 */
+    /** 回收运行中的 worker 认领（POST /tasks/{id}/reclaim），要求 confirm === true。 */
+    async reclaimTask(taskId, opts = {}) {
+      const id = String(taskId || '');
+      if (!TASK_ID_RE.test(id)) return { ok: false, error: '非法的任务 id' };
+      const o = opts && typeof opts === 'object' ? opts : {};
+      if (o.confirm !== true) return { ok: false, error: '回收运行中任务需要二次确认' };
+      const r = await write('reclaim', 'POST', { board: o.board, taskId: id }, {});
+      if (!r.ok) return r;
+      const raw = r.data && r.data.task;
+      return { ok: true, generation: info().generation || 0, task: raw ? projectTask(raw, { full: true }) : null };
+    },
+
+    /** 归档任务（单向 PATCH { status: 'archived' }），要求 confirm === true。 */
+    async archiveTask(taskId, opts = {}) {
+      const id = String(taskId || '');
+      if (!TASK_ID_RE.test(id)) return { ok: false, error: '非法的任务 id' };
+      const o = opts && typeof opts === 'object' ? opts : {};
+      if (o.confirm !== true) return { ok: false, error: '归档是单向操作，需要二次确认' };
+      const r = await write('archive', 'PATCH', { board: o.board, taskId: id }, { status: 'archived' });
+      if (!r.ok) return r;
+      const raw = r.data && r.data.task;
+      return { ok: true, generation: info().generation || 0, task: raw ? projectTask(raw, { full: true }) : null };
+    },
+
+    /** 编辑任务内容（标题 / 描述 / 优先级 / 模型覆盖），只走 PATCH /tasks/:id。 */
     async updateTask(taskId, opts = {}) {
       const id = String(taskId || '');
       if (!TASK_ID_RE.test(id)) return { ok: false, error: '非法的任务 id' };

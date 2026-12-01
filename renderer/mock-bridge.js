@@ -65,6 +65,7 @@
     onMenuAction() { return () => {}; },
     onFocusTab() { return () => {}; },
     async abort() {},
+    async steer() { return { ok: true, method: 'session.steer' }; },
     onEvent(fn) { listener.event = fn; return () => {}; },
     onError(fn) { listener.close = fn; return () => {}; },
     onClose(fn) { listener.close = fn; return () => {}; },
@@ -325,7 +326,23 @@
       if (typeof opts.title === 'string' && opts.title.trim()) t.title = opts.title.trim().slice(0, 200);
       if (typeof opts.body === 'string') t.body = opts.body.slice(0, 4000);
       if (Number.isInteger(opts.priority)) t.priority = Math.max(0, Math.min(100, opts.priority));
+      if (typeof opts.model_override === 'string') t.model_override = opts.model_override.slice(0, 120);
+      if (typeof opts.provider_override === 'string') t.provider_override = opts.provider_override.slice(0, 80);
       KB_EVT += 1;
+      return { ok: true, generation: 1, task: t };
+    },
+    async kanbanReclaimTask(taskId, opts = {}) {
+      if (!opts || opts.confirm !== true) return { ok: false, error: '回收运行中任务需要二次确认' };
+      const t = KB_TASKS.find((x) => x.id === taskId);
+      if (!t) return { ok: false, error: '任务不存在（Demo）' };
+      t.status = 'ready'; t.current_run_started_at = 0; KB_EVT += 1;
+      return { ok: true, generation: 1, task: t };
+    },
+    async kanbanArchiveTask(taskId, opts = {}) {
+      if (!opts || opts.confirm !== true) return { ok: false, error: '归档是单向操作，需要二次确认' };
+      const t = KB_TASKS.find((x) => x.id === taskId);
+      if (!t) return { ok: false, error: '任务不存在（Demo）' };
+      t.status = 'archived'; KB_EVT += 1;
       return { ok: true, generation: 1, task: t };
     },
     async kanbanTaskLog(taskId) {
@@ -541,6 +558,10 @@
     async marketCheckUpdates() { return { ok: false, names: [] }; },
     async approvalRespond() { return true; },
     onApproval() { return () => {}; },
+    onApprovalClear() { return () => {}; },
+    async promptRespond() { return true; },
+    onPrompt() { return () => {}; },
+    onPromptClear() { return () => {}; },
     onOrbOpenSession() { return () => {}; },
     onMarketProgress() { return () => {}; },
     onCatalogUpdated() { return () => {}; },

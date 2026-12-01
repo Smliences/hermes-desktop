@@ -18,7 +18,7 @@
  *   逐进程的），REST/WS 会 401。--isolated 让本 profile 拿到自己的专用服务 +
  *   自己的 token，端口与代次仍归主进程管。
  */
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
 const crypto = require('crypto');
 const profile = require('./hermes-profile');
 const { DEFAULT_HERMES, resolveHermesBin } = require('./hermes-bin');
@@ -44,7 +44,10 @@ class HermesBackend {
     this.restarts = 0;
     this.startedAt = 0;
     this.stopped = false;
-    this.generation = 0;   // 每次 _spawn 递增；异步 exit 用它识别「这是不是当前进程」
+    this.mode = 'isolated-serve'; // host-gateway | isolated-serve
+    this._ensureGateway = opts.ensureGateway || null;
+    this._useEnsure = opts.useEnsure !== false;
+    this.generation = 0;   // 每次 _spawn / ensure 成功递增；异步 exit 用它识别「这是不是当前进程」
     this._waiters = [];
     this._restartTimer = null;
     this._killTimer = null;
@@ -54,15 +57,75 @@ class HermesBackend {
   _setStatus(state, extra = {}) {
     this.state = state;
     // generation 是「第几代后端」的权威标识，ChatChannel 靠它判断旧连接 / 旧会话是否失效
-    this.onStatus({ state, port: this.port, generation: this.generation, ...extra });
+    this.onStatus({ state, port: this.port, generation: this.generation, mode: this.mode, ...extra });
   }
 
-  /** 启动（幂等）。返回在 ready 时 resolve 的 promise。 */
+  /** 启动（幂等）：优先尝试 `hermes gateway ensure --json` 复用宿主机多 profile 网关，
+   *  若旧版 CLI 不支持或未就绪则回落到 `hermes serve --isolated`。 */
   start() {
     if (this.state === 'ready') return Promise.resolve(this.port);
     // 正在启动，或已排定退避重启：都只等待现有进程，绝不叠加第二个 serve
     if (this.state === 'starting' || this._restartPending) return this.whenReady();
+    if (this._useEnsure) return this._startLadder();
     return this._spawn();
+  }
+
+  async _startLadder() {
+    this.stopped = false;
+    this._restartPending = false;
+    this._setStatus('starting');
+    const info = await this._tryEnsureGateway();
+    if (this.stopped) return Promise.reject(new Error('backend stopped'));
+    if (info) {
+      this.generation += 1;
+      this.mode = 'host-gateway';
+      this.port = info.port;
+      this.token = info.token;
+      this.restarts = 0;
+      this._setStatus('ready', { mode: 'host-gateway' });
+      log.info('backend', `attached host gateway on port ${this.port}`);
+      for (const w of this._waiters.splice(0)) w.resolve(this.port);
+      return this.port;
+    }
+    this.mode = 'isolated-serve';
+    return this._spawn();
+  }
+
+  _tryEnsureGateway() {
+    const parseEnsure = (raw) => {
+      if (!raw || typeof raw !== 'object') return null;
+      let port = Number(raw.port);
+      if ((!Number.isInteger(port) || port <= 0) && typeof raw.url === 'string') {
+        try {
+          const u = new URL(raw.url);
+          if (u.hostname === '127.0.0.1' || u.hostname === 'localhost') port = Number(u.port);
+        } catch {}
+      }
+      const token = typeof raw.token === 'string' ? raw.token : '';
+      if (!Number.isInteger(port) || port <= 0 || port > 65535 || token.length < 8 || /[\s\x00-\x1f]/.test(token)) {
+        return null;
+      }
+      return { port, token };
+    };
+    if (typeof this._ensureGateway === 'function') {
+      return Promise.resolve().then(() => this._ensureGateway()).then(parseEnsure).catch(() => null);
+    }
+    const bin = resolveHermesBin(this.hermesBin);
+    return new Promise((resolve) => {
+      try {
+        execFile(bin, ['gateway', 'ensure', '--json'], {
+          timeout: 4000,
+          maxBuffer: 64 * 1024,
+          env: profile.env({ HERMES_DESKTOP: '1', NO_COLOR: '1' }),
+        }, (err, stdout) => {
+          if (err || !stdout) return resolve(null);
+          try {
+            const parsed = JSON.parse(String(stdout).trim().split('\n').pop() || '{}');
+            resolve(parseEnsure(parsed));
+          } catch { resolve(null); }
+        });
+      } catch { resolve(null); }
+    });
   }
 
   _spawn() {

@@ -228,6 +228,17 @@
 .kb-frow .us-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; box-shadow: none; }
 .dm-select.ui-select { flex: 1 1 220px; min-width: 0; max-width: 320px; height: 32px; }
 .dm-select .us-trigger { height: 32px; padding: 0 10px; }
+.set-hm-select.ui-select { flex-shrink: 0; min-width: 156px; height: 30px; }
+.set-hm-select .us-trigger { height: 30px; padding: 0 10px; background: var(--fill-2); }
+.set-hm-select .us-trigger:hover { background: var(--fill-3); }
+.set-unsaved-bar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 9px 20px; border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--yellow) 10%, var(--canvas));
+  font-size: 12px; color: var(--text);
+}
+.set-unsaved-bar[hidden] { display: none; }
+.set-unsaved-msg { flex: 1 1 180px; font-weight: 500; }
 @media (max-width: 720px) { .dm-select.ui-select { max-width: none; } }
 @media (prefers-reduced-motion: reduce) {
   .us-caret, .us-trigger { transition: none; }
@@ -237,11 +248,12 @@
    一个弹窗三种模式（create / rename / add-folder），文件夹由原生目录选择器给出：
    首条标「主」、逐条可移除、空态提示；项目行 ⋯ 走会话菜单浮层复用。 */
 #session-list .s-pmore {
-  width: 18px; height: 18px; padding: 0; border: 0; border-radius: 5px; flex-shrink: 0;
+  position: relative; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 5px; flex-shrink: 0;
   display: grid; place-items: center; background: transparent; color: var(--text-3);
   font-size: 13px; line-height: 1; cursor: pointer;
   opacity: .5; transition: opacity .12s, color .12s, background .12s;
 }
+#session-list .s-pmore::before { content: ''; position: absolute; inset: -4px; }
 #session-list li.s-proj:hover .s-pmore, #session-list .s-pmore:focus-visible { opacity: 1; }
 #session-list .s-pmore:hover { color: var(--text); background: var(--fill-2); }
 #session-list .s-pmore:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -465,9 +477,10 @@
 #toast.is-action { display: inline-flex; align-items: center; gap: 10px; pointer-events: auto; }
 #toast .toast-act {
   border: 0; border-radius: 6px; padding: 3px 9px; cursor: pointer;
-  background: var(--blue); color: var(--canvas); font: 500 11.5px/1.3 var(--sans);
+  background: var(--canvas); color: var(--text); font: 500 11.5px/1.3 var(--sans);
 }
-#toast .toast-act:hover { opacity: .9; }
+#toast .toast-act:hover { opacity: .88; }
+#toast .toast-act:focus-visible { outline: 2px solid var(--canvas); outline-offset: 2px; }
 
 /* 侧栏后台会话状态微标 */
 .s-dot {
@@ -480,3 +493,5 @@
   width: 14px; height: 14px; border-radius: 999px;
   background: var(--red); color: var(--canvas); font: 700 10px/1 var(--sans);
 }
+.op-input[aria-invalid="true"] { border-color: var(--red); background: var(--red-soft); }
+.op-field-err { font-size: 11px; line-height: 1.45; color: var(--red); margin-top: 3px; }

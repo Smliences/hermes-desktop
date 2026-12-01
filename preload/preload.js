@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('hermesAPI', {
   saveClipboardImage: (dataUrl) => ipcRenderer.invoke('chat:saveClipboardImage', String(dataUrl || '')),
   send: (payload) => ipcRenderer.invoke('hermes:send', payload),
   abort: (tabId, opts) => ipcRenderer.invoke('hermes:abort', tabId, opts),
+  steer: (tabId, text) => ipcRenderer.invoke('hermes:steer', String(tabId || ''), String(text || '')),
   tabState: (tabId) => ipcRenderer.invoke('hermes:tabState', tabId),
   // 后端连接状态（不含 token）：读快照、手动重连、订阅变化
   backendStatus: () => ipcRenderer.invoke('chat:status'),
@@ -83,6 +84,8 @@ contextBridge.exposeInMainWorld('hermesAPI', {
   kanbanReassign: (taskId, opts) => ipcRenderer.invoke('kanban:reassign', taskId, opts || {}),
   // 拖列改状态：卡片从一列拖到另一列（status 由主进程按白名单复核，不含 running）
   kanbanSetStatus: (taskId, opts) => ipcRenderer.invoke('kanban:set-status', taskId, opts || {}),
+  kanbanReclaimTask: (taskId, opts) => ipcRenderer.invoke('kanban:reclaim-task', taskId, opts || {}),
+  kanbanArchiveTask: (taskId, opts) => ipcRenderer.invoke('kanban:archive-task', taskId, opts || {}),
   kanbanUpdateTask: (taskId, opts) => ipcRenderer.invoke('kanban:update-task', taskId, opts || {}),
   kanbanTaskLog: (taskId, opts) => ipcRenderer.invoke('kanban:task-log', taskId, opts || {}),
   // 拆解（调辅助模型、会计费）：调用方必须传 { confirm: true }，服务层再独立校验一次
@@ -132,9 +135,12 @@ contextBridge.exposeInMainWorld('hermesAPI', {
   marketAction: (kind, op, identifier, opts) => ipcRenderer.invoke('market:action', kind, op, identifier, opts || {}),
   marketCheckUpdates: (kind) => ipcRenderer.invoke('market:check-updates', kind),
 
-  // 危险操作审批：主进程把后端请求转给渲染层，用户确认后回传
+  // 危险操作审批与服务端交互提问（clarify / sudo / secret）
   approvalRespond: (payload) => ipcRenderer.invoke('hermes:approval-respond', payload),
   onApproval: (fn) => { const h = (_e, p) => fn(p); ipcRenderer.on('hermes:approval', h); return () => ipcRenderer.removeListener('hermes:approval', h); },
+  promptRespond: (payload) => ipcRenderer.invoke('hermes:prompt-respond', payload),
+  onPrompt: (fn) => { const h = (_e, p) => fn(p); ipcRenderer.on('hermes:prompt', h); return () => ipcRenderer.removeListener('hermes:prompt', h); },
+  onPromptClear: (fn) => { const h = (_e, p) => fn(p); ipcRenderer.on('hermes:prompt-clear', h); return () => ipcRenderer.removeListener('hermes:prompt-clear', h); },
 
   // 小球模式：把窗口收成桌面上的小圆球（主窗口只 hide，不改几何）
   enterOrb: () => ipcRenderer.invoke('orb:enter'),

@@ -100,8 +100,72 @@ function setupKanban() {
   const mask = $('#kb-drawer-mask'); if (mask) mask.onclick = () => closeKanbanDrawer();
   const kbdPrev = $('#kbd-prev'); if (kbdPrev) kbdPrev.onclick = () => kbDrawerStep(-1);
   const kbdNext = $('#kbd-next'); if (kbdNext) kbdNext.onclick = () => kbDrawerStep(1);
+  const kbdHeadStatus = $('#kbd-head-status');
+  if (kbdHeadStatus) {
+    kbdHeadStatus.addEventListener('click', (e) => {
+      const toggle = e.target.closest && e.target.closest('[data-kb-status-toggle]');
+      if (toggle) {
+        const pop = kbdHeadStatus.querySelector('#kbd-actions-move');
+        kbdStatusMenuToggle(pop ? pop.hidden : true);
+        return;
+      }
+      const mv = e.target.closest && e.target.closest('[data-kb-move]');
+      if (mv && KB.detailId) {
+        kbdStatusMenuToggle(false);
+        kbDropToStatus(KB.detailId, mv.getAttribute('data-kb-move'));
+        return;
+      }
+      const cp = e.target.closest && e.target.closest('[data-kb-copy]');
+      if (cp) {
+        const txt = cp.getAttribute('data-kb-copy') || '';
+        const a = kbApi();
+        if (txt && a && a.copyText) { a.copyText(txt); toast('已复制：' + txt, 1600); }
+      }
+    });
+    document.addEventListener('pointerdown', (e) => {
+      const pop = kbdHeadStatus.querySelector('#kbd-actions-move');
+      if (!pop || pop.hidden) return;
+      if (kbdHeadStatus.contains(e.target)) return;
+      kbdStatusMenuToggle(false);
+    }, true);
+    window.addEventListener('resize', () => kbdStatusMenuToggle(false));
+    const drawerBodyEl = $('#kb-drawer-body');
+    if (drawerBodyEl) drawerBodyEl.addEventListener('scroll', () => kbdStatusMenuToggle(false), { passive: true });
+  }
   const kbdMoreBtn = $('#kbd-more'), kbdMenu = $('#kbd-menu'), kbdDel = $('#kbd-menu-delete');
   if (kbdMoreBtn) kbdMoreBtn.onclick = () => kbdMoreToggle(kbdMenu ? kbdMenu.hidden : true);
+  const kbdCopyId = $('#kbd-menu-copy-id'), kbdCopyTitle = $('#kbd-menu-copy-title');
+  const kbdSess = $('#kbd-menu-session'), kbdReclaim = $('#kbd-menu-reclaim'), kbdArchive = $('#kbd-menu-archive');
+  if (kbdCopyId) kbdCopyId.onclick = () => {
+    kbdMoreToggle(false);
+    const a = kbApi();
+    if (KB.detailId && a && a.copyText) { a.copyText(KB.detailId); toast('已复制任务 ID：' + KB.detailId, 1600); }
+  };
+  if (kbdCopyTitle) kbdCopyTitle.onclick = () => {
+    kbdMoreToggle(false);
+    const title = (KB.detail && KB.detail.task && KB.detail.task.title) || '';
+    const a = kbApi();
+    if (title && a && a.copyText) { a.copyText(title); toast('已复制任务标题', 1600); }
+  };
+  if (kbdSess) kbdSess.onclick = () => {
+    kbdMoreToggle(false);
+    const sid = kbdSess.dataset.sessionId || (KB.detail && KB.detail.task && KB.detail.task.session_id) || '';
+    if (sid) kbJumpToSession(sid);
+  };
+  if (kbdReclaim) kbdReclaim.onclick = () => {
+    kbdMoreToggle(false);
+    const bodyEl = $('#kb-drawer-body');
+    const host = (bodyEl && bodyEl.querySelector('#kbd-danger')) || bodyEl;
+    if (KB.detailId) kbReclaimTask(KB.detailId, host);
+    if (host && host.scrollIntoView) host.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  };
+  if (kbdArchive) kbdArchive.onclick = () => {
+    kbdMoreToggle(false);
+    const bodyEl = $('#kb-drawer-body');
+    const host = (bodyEl && bodyEl.querySelector('#kbd-danger')) || bodyEl;
+    if (KB.detailId) kbArchiveTask(KB.detailId, host);
+    if (host && host.scrollIntoView) host.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  };
   if (kbdDel) kbdDel.onclick = () => {
     kbdMoreToggle(false);
     const bodyEl = $('#kb-drawer-body');
@@ -307,64 +371,120 @@ function setupKanban() {
   document.addEventListener('pointercancel', () => { if (KbDrag.armed || KbDrag.on) kbDragReset(); });
   window.addEventListener('blur', () => { if (KbDrag.armed || KbDrag.on) kbDragReset(); });
   const body = $('#kb-drawer-body');
-  if (body) body.addEventListener('click', (e) => {
-    const sub = e.target.closest && e.target.closest('[data-kb-submit]');
-    if (sub) { kbSubmitTask(sub.getAttribute('data-kb-submit'), sub.closest('.kbd-actions') || body); return; }
-    const dec = e.target.closest && e.target.closest('[data-kb-decompose]');
-    if (dec) { kbDecomposeTask(dec.getAttribute('data-kb-decompose'), dec.closest('.kbd-actions') || body); return; }
-    const edt = e.target.closest && e.target.closest('[data-kb-edit]');
-    if (edt) {
-      const form = $('#kbd-edit-form');
-      if (form) { form.hidden = !form.hidden; if (!form.hidden && $('#kbd-edit-title')) $('#kbd-edit-title').focus(); }
-      return;
-    }
-    const edtCancel = e.target.closest && e.target.closest('[data-kb-edit-cancel]');
-    if (edtCancel) { const form = $('#kbd-edit-form'); if (form) form.hidden = true; return; }
-    const edtSave = e.target.closest && e.target.closest('[data-kb-edit-save]');
-    if (edtSave) { kbSaveTaskEdit(edtSave.getAttribute('data-kb-edit-save')); return; }
-    const logBtn = e.target.closest && e.target.closest('[data-kb-log]');
-    if (logBtn) { kbLoadTaskLog(logBtn.getAttribute('data-kb-log')); return; }
-    const refBtn = e.target.closest && e.target.closest('[data-kb-refresh-detail]');
-    if (refBtn && KB.detailId) { openKanbanTask(KB.detailId, false); return; }
-    const runBtn = e.target.closest && e.target.closest('button[data-kb-run-id]');
-    if (runBtn) {
-      const runId = runBtn.getAttribute('data-kb-run-id');
-      const box = $('#kbd-run-' + runId);
-      if (box) {
-        if (!box.hidden) { box.hidden = true; return; }
-        box.hidden = false; box.textContent = '读取运行详情…';
-        const a = kbApi();
-        const epoch = KB.detailEpoch;
-        if (a && a.kanbanRun) {
-          a.kanbanRun(runId, kbParams()).then((r) => {
-            if (KB.detailEpoch !== epoch || !box.isConnected) return;
-            if (!r || !r.ok || !r.run) { box.textContent = (r && r.error) || '读取失败'; return; }
-            const u = r.run;
-            box.textContent = [u.profile && ('profile: ' + u.profile), u.step_key && ('step: ' + u.step_key), u.summary || u.outcome || u.error || ''].filter(Boolean).join(' · ') || '无更多详情';
-          }).catch(() => { if (KB.detailEpoch === epoch && box.isConnected) box.textContent = '读取失败'; });
-        } else {
-          box.textContent = '当前环境不支持读取运行详情';
-        }
+  if (body) {
+    body.addEventListener('change', (e) => {
+      const pri = e.target.closest && e.target.closest('[data-kb-quick-pri]');
+      if (pri) {
+        const tid = pri.getAttribute('data-kb-quick-pri');
+        kbQuickPatchTask(tid, { priority: Number(pri.value) || 0 }, '已更新优先级');
+        return;
       }
-      return;
-    }
-    const spec = e.target.closest && e.target.closest('[data-kb-specify]');
-    if (spec) { kbSpecifyTask(spec.getAttribute('data-kb-specify'), spec.closest('.kbd-actions') || body); return; }
-    const est = e.target.closest && e.target.closest('[data-kb-estimate]');
-    if (est) { kbEstimateTask(est.getAttribute('data-kb-estimate'), est.closest('.kbd-actions') || body); return; }
-    const mv = e.target.closest && e.target.closest('[data-kb-move]');
-    if (mv && KB.detailId) { kbDropToStatus(KB.detailId, mv.getAttribute('data-kb-move')); return; }
-    const del = e.target.closest && e.target.closest('[data-kb-delete]');
-    if (del) { kbDeleteTask(del.getAttribute('data-kb-delete'), del.closest('.kbd-danger')); return; }
-    const re = e.target.closest && e.target.closest('[data-kb-reassign]');
-    if (re) { kbReassignTask(re.getAttribute('data-kb-reassign'), re.closest('.kbd-reassign') || body); return; }
-    const cmt = e.target.closest && e.target.closest('[data-kb-comment]');
-    if (cmt) { kbAddComment(cmt.getAttribute('data-kb-comment')); return; }
-    const t = e.target.closest && e.target.closest('[data-kb-task]');
-    if (t) { openKanbanTask(t.getAttribute('data-kb-task')); return; }
-    const s = e.target.closest && e.target.closest('[data-kb-session]');
-    if (s) kbJumpToSession(s.getAttribute('data-kb-session'));
-  });
+      const ass = e.target.closest && e.target.closest('#kbd-assignee');
+      if (ass) {
+        const saveBtn = body.querySelector('[data-kb-reassign]');
+        if (saveBtn) saveBtn.classList.add('primary');
+      }
+    });
+    body.addEventListener('click', (e) => {
+      const feedTab = e.target.closest && e.target.closest('[data-kb-feed-tab]');
+      if (feedTab) {
+        const nextTab = feedTab.getAttribute('data-kb-feed-tab') || 'comments';
+        if (KB.feedTab !== nextTab) {
+          if (KB.feedTab === 'log') kbStopLogTail();
+          KB.feedTab = nextTab;
+          if (KB.detail) renderKanbanDetail(KB.detail);
+        }
+        return;
+      }
+      const cp = e.target.closest && e.target.closest('[data-kb-copy]');
+      if (cp) {
+        const txt = cp.getAttribute('data-kb-copy') || '';
+        const a = kbApi();
+        if (txt && a && a.copyText) { a.copyText(txt); toast('已复制：' + txt, 1600); }
+        return;
+      }
+      const focusAss = e.target.closest && e.target.closest('[data-kb-focus-assignee]');
+      if (focusAss) { const sel = $('#kbd-assignee'); if (sel) sel.focus(); return; }
+      const mTog = e.target.closest && e.target.closest('[data-kb-model-toggle]');
+      if (mTog) {
+        const tid = mTog.getAttribute('data-kb-model-toggle') || '';
+        if (kbModelEditOpen.has(tid)) kbModelEditOpen.delete(tid); else kbModelEditOpen.add(tid);
+        if (KB.detail) renderKanbanDetail(KB.detail);
+        return;
+      }
+      const mSave = e.target.closest && e.target.closest('[data-kb-model-save]');
+      if (mSave) { kbSaveModelOverride(mSave.getAttribute('data-kb-model-save')); return; }
+      const recl = e.target.closest && e.target.closest('[data-kb-reclaim]');
+      if (recl) { kbReclaimTask(recl.getAttribute('data-kb-reclaim'), recl.closest('.kbd-callout, .kbd-actions') || body); return; }
+      const reqw = e.target.closest && e.target.closest('[data-kb-requeue]');
+      if (reqw) { kbRequeueWithNote(reqw.getAttribute('data-kb-requeue'), $('#kbd-comment-box') || body); return; }
+      const sub = e.target.closest && e.target.closest('[data-kb-submit]');
+      if (sub) { kbSubmitTask(sub.getAttribute('data-kb-submit'), sub.closest('.kbd-actions') || body); return; }
+      const dec = e.target.closest && e.target.closest('[data-kb-decompose]');
+      if (dec) { kbDecomposeTask(dec.getAttribute('data-kb-decompose'), dec.closest('#kbd-actions-decompose') || dec.closest('.kbd-actions') || body); return; }
+      const edt = e.target.closest && e.target.closest('[data-kb-edit]');
+      if (edt) {
+        const form = $('#kbd-edit-form');
+        if (form) { form.hidden = !form.hidden; if (!form.hidden && $('#kbd-edit-title')) $('#kbd-edit-title').focus(); }
+        return;
+      }
+      const edtCancel = e.target.closest && e.target.closest('[data-kb-edit-cancel]');
+      if (edtCancel) { const form = $('#kbd-edit-form'); if (form) form.hidden = true; return; }
+      const edtSave = e.target.closest && e.target.closest('[data-kb-edit-save]');
+      if (edtSave) { kbSaveTaskEdit(edtSave.getAttribute('data-kb-edit-save')); return; }
+      const logBtn = e.target.closest && e.target.closest('[data-kb-log]');
+      if (logBtn) {
+        const tid = logBtn.getAttribute('data-kb-log');
+        if ((KB.feedTab || 'comments') !== 'log' && KB.detail) {
+          KB.feedTab = 'log';
+          renderKanbanDetail(KB.detail);
+        } else {
+          kbLoadTaskLog(tid);
+        }
+        return;
+      }
+      const refBtn = e.target.closest && e.target.closest('[data-kb-refresh-detail]');
+      if (refBtn && KB.detailId) { openKanbanTask(KB.detailId, false); return; }
+      const runBtn = e.target.closest && e.target.closest('button[data-kb-run-id]');
+      if (runBtn) {
+        const runId = runBtn.getAttribute('data-kb-run-id');
+        const box = $('#kbd-run-' + runId);
+        if (box) {
+          if (!box.hidden) { box.hidden = true; return; }
+          box.hidden = false; box.textContent = '读取运行详情…';
+          const a = kbApi();
+          const epoch = KB.detailEpoch;
+          if (a && a.kanbanRun) {
+            a.kanbanRun(runId, kbParams()).then((r) => {
+              if (KB.detailEpoch !== epoch || !box.isConnected) return;
+              if (!r || !r.ok || !r.run) { box.textContent = (r && r.error) || '读取失败'; return; }
+              const u = r.run;
+              box.textContent = [u.profile && ('profile: ' + u.profile), u.step_key && ('step: ' + u.step_key), u.summary || u.outcome || u.error || ''].filter(Boolean).join(' · ') || '无更多详情';
+            }).catch(() => { if (KB.detailEpoch === epoch && box.isConnected) box.textContent = '读取失败'; });
+          } else {
+            box.textContent = '当前环境不支持读取运行详情';
+          }
+        }
+        return;
+      }
+      const spec = e.target.closest && e.target.closest('[data-kb-specify]');
+      if (spec) { kbSpecifyTask(spec.getAttribute('data-kb-specify'), spec.closest('#kbd-actions-specify') || spec.closest('.kbd-actions') || body); return; }
+      const est = e.target.closest && e.target.closest('[data-kb-estimate]');
+      if (est) { kbEstimateTask(est.getAttribute('data-kb-estimate'), $('#kbd-actions-estimate') || body); return; }
+      const mv = e.target.closest && e.target.closest('[data-kb-move]');
+      if (mv && KB.detailId) { kbDropToStatus(KB.detailId, mv.getAttribute('data-kb-move')); return; }
+      const del = e.target.closest && e.target.closest('[data-kb-delete]');
+      if (del) { kbDeleteTask(del.getAttribute('data-kb-delete'), del.closest('.kbd-danger')); return; }
+      const re = e.target.closest && e.target.closest('[data-kb-reassign]');
+      if (re) { kbReassignTask(re.getAttribute('data-kb-reassign'), re.closest('.kbd-reassign') || body); return; }
+      const cmt = e.target.closest && e.target.closest('[data-kb-comment]');
+      if (cmt) { kbAddComment(cmt.getAttribute('data-kb-comment')); return; }
+      const t = e.target.closest && e.target.closest('[data-kb-task]');
+      if (t) { openKanbanTask(t.getAttribute('data-kb-task')); return; }
+      const s = e.target.closest && e.target.closest('[data-kb-session]');
+      if (s) kbJumpToSession(s.getAttribute('data-kb-session'));
+    });
+  }
   document.addEventListener('keydown', kbHandleKeydown);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && $('#kanban-page') && !$('#kanban-page').hidden) kanbanLoad(false);

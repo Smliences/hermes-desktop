@@ -116,12 +116,12 @@ function pvState(msg, isErr) {
 }
 function loadFrame(url, srcdoc) {
   const f = $('#pv-frame');
-  // 本地文件保留完整能力（用户拍板的「任意本地 html 预览」）；
-  // 远程页面收紧：不允许弹窗 / 表单提交 / 模态 / 下载，避免钓鱼式 iframe。
+  // 本地文件保留表单/模态/下载能力（禁止弹窗，对齐 CVE-2026-70608 边界）；
+  // 远程页面收紧：只允许 allow-scripts，避免钓鱼式 iframe 导航。
   const remote = /^https?:\/\//i.test(String(url));
   f.setAttribute('sandbox', remote
     ? 'allow-scripts'
-    : 'allow-scripts allow-forms allow-modals allow-popups allow-downloads');
+    : 'allow-scripts allow-forms allow-modals allow-downloads');
   // Demo 桥没有磁盘文件，用 srcdoc 喂一段内存 HTML；真机一律走 file:// / http(s)
   if (srcdoc) f.setAttribute('srcdoc', srcdoc); else f.removeAttribute('srcdoc');
   // 后台窗口 rAF 会被节流，用定时器保证 file:// 变更一定触发重新导航

@@ -186,6 +186,27 @@ async function enableUpstreamReasoning(host) {
     if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); onEscape(); }
   };
 }
+function setFieldErr(inputEl, msg) {
+  if (!inputEl) return;
+  const wrap = inputEl.closest('.op-field');
+  if (!wrap) return;
+  let errEl = wrap.querySelector('.op-field-err');
+  if (!msg) {
+    inputEl.removeAttribute('aria-invalid');
+    inputEl.removeAttribute('aria-describedby');
+    if (errEl) errEl.remove();
+    return;
+  }
+  if (!errEl) {
+    errEl = document.createElement('div');
+    errEl.className = 'op-field-err';
+    errEl.id = 'op-err-' + Math.random().toString(36).slice(2, 8);
+    wrap.appendChild(errEl);
+  }
+  errEl.textContent = msg;
+  inputEl.setAttribute('aria-invalid', 'true');
+  inputEl.setAttribute('aria-describedby', errEl.id);
+}
 function fieldRow(label, hint, input) {
   const wrap = document.createElement('div'); wrap.className = 'op-field';
   const lab = document.createElement('label'); lab.className = 'op-field-label'; lab.textContent = label;
@@ -237,7 +258,29 @@ async function renderMcpPanel(panel, cat) {
   guardFieldKey(nameIn, () => addWrap.querySelectorAll('.op-confirm').forEach((n) => n.remove()));
   guardFieldKey(urlIn, () => addWrap.querySelectorAll('.op-confirm').forEach((n) => n.remove()));
   guardFieldKey(timeoutIn, () => addWrap.querySelectorAll('.op-confirm').forEach((n) => n.remove()));
-  addClear.onclick = () => { nameIn.value = ''; urlIn.value = ''; timeoutIn.value = '10'; addWrap.querySelectorAll('.op-confirm').forEach((n) => n.remove()); };
+  const validMcpName = (v) => {
+    if (!v) return '请填写服务器名称';
+    if (!/^[A-Za-z0-9_.-]+$/.test(v)) return '名称只允许字母、数字、_ . -';
+    return '';
+  };
+  const validMcpUrl = (v) => {
+    if (!v) return '请填写服务器地址';
+    if (!/^https:\/\/\S+$/i.test(v) && !/^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(?:\/\S*)?$/i.test(v)) {
+      return '仅支持 https:// 或本机 http://127.0.0.1 / localhost 地址';
+    }
+    return '';
+  };
+  const bindMcpVal = (inp, fn) => {
+    inp.addEventListener('input', () => { if (inp.hasAttribute('aria-invalid')) setFieldErr(inp, fn(inp.value.trim())); });
+    inp.addEventListener('blur', () => { if (inp.value.trim()) setFieldErr(inp, fn(inp.value.trim())); else setFieldErr(inp, ''); });
+  };
+  bindMcpVal(nameIn, validMcpName);
+  bindMcpVal(urlIn, validMcpUrl);
+  addClear.onclick = () => {
+    nameIn.value = ''; urlIn.value = ''; timeoutIn.value = '10';
+    setFieldErr(nameIn, ''); setFieldErr(urlIn, '');
+    addWrap.querySelectorAll('.op-confirm').forEach((n) => n.remove());
+  };
   panel.appendChild(addWrap);
 
   const note = document.createElement('div'); note.className = 'pf-note';
@@ -325,17 +368,25 @@ async function renderMcpPanel(panel, cat) {
     return true;
   }
 
-  addBtn.onclick = () => opConfirm(addWrap, {
-    title: '添加一个 MCP 服务器？',
-    cmd: `hermes -p <current> mcp add ${nameIn.value.trim() || '<name>'} --url ${urlIn.value.trim() || '<url>'}`,
-    note: '会写入 CLI 的 config.yaml 并真实连接该地址、发现工具（默认全部启用）。连接失败时 CLI 默认不保存配置。请确认来源可信。',
-    confirmLabel: '确认添加',
+  addBtn.onclick = () => {
+    const nameErr = validMcpName(nameIn.value.trim());
+    const urlErr = validMcpUrl(urlIn.value.trim());
+    setFieldErr(nameIn, nameErr);
+    setFieldErr(urlIn, urlErr);
+    if (nameErr) { nameIn.focus(); return; }
+    if (urlErr) { urlIn.focus(); return; }
+    opConfirm(addWrap, {
+      title: '添加一个 MCP 服务器？',
+      cmd: `hermes -p <current> mcp add ${nameIn.value.trim() || '<name>'} --url ${urlIn.value.trim() || '<url>'}`,
+      note: '会写入 CLI 的 config.yaml 并真实连接该地址、发现工具（默认全部启用）。连接失败时 CLI 默认不保存配置。请确认来源可信。',
+      confirmLabel: '确认添加',
       onGo: () => applyWrite(() => api.mcpAdd({
         name: nameIn.value.trim(), url: urlIn.value.trim(), connectTimeout: Number(timeoutIn.value),
       }), '已添加', '添加失败').then((ok) => {
-        if (ok) { nameIn.value = ''; urlIn.value = ''; timeoutIn.value = '10'; }
+        if (ok) { nameIn.value = ''; urlIn.value = ''; timeoutIn.value = '10'; setFieldErr(nameIn, ''); setFieldErr(urlIn, ''); }
       }),
-  });
+    });
+  };
 
   async function reload(opts = {}) {
     if (!isNativeCLI()) { status.textContent = '演示模式：不做 CLI 调用。'; return; }
@@ -609,10 +660,29 @@ async function renderCronPanel(panel, cat) {
   const presets = document.createElement('div');
   presets.className = 'op-form-btns';
   presets.style.marginBottom = '6px';
+  const isValidSchedule = (v) => {
+    if (!v || v.startsWith('-')) return false;
+    if (/^(?:every\s+)?\d+\s*[smhd]$/i.test(v)) return true;
+    const parts = v.split(/\s+/);
+    return parts.length === 5 && parts.every((p) => /^[\d*,/-]+$/.test(p));
+  };
+  const validSchedMsg = (v) => (isValidSchedule(v)
+    ? ''
+    : '调度格式无效：请填写如 30m、every 2h 或 5 段 cron（0 9 * * *）');
+  schedIn.addEventListener('input', () => {
+    if (schedIn.hasAttribute('aria-invalid')) {
+      const v = schedIn.value.trim();
+      setFieldErr(schedIn, v ? validSchedMsg(v) : '请填写调度表达式');
+    }
+  });
+  schedIn.addEventListener('blur', () => {
+    const v = schedIn.value.trim();
+    setFieldErr(schedIn, v ? validSchedMsg(v) : '');
+  });
   for (const [label, val] of [['每 15 分钟', 'every 15m'], ['每小时', 'every 1h'], ['每天 9:00', '0 9 * * *'], ['工作日 9:00', '0 9 * * 1-5']]) {
     const pb = document.createElement('button');
     pb.type = 'button'; pb.className = 'mk-btn'; pb.textContent = label;
-    pb.onclick = () => { schedIn.value = val; schedIn.focus(); };
+    pb.onclick = () => { schedIn.value = val; setFieldErr(schedIn, ''); schedIn.focus(); };
     presets.appendChild(pb);
   }
   form.append(fieldRow('调度', '支持相对间隔、every 间隔与 5 段 cron 表达式。', schedIn),
@@ -621,7 +691,11 @@ async function renderCronPanel(panel, cat) {
   guardFieldKey(schedIn, () => form.querySelectorAll('.op-confirm').forEach((n) => n.remove()));
   guardFieldKey(nameIn, () => form.querySelectorAll('.op-confirm').forEach((n) => n.remove()));
   guardFieldKey(promptIn, () => form.querySelectorAll('.op-confirm').forEach((n) => n.remove()));
-  clearBtn.onclick = () => { schedIn.value = ''; nameIn.value = ''; promptIn.value = ''; form.querySelectorAll('.op-confirm').forEach((n) => n.remove()); };
+  clearBtn.onclick = () => {
+    schedIn.value = ''; nameIn.value = ''; promptIn.value = '';
+    setFieldErr(schedIn, '');
+    form.querySelectorAll('.op-confirm').forEach((n) => n.remove());
+  };
   panel.appendChild(form);
 
   const note = document.createElement('div'); note.className = 'pf-note';
@@ -734,16 +808,11 @@ async function renderCronPanel(panel, cat) {
     return true;
   }
 
-  const isValidSchedule = (v) => {
-    if (!v || v.startsWith('-')) return false;
-    if (/^(?:every\s+)?\d+\s*[smhd]$/i.test(v)) return true;
-    const parts = v.split(/\s+/);
-    return parts.length === 5 && parts.every((p) => /^[\d*,/-]+$/.test(p));
-  };
   createBtn.onclick = () => {
     const sched = schedIn.value.trim();
-    if (!isValidSchedule(sched)) {
-      toast('调度格式无效：请填写如 30m、every 2h 或 5 段 cron（0 9 * * *）', 2600);
+    const err = sched ? validSchedMsg(sched) : '请填写调度表达式';
+    setFieldErr(schedIn, err);
+    if (err) {
       schedIn.focus();
       return;
     }
@@ -756,7 +825,7 @@ async function renderCronPanel(panel, cat) {
         const ok = await write(() => api.cronCreate({
           schedule: sched, name: nameIn.value.trim(), prompt: promptIn.value.trim(),
         }), '已创建（暂停）', '创建失败');
-        if (ok) { schedIn.value = ''; nameIn.value = ''; promptIn.value = ''; }
+        if (ok) { schedIn.value = ''; nameIn.value = ''; promptIn.value = ''; setFieldErr(schedIn, ''); }
         return ok;
       },
     });

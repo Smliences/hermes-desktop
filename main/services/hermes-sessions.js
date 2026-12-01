@@ -19,6 +19,15 @@ const log = require('./logger');
 const getDB = () => profile.dbPath();
 const HERMES_BIN = process.env.HERMES_BIN || resolveHermesBin();
 
+let _getGateway = null;
+function setGatewayGetter(fn) { _getGateway = typeof fn === 'function' ? fn : null; }
+function activeGateway() {
+  try {
+    const gw = _getGateway && _getGateway();
+    return gw && gw.connected && typeof gw.rpc === 'function' ? gw : null;
+  } catch { return null; }
+}
+
 /** 字符串字面量转义（SQL 单引号） */
 function lit(v) {
   return `'${String(v).replace(/'/g, "''").replace(/\0/g, '')}'`;
@@ -57,6 +66,34 @@ async function sessionColumns(db) {
 /** 列出最近会话。profileName 只接受合法且真实存在的名字，用于「球菜单」
  *  在不切换当前 profile 的前提下读其它实例的会话（纯只读、白名单路径）。 */
 async function listSessions({ limit = 50, search = '', profileName = '' } = {}) {
+  const cap = num(limit, 50, 200);
+  const gw = activeGateway();
+  const isCurrentProf = !profileName || profileName === profile.current();
+  if (gw && !search && isCurrentProf) {
+    try {
+      const res = await gw.rpc('session.list', { limit: cap }, 5000);
+      const raw = Array.isArray(res) ? res : (Array.isArray(res && res.sessions) ? res.sessions : null);
+      if (raw && raw.length > 0) {
+        return raw.slice(0, cap).map((r) => ({
+          id: r.id || r.session_id || '',
+          title: r.title || r.display_name || r.id || r.session_id || '',
+          title_source: r.title_source || '',
+          model: r.model || '',
+          message_count: Number(r.message_count) || 0,
+          input_tokens: Number(r.input_tokens) || 0,
+          output_tokens: Number(r.output_tokens) || 0,
+          started_at: Number(r.started_at) || 0,
+          ended_at: Number(r.ended_at) || 0,
+          last_active: Number(r.last_active || r.last_activity_at || r.ended_at || r.started_at) || 0,
+          end_reason: r.end_reason || '',
+          source: r.source || '',
+          pinned: r.pinned ? 1 : 0,
+          archived: r.archived ? 1 : 0,
+          hidden: r.hidden ? 1 : 0,
+        })).filter((x) => x.id);
+      }
+    } catch { /* gateway 不支持或超时时无声回落到本地 sqlite3 */ }
+  }
   const db = profileName && profile.validName(profileName) && profile.exists(profileName)
     ? profile.dbPath(profileName) : getDB();
   const cols = await sessionColumns(db);
@@ -103,6 +140,35 @@ async function messageColumns() {
 
 /** 加载某会话的消息历史（渲染用轻量投影） */
 async function loadHistory(sessionId, { limit = 200 } = {}) {
+  const sid = String(sessionId || '');
+  const cap = num(limit, 200, 1000);
+  const gw = activeGateway();
+  if (gw && /^[A-Za-z0-9_.:-]{1,128}$/.test(sid)) {
+    try {
+      const res = await gw.rpc('session.history', { session_id: sid, limit: cap }, 6000);
+      const msgs = Array.isArray(res) ? res : (Array.isArray(res && res.messages) ? res.messages : null);
+      if (msgs && msgs.length > 0) {
+        return msgs.map((r, i) => {
+          let toolCalls = r.toolCalls || r.tool_calls;
+          if (typeof toolCalls === 'string') { try { toolCalls = JSON.parse(toolCalls); } catch {} }
+          return {
+            id: r.id != null ? r.id : i + 1,
+            role: r.role === 'tool' ? 'tool' : r.role,
+            content: r.content || '',
+            toolName: r.toolName || r.tool_name || '',
+            toolCalls,
+            toolCallId: r.toolCallId || r.tool_call_id || '',
+            reasoningContent: r.reasoningContent || r.reasoning_content || '',
+            timestamp: r.timestamp,
+            tokens: r.tokens || r.token_count || 0,
+            displayKind: r.displayKind || r.display_kind || '',
+            displayMetadata: String(r.displayMetadata || r.display_metadata || '').slice(0, 4000),
+            finishReason: r.finishReason || r.finish_reason || '',
+          };
+        });
+      }
+    } catch { /* 回落到本地 sqlite3 */ }
+  }
   const cols = await messageColumns();
   if (!cols.has('id') || !cols.has('session_id')) return [];
   const pick = (name) => cols.has(name) ? name : `NULL AS ${name}`;
@@ -201,31 +267,50 @@ async function searchMessages(query, { limit = 40 } = {}) {
   }));
 }
 
-/** 会话库空间统计（只读）：库大小（含 -wal/-shm）、页数、可回收空间、会话/消息数量与时间跨度。 */
+/** 会话库空间统计（只读）：单次 SQLite 查询合批读取，库大小（含 -wal/-shm）、页数与计数。 */
 async function storageStats() {
   const db = getDB();
   const sizeOf = (p) => { try { return fs.statSync(p).size; } catch { return 0; } };
   const mainBytes = sizeOf(db);
   const walBytes = sizeOf(db + '-wal') + sizeOf(db + '-shm');
   const dbBytes = mainBytes + walBytes;
-  const q = async (sql) => { try { return (await sqliteExec(sql))[0] || {}; } catch { return {}; } };
-  const [pg, sess, msgs, arch, pin, span] = await Promise.all([
-    q('SELECT (SELECT page_count FROM pragma_page_count()) AS page_count, (SELECT page_size FROM pragma_page_size()) AS page_size, (SELECT freelist_count FROM pragma_freelist_count()) AS freelist_count'),
-    q('SELECT COUNT(*) AS sessions FROM sessions'),
-    q('SELECT COUNT(*) AS messages FROM messages'),
-    q('SELECT COUNT(*) AS archived FROM sessions WHERE COALESCE(archived,0)=1 OR COALESCE(hidden,0)=1'),
-    q('SELECT COUNT(*) AS pinned FROM sessions WHERE COALESCE(pinned,0)=1'),
-    q('SELECT MIN(started_at) AS oldest, MAX(started_at) AS newest FROM sessions'),
-  ]);
-  const pageCount = Number(pg.page_count) || 0;
-  const pageSize = Number(pg.page_size) || 4096;
-  const freePages = Number(pg.freelist_count) || 0;
+  let row = {};
+  try {
+    row = (await sqliteExec(
+      `SELECT
+        (SELECT page_count FROM pragma_page_count()) AS page_count,
+        (SELECT page_size FROM pragma_page_size()) AS page_size,
+        (SELECT freelist_count FROM pragma_freelist_count()) AS freelist_count,
+        (SELECT COUNT(*) FROM sessions) AS sessions,
+        (SELECT COUNT(*) FROM messages) AS messages,
+        (SELECT COUNT(*) FROM sessions WHERE COALESCE(archived,0)=1 OR COALESCE(hidden,0)=1) AS archived,
+        (SELECT COUNT(*) FROM sessions WHERE COALESCE(pinned,0)=1) AS pinned,
+        (SELECT MIN(started_at) FROM sessions) AS oldest,
+        (SELECT MAX(started_at) FROM sessions) AS newest`
+    ))[0] || {};
+  } catch {
+    try {
+      row = (await sqliteExec(
+        `SELECT
+          (SELECT page_count FROM pragma_page_count()) AS page_count,
+          (SELECT page_size FROM pragma_page_size()) AS page_size,
+          (SELECT freelist_count FROM pragma_freelist_count()) AS freelist_count,
+          (SELECT COUNT(*) FROM sessions) AS sessions,
+          (SELECT COUNT(*) FROM messages) AS messages,
+          (SELECT MIN(started_at) FROM sessions) AS oldest,
+          (SELECT MAX(started_at) FROM sessions) AS newest`
+      ))[0] || {};
+    } catch { row = {}; }
+  }
+  const pageCount = Number(row.page_count) || 0;
+  const pageSize = Number(row.page_size) || 4096;
+  const freePages = Number(row.freelist_count) || 0;
   return {
     ok: true, dbPath: db, dbBytes, walBytes, pageCount, pageSize,
     freeBytes: freePages * pageSize, freePages,
-    sessions: Number(sess.sessions) || 0, messages: Number(msgs.messages) || 0,
-    archived: Number(arch.archived) || 0, pinned: Number(pin.pinned) || 0,
-    oldest: Number(span.oldest) || 0, newest: Number(span.newest) || 0,
+    sessions: Number(row.sessions) || 0, messages: Number(row.messages) || 0,
+    archived: Number(row.archived) || 0, pinned: Number(row.pinned) || 0,
+    oldest: Number(row.oldest) || 0, newest: Number(row.newest) || 0,
   };
 }
 
@@ -309,6 +394,32 @@ async function setPinned(sessionId, pinned) {
 async function sessionUsage(sessionId) {
   const id = String(sessionId || '');
   if (!/^[A-Za-z0-9_.:-]{1,128}$/.test(id)) return { ok: false, error: '参数无效' };
+  const gw = activeGateway();
+  if (gw) {
+    try {
+      const res = await gw.rpc('session.usage', { session_id: id }, 4000);
+      const u = res && (res.usage || res);
+      if (u && typeof u === 'object' && (u.input != null || u.input_tokens != null || u.total != null)) {
+        const inp = Number(u.input ?? u.input_tokens) || 0;
+        const out = Number(u.output ?? u.output_tokens) || 0;
+        return {
+          ok: true,
+          usage: {
+            model: u.model || '',
+            messages: Number(u.messages ?? u.message_count) || 0,
+            input: inp,
+            output: out,
+            cacheRead: Number(u.cacheRead ?? u.cache_read_tokens) || 0,
+            cacheWrite: Number(u.cacheWrite ?? u.cache_write_tokens) || 0,
+            reasoning: Number(u.reasoning ?? u.reasoning_tokens) || 0,
+            calls: Number(u.calls ?? u.api_call_count) || 0,
+            cost: Number(u.cost ?? u.estimated_cost_usd) || 0,
+            total: Number(u.total) || (inp + out),
+          },
+        };
+      }
+    } catch { /* 回落本地 sqlite3 */ }
+  }
   try {
     const rows = await sqliteExec(
       `SELECT COALESCE(model,'') AS model, COALESCE(message_count,0) AS messages,
@@ -325,6 +436,6 @@ async function sessionUsage(sessionId) {
 }
 
 module.exports = {
-  listSessions, loadHistory, sessionStats, dbAvailable, getDB,
+  listSessions, loadHistory, sessionStats, dbAvailable, getDB, setGatewayGetter,
   searchMessages, storageStats, deleteSession, renameSession, setPinned, sessionUsage,
 };

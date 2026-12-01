@@ -11,6 +11,62 @@ function kbModalErr(text) {
   e.textContent = text || '';
   e.hidden = !text;
 }
+function kbSetFieldErr(el, msg) {
+  if (!el) return;
+  const host = el.closest('.kb-field') || el.parentElement;
+  if (!host) return;
+  let errEl = host.querySelector('.kb-field-err');
+  if (!msg) {
+    el.removeAttribute('aria-invalid');
+    if (errEl && el.getAttribute('aria-describedby') === errEl.id) el.removeAttribute('aria-describedby');
+    if (errEl) errEl.remove();
+    return;
+  }
+  if (!errEl) {
+    errEl = document.createElement('div');
+    errEl.className = 'kb-field-err';
+    errEl.id = (el.id || 'kb-field') + '-err';
+    host.appendChild(errEl);
+  }
+  errEl.textContent = msg;
+  el.setAttribute('aria-invalid', 'true');
+  el.setAttribute('aria-describedby', errEl.id);
+}
+function kbClearAllFieldErrs() {
+  for (const el of document.querySelectorAll('#kb-modal [aria-invalid="true"]')) {
+    kbSetFieldErr(el, '');
+  }
+}
+function kbValidateModalField(el) {
+  if (!el || !KB.modal) return '';
+  const v = (el.value || '').trim();
+  if (el.id === 'kb-f-title' && KB.modal === 'task') {
+    return v ? '' : '请填写任务标题';
+  }
+  if (el.id === 'kb-b-slug' && KB.modal === 'board') {
+    if (!v) return '请填写看板英文标识（slug）';
+    if (!/^[a-z0-9][a-z0-9_-]*$/i.test(v)) return '仅支持字母、数字、- 和 _，且需以字母或数字开头';
+    return '';
+  }
+  if (el.id === 'kb-p-name' && (KB.modal === 'project' || KB.modal === 'project-rename' || KB.modal === 'project-settings')) {
+    return v ? '' : '请填写项目名称';
+  }
+  return '';
+}
+function kbBindFieldValidation() {
+  for (const id of ['#kb-f-title', '#kb-b-slug', '#kb-p-name']) {
+    const el = $(id);
+    if (!el || el._kbValBound) continue;
+    el._kbValBound = true;
+    el.addEventListener('input', () => {
+      if (el.hasAttribute('aria-invalid')) kbSetFieldErr(el, kbValidateModalField(el));
+    });
+    el.addEventListener('blur', () => {
+      const msg = kbValidateModalField(el);
+      if (msg) kbSetFieldErr(el, msg);
+    });
+  }
+}
 /** 起始状态对应的底注：ready 会被调度器认领，必须给出警示色。
  *  收集箱也不能写「不会派发」—— gateway 每个 tick 会把 triage 卡交给自动分解器
  *  （kanban.auto_decompose，默认开），补全 spec、填受让人、推到 todo→ready 后照样拉起
@@ -49,7 +105,7 @@ function kbRenderProjectFolders() {
     const row = document.createElement('div');
     row.className = 'kb-pfold';
     row.setAttribute('role', 'listitem');
-    row.innerHTML = '<span class="kb-pfold-ico">📁</span><span class="kb-pfold-path"></span>' +
+    row.innerHTML = '<span class="kb-pfold-ico" aria-hidden="true"><svg viewBox="0 0 14 14" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 3.6c0-.6.5-1.1 1.1-1.1h2.4l1.2 1.3h4.6c.6 0 1.1.5 1.1 1.1v5.6c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1Z"/></svg></span><span class="kb-pfold-path"></span>' +
       (i === 0 ? '<span class="kb-pfold-primary">主</span>' : '') +
       (settings && i > 0 ? '<button class="kb-pfold-pri" type="button" title="设为主文件夹">设为主</button>' : '') +
       '<button class="kb-pfold-rm" type="button" title="移除" aria-label="移除">×</button>';
@@ -171,7 +227,13 @@ async function kbSubmitProjectSettings() {
   }
   const name = ($('#kb-p-name')?.value || '').trim();
   const desc = ($('#kb-p-sdesc')?.value || '').trim();
-  if (!name) { kbModalErr('请填写项目名称'); return; }
+  if (!name) {
+    const nameEl = $('#kb-p-name');
+    kbSetFieldErr(nameEl, '请填写项目名称');
+    kbModalErr('请填写项目名称');
+    if (nameEl) nameEl.focus();
+    return;
+  }
   if (!KB.projFolders.length) { kbModalErr('至少保留一个文件夹'); return; }
   const before = Array.isArray(snap.folders) ? snap.folders : [];
   const removed = before.filter((f) => !KB.projFolders.includes(f));
@@ -302,7 +364,7 @@ function kbRenderDeleteFolders() {
   for (const f of folders) {
     const row = document.createElement('div');
     row.className = 'kb-pfold';
-    row.innerHTML = '<span class="kb-pfold-ico">📁</span><span class="kb-pfold-path"></span>';
+    row.innerHTML = '<span class="kb-pfold-ico" aria-hidden="true"><svg viewBox="0 0 14 14" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 3.6c0-.6.5-1.1 1.1-1.1h2.4l1.2 1.3h4.6c.6 0 1.1.5 1.1 1.1v5.6c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1Z"/></svg></span><span class="kb-pfold-path"></span>';
     const label = row.querySelector('.kb-pfold-path');
     label.textContent = f;
     label.title = f;
@@ -426,6 +488,8 @@ function kbModalOpen(kind, presetArg) {
     'project-settings': '项目设置', 'project-delete': '删除项目' };
   if (title) title.textContent = TITLES[kind] || '新建';
   kbModalErr('');
+  kbClearAllFieldErrs();
+  kbBindFieldValidation();
   const submit = $('#kb-modal-submit');
   if (submit) {
     submit.disabled = false;
@@ -463,6 +527,7 @@ function kbModalClose() {
   if (submit) { submit.hidden = false; submit.classList.remove('danger'); }
   kbSetBackgroundInert(false);
   kbModalErr('');
+  kbClearAllFieldErrs();
   // 先解 inert 再 focus（inert 内元素会静默拒绝聚焦）
   const back = $('#kb-new-task');
   try { if (back && !$('#kanban-page').hidden) back.focus({ preventScroll: true }); } catch {}
@@ -477,8 +542,10 @@ function kbModalSubmit() {
   const kind = KB.modal, key = KB.modalKey;
   let payload;
   if (kind === 'task') {
-    const title = ($('#kb-f-title')?.value || '').trim();
-    if (!title) { kbModalErr('请填写任务标题'); return Promise.resolve(); }
+    const titleEl = $('#kb-f-title');
+    const title = (titleEl?.value || '').trim();
+    if (!title) { kbSetFieldErr(titleEl, '请填写任务标题'); kbModalErr('请填写任务标题'); if (titleEl) titleEl.focus(); return Promise.resolve(); }
+    kbSetFieldErr(titleEl, '');
     const maxRt = Number($('#kb-f-maxrt')?.value);
     const goalTurns = Number($('#kb-f-goal-turns')?.value);
     const parentVal = ($('#kb-f-parents')?.value || '').trim();
@@ -514,8 +581,10 @@ function kbModalSubmit() {
     payload = { slug: meta.slug, projectId: $('#kb-b-project')?.value || '' };
   } else if (kind === 'project') {
     if (!a.kanbanCreateProject) { kbModalErr('此页需要 Hermes 桌面端才能创建项目'); return Promise.resolve(); }
-    const pname = ($('#kb-p-name')?.value || '').trim();
-    if (!pname) { kbModalErr('请填写项目名称'); return Promise.resolve(); }
+    const nameEl = $('#kb-p-name');
+    const pname = (nameEl?.value || '').trim();
+    if (!pname) { kbSetFieldErr(nameEl, '请填写项目名称'); kbModalErr('请填写项目名称'); if (nameEl) nameEl.focus(); return Promise.resolve(); }
+    kbSetFieldErr(nameEl, '');
     // 官方：项目按文件夹（cwd 前缀）认领会话，没有文件夹的项目既进不了分组也放不了会话
     if (!KB.projFolders.length) { kbModalErr('请至少添加一个文件夹'); return Promise.resolve(); }
     payload = {
@@ -528,8 +597,10 @@ function kbModalSubmit() {
     };
   } else if (kind === 'project-rename') {
     if (!a.projectAction) { kbModalErr('此页需要 Hermes 桌面端才能重命名项目'); return Promise.resolve(); }
-    const pname = ($('#kb-p-name')?.value || '').trim();
-    if (!pname) { kbModalErr('请填写项目名称'); return Promise.resolve(); }
+    const nameEl = $('#kb-p-name');
+    const pname = (nameEl?.value || '').trim();
+    if (!pname) { kbSetFieldErr(nameEl, '请填写项目名称'); kbModalErr('请填写项目名称'); if (nameEl) nameEl.focus(); return Promise.resolve(); }
+    kbSetFieldErr(nameEl, '');
     const id = (KB.projectDialog && KB.projectDialog.projectId) || '';
     if (!id) { kbModalErr('缺少目标项目'); return Promise.resolve(); }
     payload = { op: 'rename', id, name: pname };
@@ -537,8 +608,13 @@ function kbModalSubmit() {
     kbModalErr('请点击「＋ 选择文件夹…」');
     return Promise.resolve();
   } else {
+    const slugEl = $('#kb-b-slug');
+    const slug = (slugEl?.value || '').trim();
+    const slugErr = kbValidateModalField(slugEl);
+    if (slugErr) { kbSetFieldErr(slugEl, slugErr); kbModalErr(slugErr); if (slugEl) slugEl.focus(); return Promise.resolve(); }
+    kbSetFieldErr(slugEl, '');
     payload = {
-      slug: ($('#kb-b-slug')?.value || '').trim(),
+      slug,
       name: ($('#kb-b-name')?.value || '').trim(),
       description: ($('#kb-b-desc')?.value || '').trim(),
       icon: ($('#kb-b-icon')?.value || '').trim(),

@@ -158,16 +158,17 @@ input, textarea { font-family: var(--sans); }
 /* 启动首帧按偏好恢复 / 隐藏窗口切换，不播放一次宽度动画 */
 #frame.sb-init #iconrail, #frame.sb-init #sidebar,
 #frame.sb-noanim #iconrail, #frame.sb-noanim #sidebar { transition: none !important; }
-/* 右缘拖拽调宽手柄（覆盖整高；悬停/拖拽时显示 2px 指示线） */
+/* 右缘拖拽调宽手柄（覆盖整高；悬停/焦点/拖拽时显示 2px 指示线） */
 #sb-resize {
   position: absolute; top: 0; right: 0; width: 6px; height: 100%;
-  cursor: col-resize; z-index: 30; -webkit-app-region: no-drag;
+  cursor: col-resize; z-index: 30; -webkit-app-region: no-drag; touch-action: none;
 }
 #sb-resize::after {
   content: ''; position: absolute; right: 0; top: 0; width: 2px; height: 100%;
   background: transparent; transition: background .12s;
 }
-#sb-resize:hover::after, body.resizing #sb-resize::after { background: var(--line-2); }
+#sb-resize:hover::after, #sb-resize:focus-visible::after, body.resizing #sb-resize::after { background: var(--line-2); }
+#sb-resize:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; border-radius: var(--r-xs); }
 body.resizing { cursor: col-resize; user-select: none; }
 body.resizing #sidebar { transition: none; }
 body.resizing iframe { pointer-events: none; }
@@ -253,19 +254,21 @@ body.resizing iframe { pointer-events: none; }
   font-size: 12.5px; outline: none; color: var(--text); background: var(--fill-2);
 }
 #session-search::placeholder { color: var(--caption); }
-#session-search:focus { background: #fff; box-shadow: 0 0 0 1px var(--line-2); }
-#search-clear { color: var(--text-3); font-size: 12px; }
+#session-search:focus { background: var(--canvas); box-shadow: 0 0 0 1px var(--line-2); }
+#search-clear { position: relative; color: var(--text-3); font-size: 12px; }
+#search-clear::before { content: ''; position: absolute; inset: -6px; }
 .sb-group-label {
   display: flex; justify-content: space-between; align-items: center; padding: 12px 10px 3px 14px;
   font-size: 12px; color: var(--text-3);
 }
-/* 分组标题右侧两个入口：内联 SVG + 20×20 点击区（原先 12px unicode 符号看不清） */
+/* 分组标题右侧两个入口：内联 SVG + 20×20 点击区（扩展热区至 28×28） */
 .sb-group-actions { display: inline-flex; align-items: center; gap: 2px; }
 .sb-ga {
-  width: 20px; height: 20px; padding: 0; border: 0; border-radius: 5px;
+  position: relative; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 5px;
   display: grid; place-items: center; background: transparent; color: var(--text-3);
   cursor: pointer; opacity: .55; transition: opacity .12s, color .12s, background .12s;
 }
+.sb-ga::before { content: ''; position: absolute; inset: -4px; }
 .sb-group-label:hover .sb-ga, .sb-ga:focus-visible { opacity: 1; }
 .sb-ga:hover { color: var(--text); background: var(--fill-2); }
 .sb-ga:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -299,11 +302,12 @@ body.resizing iframe { pointer-events: none; }
   background: var(--fill-2); border-radius: 999px; padding: 1px 6px; flex-shrink: 0;
 }
 #session-list .s-pnew {
-  width: 18px; height: 18px; padding: 0; border: 0; border-radius: 5px; flex-shrink: 0;
+  position: relative; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 5px; flex-shrink: 0;
   display: grid; place-items: center; background: transparent; color: var(--text-3);
   font-size: 13px; line-height: 1; cursor: pointer;
   opacity: .5; transition: opacity .12s, color .12s, background .12s;
 }
+#session-list .s-pnew::before { content: ''; position: absolute; inset: -4px; }
 #session-list li.s-proj:hover .s-pnew, #session-list .s-pnew:focus-visible { opacity: 1; }
 #session-list .s-pnew:hover { color: var(--text); background: var(--fill-2); }
 #session-list .s-pnew:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -319,7 +323,7 @@ body.resizing iframe { pointer-events: none; }
 /* 折叠箭头常占位只淡出，展开时悬停才显形 —— 避免文字左右跳 */
 #session-list .s-pcaret {
   width: 10px; height: 10px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
-  color: var(--text-3); opacity: 0; transition: opacity .12s, transform .12s;
+  color: var(--text-3); opacity: .42; transition: opacity .12s, transform .12s;
 }
 /* 三角形用边框画，不依赖字体里有没有 ▸ 这个字形 */
 #session-list .s-pcaret::before {
@@ -359,7 +363,10 @@ body.resizing iframe { pointer-events: none; }
   box-shadow: var(--elev); display: flex; flex-direction: column; gap: 1px;
   max-height: min(360px, 66vh); overflow-y: auto;
 }
-.session-menu button { text-align: left; font-size: 12.5px; color: var(--text-2); padding: 7px 9px; border-radius: 5px; }
+.session-menu button { display: flex; align-items: center; gap: 7px; text-align: left; font-size: 12.5px; color: var(--text-2); padding: 7px 9px; border-radius: 5px; }
+.session-menu .sess-menu-ico { width: 13px; height: 13px; flex-shrink: 0; color: var(--text-3); display: inline-flex; align-items: center; justify-content: center; }
+.session-menu .sess-menu-ico svg { width: 13px; height: 13px; display: block; }
+.session-menu button.danger .sess-menu-ico { color: inherit; }
 .session-menu button:hover { background: var(--hover); color: var(--text); }
 .session-menu button.danger { color: var(--red); }
 .session-menu button.danger:hover { background: var(--red-soft); }
@@ -394,11 +401,6 @@ body.resizing iframe { pointer-events: none; }
 }
 .sb-gear svg { width: 16px; height: 16px; }
 .sb-gear:hover { background: var(--nav-hover); color: var(--text); }
-.sb-foot {
-  padding: 6px 12px 12px; border-top: none;
-  font-size: 10.5px; line-height: 1.65; color: var(--text-3);
-  overflow-wrap: anywhere;
-}
 
 /* ══════════ 主区 ══════════ */
 #main { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; background: var(--canvas); }
@@ -432,7 +434,6 @@ body.resizing iframe { pointer-events: none; }
   font-size: 11px; font-weight: 500; border-radius: 999px; padding: 2px 7px 3px;
   border: 1px solid var(--line-2); color: var(--text-3); letter-spacing: 0;
 }
-.badge-blue { background: transparent; color: var(--text-3); font-weight: 500; }
 
 /* 聊天列与输入框共用同一坐标：chat-scroll 预留 8px 滚动条槽，composer-wrap 右侧留同等 8px，
    两者居中基准一致；#chat 内容区 = 768-48 = 720 = #composer 宽度，左右边界逐像素对齐 */

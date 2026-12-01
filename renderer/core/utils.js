@@ -48,3 +48,44 @@ function toast(msg, ms = 2200, opts = null) {
   a11y(msg);
   clearTimeout(t._h); t._h = setTimeout(() => { t.hidden = true; }, ms);
 }
+
+/* ---------- 弹窗 / 抽屉焦点陷阱（WCAG 2.4.3 / WAI-ARIA APG） ---------- */
+const FOCUSABLE_SEL = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), hm-select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+function dialogFocusables(root) {
+  if (!root) return [];
+  return Array.from(root.querySelectorAll(FOCUSABLE_SEL)).filter((el) => {
+    if (el.tagName === 'HM-SELECT') return false; // 焦点落在内部的 .us-trigger 上
+    if (el.hidden || el.closest('[hidden]') || el.closest('[inert]')) return false;
+    return el.getClientRects().length > 0;
+  });
+}
+function topmostTrapDialog() {
+  const pfConfirm = document.querySelector('.pf-switch-confirm');
+  if (pfConfirm) return pfConfirm;
+  for (const sel of ['#kb-modal', '#help-modal', '#palette', '#settings-page', '#kb-drawer', '#kb-dispatch-panel']) {
+    const el = $(sel);
+    if (el && !el.hidden && !el.closest('[hidden]') && !el.closest('[inert]')) return el;
+  }
+  return null;
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab') return;
+  const dlg = topmostTrapDialog();
+  if (!dlg) return;
+  const items = dialogFocusables(dlg);
+  if (!items.length) return;
+  const first = items[0], last = items[items.length - 1];
+  const ae = document.activeElement;
+  if (!dlg.contains(ae)) {
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+    return;
+  }
+  if (e.shiftKey && ae === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && ae === last) {
+    e.preventDefault();
+    first.focus();
+  }
+}, true);

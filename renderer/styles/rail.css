@@ -254,11 +254,12 @@ body.rail-resizing iframe { pointer-events: none; }
 .rkb-summary { display: flex; flex-wrap: wrap; gap: 3px; }
 /* 统计与筛选合一：点一下只看这一组；未选透明，选中才有实底 */
 .rkb-stat {
-  display: inline-flex; align-items: center; gap: 4px; height: 21px; padding: 0 6px;
+  position: relative; display: inline-flex; align-items: center; gap: 4px; height: 21px; padding: 0 6px;
   border: 0; border-radius: 99px; background: transparent;
   color: var(--text-3); font: 400 10.5px/1 var(--sans); cursor: pointer;
   transition: background .12s, color .12s;
 }
+.rkb-stat::before { content: ''; position: absolute; inset: -3px -1px; }
 .rkb-stat:hover { background: var(--fill-2); color: var(--text); }
 .rkb-stat:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 .rkb-stat.is-on { background: var(--fill-3); color: var(--text); font-weight: 600; }

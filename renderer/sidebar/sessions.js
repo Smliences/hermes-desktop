@@ -452,18 +452,37 @@ async function deleteProjectFromSidebar(p, opts) {
 
 /** 官方 project-menu.tsx：项目行 ⋯ / 右键共用的操作菜单。
  *  显式项目有重命名 / 设置 / 加文件夹 / 设为活动 / 删除；后两项是本机路径动作，不写 CLI。 */
+const SESS_MENU_ICONS = {
+  rename: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M8.8 2.6 11.4 5.2 4.9 11.7H2.3V9.1Z"/></svg>',
+  settings: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="2"/><path d="M7 1.6v1.3M7 11.1v1.3M1.6 7h1.3M11.1 7h1.3M3.2 3.2l.9.9M9.9 9.9l.9.9M10.8 3.2l-.9.9M4.1 9.9l-.9.9"/></svg>',
+  addFolder: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 3.6c0-.6.5-1.1 1.1-1.1h2.4l1.2 1.3h4.6c.6 0 1.1.5 1.1 1.1v5.6c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1Z"/><path d="M7 6v3.2M5.4 7.6h3.2"/></svg>',
+  folder: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 3.6c0-.6.5-1.1 1.1-1.1h2.4l1.2 1.3h4.6c.6 0 1.1.5 1.1 1.1v5.6c0 .6-.5 1.1-1.1 1.1H2.9c-.6 0-1.1-.5-1.1-1.1Z"/></svg>',
+  use: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.35"><circle cx="7" cy="7" r="4.8"/><circle cx="7" cy="7" r="1.8" fill="currentColor" stroke="none"/></svg>',
+  reveal: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2h3.8V6M11.6 2.4 6.6 7.4M6 3H3.3A1.3 1.3 0 0 0 2 4.3v6.4A1.3 1.3 0 0 0 3.3 12h6.4a1.3 1.3 0 0 0 1.3-1.3V8"/></svg>',
+  copy: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="7.2" height="7.2" rx="1.4"/><path d="M9.5 4.5V3.4A1.4 1.4 0 0 0 8.1 2H3.4A1.4 1.4 0 0 0 2 3.4v4.7a1.4 1.4 0 0 0 1.4 1.4h1.1"/></svg>',
+  del: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 4h8.8M5.2 4V2.5h3.6V4M4 4l.5 7.4h5L10 4"/></svg>',
+  pin: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 2.5h4.8l-.7 3.8 1.5 1.7H3.8l1.5-1.7ZM7 8v4"/></svg>',
+  unpin: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 2.5h4.8l-.7 3.8 1.5 1.7H3.8l1.5-1.7ZM7 8v4M2.4 2.4l9.2 9.2"/></svg>',
+  move: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7h8.8M8 3.6 11.4 7 8 10.4"/></svg>',
+  leave: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 2.5h2.3A1.2 1.2 0 0 1 12 3.7v6.6a1.2 1.2 0 0 1-1.2 1.2H8.5M2.2 7h6.6M4.8 4.4 2.2 7l2.6 2.6"/></svg>',
+  task: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.2" width="10" height="9.6" rx="1.6"/><path d="M5.3 2.2v9.6M8.7 2.2v9.6"/></svg>',
+  exp: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2.2v6.6M4.4 6.4 7 9l2.6-2.6M2.5 11.5h9"/></svg>',
+  warn: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2.2 12.2 11.4H1.8Z"/><path d="M7 5.8v2.6M7 10.1h.01"/></svg>',
+};
+const menuRow = (icoKey, label) => `<span class="sess-menu-ico" aria-hidden="true">${SESS_MENU_ICONS[icoKey] || ''}</span><span>${label}</span>`;
+
 function openProjectMenu(p, anchor) {
   const m = $('#session-menu'); if (!m) return;
   const r = anchor.getBoundingClientRect();
   m.style.left = Math.max(8, Math.min(r.right - 156, window.innerWidth - 180)) + 'px';
   m.style.top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - 320)) + 'px';
-  m.innerHTML = `<button data-pact="rename">✎ 重命名项目…</button>
-    <button data-pact="settings">⚙ 项目设置…</button>
-    <button data-pact="add-folder">⊕ 添加文件夹…</button>
-    <button data-pact="use">◎ 设为活动项目</button>
+  m.innerHTML = `<button data-pact="rename">${menuRow('rename', '重命名项目…')}</button>
+    <button data-pact="settings">${menuRow('settings', '项目设置…')}</button>
+    <button data-pact="add-folder">${menuRow('addFolder', '添加文件夹…')}</button>
+    <button data-pact="use">${menuRow('use', '设为活动项目')}</button>
     <div class="sess-menu-sep"></div>
-    <button data-pact="reveal">⌸ 在访达中显示</button>
-    <button data-pact="copy">⧉ 复制路径</button>
+    <button data-pact="reveal">${menuRow('reveal', '在访达中显示')}</button>
+    <button data-pact="copy">${menuRow('copy', '复制路径')}</button>
     <div class="sess-menu-sep"></div>
     <button data-pact="delete" class="danger">✕ 删除项目…</button>`;
   m.hidden = false;
@@ -544,9 +563,9 @@ function openMoveToProjectMenu(s, onBack) {
   const targets = (state.projectsTree || []).filter((p) => !p.isNoProject && !p.isAuto &&
     String(p.id || '') !== cur && String(p.path || '').startsWith('/'));
   const homeDir = (state.env && state.env.home && String(state.env.home).startsWith('/')) ? state.env.home : '';
-  const leaveBtn = (cur && homeDir) ? `<button data-move-out="1" title="${esc(homeDir)}">📤 移出项目（回到默认目录）</button>` : '';
+  const leaveBtn = (cur && homeDir) ? `<button data-move-out="1" title="${esc(homeDir)}">${menuRow('leave', '移出项目（回到默认目录）')}</button>` : '';
   const rows = (targets.length
-    ? targets.map((p, i) => `<button data-move="${i}" title="${esc(p.path || '')}">📁 ${esc(p.label || p.id)}</button>`).join('')
+    ? targets.map((p, i) => `<button data-move="${i}" title="${esc(p.path || '')}">${menuRow('folder', esc(p.label || p.id))}</button>`).join('')
     : (leaveBtn ? '' : '<button disabled>没有其他可移入的项目</button>')) + leaveBtn;
   m.innerHTML = '<button data-act="move-back">‹ 返回</button>' +
     '<div class="sess-menu-label" title="会换掉会话的工作目录，之后的消息在目标项目目录里跑">移到项目</div>' + rows;
@@ -600,16 +619,16 @@ function openSessionMenu(s, anchor) {
   const r = anchor.getBoundingClientRect();
   m.style.left = Math.max(8, Math.min(r.right - 156, window.innerWidth - 180)) + 'px';
   m.style.top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - 300)) + 'px';
-  m.innerHTML = `<button data-act="rename">✎ 重命名</button>
-    <button data-act="pin">${s.pinned ? '⤓ 取消置顶' : '⤒ 置顶会话'}</button>
+  m.innerHTML = `<button data-act="rename">${menuRow('rename', '重命名')}</button>
+    <button data-act="pin">${menuRow(s.pinned ? 'unpin' : 'pin', s.pinned ? '取消置顶' : '置顶会话')}</button>
     <button data-act="move">⇢ 移到项目…</button>
-    <button data-act="to-task">📋 转为看板任务</button>
+    <button data-act="to-task">${menuRow('task', '转为看板任务')}</button>
     <div class="sess-menu-sep"></div>
-    <button data-act="export" data-fmt="md">↧ 导出 Markdown</button>
-    <button data-act="export" data-fmt="html">↧ 导出 HTML</button>
-    <button data-act="export" data-fmt="jsonl">↧ 导出 JSONL</button>
+    <button data-act="export" data-fmt="md">${menuRow('exp', '导出 Markdown')}</button>
+    <button data-act="export" data-fmt="html">${menuRow('exp', '导出 HTML')}</button>
+    <button data-act="export" data-fmt="jsonl">${menuRow('exp', '导出 JSONL')}</button>
     <div class="sess-menu-sep"></div>
-    <button data-act="delete" class="danger">✕ 删除会话</button>`;
+    <button data-act="delete" class="danger">${menuRow('del', '删除会话')}</button>`;
   m.hidden = false;
   m.onclick = async (e) => {
    try {
@@ -618,7 +637,7 @@ function openSessionMenu(s, anchor) {
     if (act === 'delete') {
       if (b.dataset.confirm !== '1') {
         b.dataset.confirm = '1'; b.classList.add('confirm');
-        b.textContent = '⚠ 再次点击确认删除（不可恢复）';
+        b.innerHTML = menuRow('warn', '再次点击确认删除（不可恢复）');
         return;
       }
       closeSessionMenu();

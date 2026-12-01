@@ -327,7 +327,13 @@ window.addEventListener('keydown', (e) => {
     if (FIND_STATE.open) { findClose(); return; }
     if (!$('#help-modal').hidden) { toggleHelp(false); return; }
     if (!$('#palette').hidden) { togglePalette(false); return; }
-    if (!$('#settings-page').hidden) { toggleSettings(false); return; }
+    if (!$('#settings-page').hidden) {
+      const bar = $('#settings-page .set-unsaved-bar');
+      if (bar && !bar.hidden) { bar.hidden = true; return; }
+      if (typeof requestCloseSettings === 'function') requestCloseSettings();
+      else toggleSettings(false);
+      return;
+    }
     const mkPage = $('#market-page');
     if (mkPage && !mkPage.hidden) {
       if (typeof closeMarket === 'function') closeMarket();
@@ -347,8 +353,10 @@ window.addEventListener('keydown', (e) => {
         const dpCard = document.querySelector('#kb-dp-confirm .op-confirm');
         const dockCard = document.querySelector('#kb-dock-confirm .op-confirm');
         const kbdMenu = $('#kbd-menu');
+        const kbdStatusPop = document.querySelector('#kbd-actions-move:not([hidden])');
         if (!$('#kb-modal').hidden) kbModalClose();
         else if (drawerCard) drawerCard.remove();
+        else if (kbdStatusPop) kbdStatusMenuToggle(false);
         else if (kbdMenu && !kbdMenu.hidden) kbdMoreToggle(false);
         else if (!$('#kb-drawer').hidden) closeKanbanDrawer();
         else if (dockCard) dockCard.remove();
@@ -383,8 +391,12 @@ function closeAllOverlays() {
   document.querySelectorAll('.subpage .pp-menu').forEach((m) => {
     if (!m.hidden) { m.hidden = true; closed = true; }
   });
-  const pfConfirm = document.querySelector('.pf-switch-confirm');
-  if (pfConfirm) { pfConfirm.remove(); closed = true; }
+  if (typeof closePfSwitchConfirm === 'function' && closePfSwitchConfirm()) {
+    closed = true;
+  } else {
+    const pfConfirm = document.querySelector('.pf-switch-confirm');
+    if (pfConfirm) { pfConfirm.remove(); closed = true; }
+  }
   const menus = document.querySelectorAll('.set-menu');
   menus.forEach((m) => m.remove());
   if (menus.length) closed = true;

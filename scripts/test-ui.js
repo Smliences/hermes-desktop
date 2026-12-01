@@ -1057,6 +1057,115 @@ let CHROME_BIN = null;
   })()`);
   ok('回合运行中发送消息自动进入 tab.queued 排队', s18Queue.len === 1 && s18Queue.first === '排队消息测试', JSON.stringify(s18Queue));
 
+  /* S19 Batch A/C：交互审批/Clarify/凭据卡、Billing 错误卡与块级增量 Markdown */
+  console.log('\nS19 新版交互卡（Approval / Clarify / 凭据 / Billing）与流式增量块');
+  const s19Cards = await cdp.ev(`(() => {
+    closeKanbanPage();
+    newTab();
+    const tab = activeTab();
+    tab.running = true;
+    tab.sessionId = 's-ui-19';
+    tab.items.push(
+      { kind: 'approval', requestId: 'ap-ui-1', tool: 'terminal', command: 'ls -la', description: '列出工作区', smartDenied: true, risk: 'low', allowSession: true, allowPermanent: true, choice: null },
+      { kind: 'clarify', requestId: 'cl-ui-1', questions: [{ qid: 'q1', question: '选一个模式', choices: ['快速', '完整'], multiSelect: false }], settled: false },
+      { kind: 'credential', requestId: 'cr-ui-1', promptKind: 'sudo', command: 'sudo -v', settled: false },
+      { kind: 'error', text: 'quota', failure: parseFailure({ error: 'quota exceeded', billing: { provider: 'nous', billing_url: 'https://example.com' } }, 'quota') }
+    );
+    renderChat();
+    const chat = document.querySelector('#chat');
+    const apChoices = [...chat.querySelectorAll('.msg-approval [data-ap]')].map((b) => b.dataset.ap);
+    const clOpts = [...chat.querySelectorAll('.msg-clarify .cl-opt')].map((b) => b.dataset.clarifyOpt);
+    const crType = chat.querySelector('.msg-credential [data-cred-input]')?.type || '';
+    const billBtn = !!chat.querySelector('.err-card [data-err-act="billing"]');
+    return { apChoices, clOpts, crType, billBtn };
+  })()`);
+  ok('多选审批 / Clarify / 掩码凭据 / Billing 结构化卡渲染齐全',
+    s19Cards.apChoices.includes('once') && s19Cards.apChoices.includes('session') &&
+    s19Cards.clOpts.length === 2 && s19Cards.crType === 'password' && s19Cards.billBtn,
+    JSON.stringify(s19Cards));
+
+  const s19Stream = await cdp.ev(`(() => {
+    const tab = activeTab();
+    const aItem = { kind: 'assistant', text: '第一段正文\\n\\n第二段未完', done: false, ts: Date.now() };
+    tab.items.push(aItem);
+    renderChat();
+    const nodeBefore = [...document.querySelectorAll('#chat .msg-assistant')].pop();
+    aItem.text += '\\n\\n第三段实时增量';
+    updateAssistantStreamNode(nodeBefore, aItem);
+    const nodeAfter = [...document.querySelectorAll('#chat .msg-assistant')].pop();
+    return {
+      sameNode: nodeBefore === nodeAfter,
+      committedBlocks: nodeAfter ? nodeAfter.querySelectorAll('.md-committed > *').length : 0,
+      tailText: nodeAfter ? (nodeAfter.querySelector('.md-tail') || {}).textContent : '',
+    };
+  })()`);
+  ok('流式 Markdown 复用 DOM 节点并仅更新尾部活跃块',
+    s19Stream.sameNode && s19Stream.committedBlocks >= 2 && s19Stream.tailText.includes('第三段'),
+    JSON.stringify(s19Stream));
+
+  /* S20 Batch B：Linear 双栏任务详情、4-in-1 FeedTabs、属性编辑与运行态 Requeue */
+  console.log('\nS20 Kanban 双栏任务详情与 4-in-1 FeedTabs');
+  await cdp.ev(`(showKanban(true), 1)`); await sleep(350);
+  await cdp.ev(`openKanbanTask('t_demo07')`); await sleep(400);
+  const s20a = await cdp.ev(`(() => {
+    const grid = !!document.querySelector('#kb-drawer-body .kbd-grid');
+    const nativeSelects = document.querySelectorAll('#kb-drawer select').length;
+    const hmSelects = document.querySelectorAll('#kb-drawer hm-select.ui-select').length;
+    const stBtn = document.querySelector('#kbd-head-status [data-kb-status-toggle]');
+    stBtn?.click();
+    const stPop = document.querySelector('#kbd-actions-move');
+    const stVisible = !!stPop && !stPop.hidden && stPop.getBoundingClientRect().height > 40;
+    const btnRect = stBtn ? stBtn.getBoundingClientRect() : null;
+    const popRect = stPop ? stPop.getBoundingClientRect() : null;
+    const anchoredBelow = !!(btnRect && popRect && popRect.top >= btnRect.bottom - 2 && Math.abs(popRect.left - btnRect.left) < 16);
+    stBtn?.click();
+    const priSel = document.querySelector('#kb-drawer-body [data-kb-quick-pri]');
+    const tabs = [...document.querySelectorAll('#kb-drawer-body [data-kb-feed-tab]')].map((b) => b.dataset.kbFeedTab);
+    const hasRequeue = !!document.querySelector('#kb-drawer-body [data-kb-requeue]');
+    document.querySelector('#kb-drawer-body [data-kb-feed-tab="activity"]')?.click();
+    const actText = (document.querySelector('#kb-drawer-body .kbd-ev-list') || {}).textContent || '';
+    document.querySelector('#kb-drawer-body [data-kb-feed-tab="runs"]')?.click();
+    const runsCount = document.querySelectorAll('#kb-drawer-body .kbd-run-card').length;
+    document.querySelector('#kb-drawer-body [data-kb-model-toggle]')?.click();
+    const modelInput = !!document.querySelector('#kb-drawer-body [data-kb-model-input="model_override"]');
+    return { grid, nativeSelects, hmSelects, hasStatusMenu: !!stBtn, stVisible, anchoredBelow, hasPri: !!priSel, tabs, hasRequeue, actText, runsCount, modelInput };
+  })()`);
+  ok('双栏布局 / StatusMenu 展开定位 / 无原生 select / 4-in-1 FeedTabs / Note & requeue 齐备',
+    s20a.grid && s20a.nativeSelects === 0 && s20a.hmSelects >= 2 && s20a.hasStatusMenu &&
+    s20a.stVisible && s20a.anchoredBelow && s20a.hasPri &&
+    s20a.tabs.join(',') === 'comments,activity,runs,log' && s20a.hasRequeue &&
+    s20a.actText.includes('开始运行') && s20a.runsCount >= 1 && s20a.modelInput,
+    JSON.stringify(s20a));
+  await cdp.ev(`(() => { closeKanbanDrawer(); closeKanbanPage(); return 1; })()`);
+
+  /* S21 Batch C：排队条「即刻插话」（session.steer） */
+  console.log('\nS21 运行中「即刻插话」（session.steer）');
+  const s21 = await cdp.ev(`(async () => {
+    let steered = null;
+    const origSteer = api.steer;
+    api.steer = async (tabId, msg) => { steered = { tabId, msg }; return { ok: true, method: 'session.steer' }; };
+    try {
+      const tab = activeTab();
+      tab.running = true;
+      tab.queued = [{ text: '先停下，改为只修测试', attachments: [] }];
+      renderQueue();
+      const btn = document.querySelector('#queue-bar .qi-steer');
+      if (!btn) return { hasBtn: false };
+      btn.click();
+      await new Promise((r) => setTimeout(r, 80));
+      const bubbleHit = tab.items.some((i) => i.kind === 'user' && i.text.includes('先停下，改为只修测试'));
+      const qLen = tab.queued.length;
+      tab.running = false;
+      renderQueue();
+      return { hasBtn: true, steered, bubbleHit, qLen };
+    } finally {
+      api.steer = origSteer;
+    }
+  })()`);
+  ok('排队条提供「即刻插话」并调用 api.steer 注入中途纠偏',
+    s21.hasBtn && s21.steered && s21.steered.msg === '先停下，改为只修测试' && s21.bubbleHit && s21.qLen === 0,
+    JSON.stringify(s21));
+
   cdp.close(); srv.close();
   const fails = results.filter((r) => !r.pass);
   console.log(`\nUI 冒烟：${results.length - fails.length} 通过 / ${fails.length} 失败${fails.length ? '（截图在 /tmp/hermes-ui-*.png）' : ''}`);

@@ -297,8 +297,13 @@ module.exports = function runSuite(ctx) {
     assert.ok(csp.includes('data:') && csp.includes('file:'), 'CSP 未给图片 / 本地 iframe 留通道');
     assert.ok(pvHtml.includes('sandbox="'), 'iframe 缺少 sandbox');
     assert.ok(pvApp.includes("? 'allow-scripts'"), '远程页面 sandbox 未收紧');
-    assert.ok(pvApp.includes('allow-scripts allow-forms allow-modals allow-popups allow-downloads'),
+    assert.ok(pvApp.includes('allow-scripts allow-forms allow-modals allow-downloads'),
       '本地文件 sandbox 被改');
+    assert.ok(!pvHtml.includes('allow-popups') && !pvApp.includes('allow-popups'),
+      '预览 iframe 不得放行 allow-popups（CVE-2026-70608）');
+    const woh = mainSrc.slice(mainSrc.indexOf('setWindowOpenHandler('), mainSrc.indexOf('setWindowOpenHandler(') + 500);
+    assert.ok(woh.includes("return { action: 'deny' }") && !woh.includes('shell.openExternal'),
+      'setWindowOpenHandler 必须无条件拒绝且不得调用 shell.openExternal');
     assert.ok(/width:\s*var\(--rail-w, 400px\)/.test(cssSrc), '外层 rail 默认宽度被改');
   });
   t('新样式全走双主题 token，无硬编码色，每个新 class 都有规则', () => {

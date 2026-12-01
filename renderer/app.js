@@ -403,11 +403,71 @@ $('#chat').addEventListener('click', (e) => {
     if (item && !item.choice) resolveApproval(item, ap.dataset.ap);
     return;
   }
+  const clOpt = t.closest && t.closest('[data-clarify-opt]');
+  if (clOpt) {
+    const msg = clOpt.closest('.msg'); const item = msg && msg._item;
+    if (item && !item.settled) {
+      const qid = clOpt.dataset.qid || '';
+      const val = clOpt.dataset.clarifyOpt || '';
+      const q = (item.questions || []).find((x) => x.qid === qid);
+      if (q) {
+        item.answers = item.answers || {};
+        if (q.multiSelect) {
+          const cur = Array.isArray(item.selectedMap?.[qid]) ? item.selectedMap[qid] : [];
+          item.selectedMap = item.selectedMap || {};
+          item.selectedMap[qid] = cur.includes(val) ? cur.filter((x) => x !== val) : [...cur, val];
+          item.answers[qid] = item.selectedMap[qid].join(', ');
+        } else {
+          item.answers[qid] = val;
+        }
+        renderChat();
+      }
+    }
+    return;
+  }
+  const clAct = t.closest && t.closest('[data-clarify-act]');
+  if (clAct) {
+    const msg = clAct.closest('.msg'); const item = msg && msg._item;
+    if (item && !item.settled) {
+      if (clAct.dataset.clarifyAct === 'cancel') {
+        resolvePromptItem(item, { answers: {}, outcome: 'cancelled' });
+      } else {
+        // 读取自定义文本输入补充
+        const inputs = msg.querySelectorAll('[data-clarify-input]');
+        const answers = { ...(item.answers || {}) };
+        for (const inp of inputs) {
+          const qid = inp.dataset.clarifyInput || '';
+          const txt = String(inp.value || '').trim();
+          if (qid && txt) answers[qid] = txt;
+        }
+        resolvePromptItem(item, { answers, outcome: 'submitted' });
+      }
+    }
+    return;
+  }
+  const crAct = t.closest && t.closest('[data-cred-act]');
+  if (crAct) {
+    const msg = crAct.closest('.msg'); const item = msg && msg._item;
+    if (item && !item.settled) {
+      if (crAct.dataset.credAct === 'cancel') {
+        resolvePromptItem(item, { value: '' });
+      } else {
+        const inp = msg.querySelector('[data-cred-input]');
+        resolvePromptItem(item, { value: inp ? String(inp.value || '') : '' });
+      }
+    }
+    return;
+  }
   const ea = t.closest && t.closest('[data-err-act]');
   if (ea) {
     const msg = ea.closest('.msg'); const item = msg && msg._item;
     const kind = ea.dataset.errAct;
     if (kind === 'model') openModelPicker();
+    else if (kind === 'billing') {
+      const url = item && item.failure && item.failure.billing && item.failure.billing.billing_url;
+      if (url && hasNative && api.openExternal) api.openExternal(url);
+      else toggleSettings(true);
+    }
     else if (kind === 'retry') retryFailedTurn(item);
     else if (kind === 'detail') {
       const raw = msg && msg.querySelector('.err-raw');
@@ -451,7 +511,7 @@ $('#chat').addEventListener('click', (e) => {
   }
 });
 
-/* ---------- 危险操作审批：主进程请求 → 聊天流卡片 → 用户选择回传 ---------- */
+/* ---------- 危险操作审批与服务端交互提问（clarify / sudo / secret） ---------- */
 function onApprovalRequest(req) {
   const r = req || {};
   if (!r.requestId) return;
@@ -462,7 +522,9 @@ function onApprovalRequest(req) {
   }
   const item = {
     kind: 'approval', requestId: r.requestId, tabId: r.tabId || tab.id,
-    tool: r.tool || '工具调用', command: r.command || '', risk: r.risk || '',
+    tool: r.tool || '工具调用', command: r.command || '', description: r.description || '',
+    risk: r.risk || '', allowPermanent: r.allowPermanent !== false, allowSession: r.allowSession !== false,
+    smartDenied: r.smartDenied === true,
   };
   tab.items.push(item);
   if (tab.id === state.activeTabId) {
@@ -474,27 +536,97 @@ function onApprovalRequest(req) {
     });
   }
   a11y('需要确认危险操作');
-  // 主进程 25s 后自动拒绝，这里提前收口，避免卡片永久停在「待确认」
-  setTimeout(() => { if (!item.choice) resolveApproval(item, 'deny', true); }, 24000);
 }
 function resolveApproval(item, choice, silent) {
   if (!item || item.choice) return;
-  item.choice = choice === 'deny' ? 'deny' : 'approve';
-  item.always = choice === 'always';
+  const norm = choice === 'always' || choice === 'session' || choice === 'once'
+    ? choice : (choice === 'approve' ? 'once' : 'deny');
+  item.choice = norm;
+  item.always = norm === 'always';
   if (hasNative && api.approvalRespond) {
-    Promise.resolve(api.approvalRespond({ requestId: item.requestId, choice, tabId: item.tabId }))
+    Promise.resolve(api.approvalRespond({ requestId: item.requestId, choice: norm, tabId: item.tabId }))
       .then((ok) => {
         if (ok === false) {
           item.choice = 'deny';
           item.expired = true;
           if (item.tabId === state.activeTabId) renderChat();
-          if (!silent) toast('该审批已超时或已在小窗处理', 2200);
+          if (!silent) toast('该审批已超时或已在其他端处理', 2200);
         }
       })
       .catch(() => {});
   }
   if (item.tabId === state.activeTabId) renderChat();
-  if (!silent) toast(choice === 'deny' ? '已拒绝该操作' : '已允许该操作', 1500);
+  if (!silent) {
+    const lbl = norm === 'deny' ? '已拒绝该操作'
+      : norm === 'always' ? '已永久允许该类操作'
+      : norm === 'session' ? '已在本会话内允许'
+      : '已允许本次操作';
+    toast(lbl, 1500);
+  }
+}
+
+function onPromptRequest(req) {
+  const r = req || {};
+  if (!r.requestId || !r.kind) return;
+  const tab = (r.tabId && state.tabs.find((t) => t.id === r.tabId)) || activeTab();
+  if (!tab) {
+    if (hasNative && api.promptRespond) {
+      const empty = r.kind === 'clarify' ? { answers: {}, outcome: 'cancelled' } : { value: '' };
+      Promise.resolve(api.promptRespond({ requestId: r.requestId, result: empty, tabId: r.tabId })).catch(() => {});
+    }
+    return;
+  }
+  const item = r.kind === 'clarify'
+    ? {
+        kind: 'clarify', requestId: r.requestId, tabId: r.tabId || tab.id,
+        questions: Array.isArray(r.questions) ? r.questions : [], answers: {}, selectedMap: {},
+      }
+    : {
+        kind: 'credential', promptKind: r.kind, requestId: r.requestId, tabId: r.tabId || tab.id,
+        command: r.command || '', envVar: r.envVar || '', prompt: r.prompt || '',
+      };
+  tab.items.push(item);
+  if (tab.id === state.activeTabId) {
+    renderChat(); scrollBottom(true);
+  } else {
+    toast(`后台会话「${tab.title || '会话'}」${r.kind === 'clarify' ? '需要回答提问' : '需要输入凭据'}`, 12000, {
+      actionLabel: '立即查看并处理',
+      onClick: () => { state.view = 'chat'; setActiveTab(tab.id); scrollBottom(true); },
+    });
+  }
+  a11y(r.kind === 'clarify' ? 'Agent 需要你回答问题' : '需要输入凭据');
+}
+
+function resolvePromptItem(item, result) {
+  if (!item || item.settled) return;
+  item.settled = true;
+  if (item.kind === 'clarify') {
+    item.outcome = (result && result.outcome) || 'submitted';
+    item.answers = (result && result.answers) || item.answers || {};
+  } else {
+    item.submitted = !!(result && result.value);
+  }
+  if (hasNative && api.promptRespond) {
+    Promise.resolve(api.promptRespond({ requestId: item.requestId, result, tabId: item.tabId }))
+      .catch(() => {});
+  }
+  if (item.tabId === state.activeTabId) renderChat();
+}
+
+function onPromptClear(payload) {
+  const ids = Array.isArray(payload && payload.ids) ? payload.ids : [];
+  if (!ids.length) return;
+  let changed = false;
+  for (const tab of state.tabs) {
+    for (const it of tab.items) {
+      if ((it.kind === 'clarify' || it.kind === 'credential') && ids.includes(it.requestId) && !it.settled) {
+        it.settled = true;
+        it.expired = true;
+        if (tab.id === state.activeTabId) changed = true;
+      }
+    }
+  }
+  if (changed) renderChat();
 }
 
 /** 设置落盘后立刻生效；字号只作用于聊天正文，不动用户定稿的几何尺寸。 */
@@ -544,6 +676,8 @@ async function init() {
     });
     api.onClose(handleClose);
     if (api.onApproval) api.onApproval(onApprovalRequest);
+    if (api.onPrompt) api.onPrompt(onPromptRequest);
+    if (api.onPromptClear) api.onPromptClear(onPromptClear);
     // 迷你聊天窗发出的消息：主窗口只是补数据模型（用户消息是渲染层自己 push 的，
     // 小窗那条绕过了它）。不补的话，回主窗口看到的会是「只有回答、没有提问」。
     if (api.onOrbUserMessage) api.onOrbUserMessage(({ tabId, text }) => {

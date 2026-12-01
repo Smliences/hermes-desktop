@@ -152,7 +152,7 @@ function approvalNode(it) {
   if (it.choice) {
     const done = document.createElement('div');
     done.className = 'oc-approval-done';
-    done.textContent = it.choice === 'approve' ? '已允许该操作' : '已拒绝该操作';
+    done.textContent = it.choice !== 'deny' ? '已允许该操作' : '已拒绝该操作';
     card.appendChild(done);
     return card;
   }
@@ -282,10 +282,42 @@ function checkSvg() {
   return svg;
 }
 
-function closeAllPopovers() {
+let popoverOpener = null;
+
+function focusPopoverItem(pop) {
+  if (!pop || pop.hidden) return;
+  const items = Array.from(pop.querySelectorAll('button:not(:disabled)')).filter((el) => !el.closest('[hidden]'));
+  if (!items.length) return;
+  const active = items.find((el) => el.classList.contains('is-active')) || items[0];
+  try { active.focus({ preventScroll: true }); } catch {}
+}
+
+function bindPopoverNav(pop) {
+  if (!pop || pop._navBound) return;
+  pop._navBound = true;
+  pop.addEventListener('keydown', (event) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    const items = Array.from(pop.querySelectorAll('button:not(:disabled)')).filter((el) => !el.closest('[hidden]'));
+    if (!items.length) return;
+    const idx = items.indexOf(document.activeElement);
+    let next = 0;
+    if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = items.length - 1;
+    else if (event.key === 'ArrowDown') next = idx < 0 ? 0 : (idx + 1) % items.length;
+    else next = idx < 0 ? items.length - 1 : (idx - 1 + items.length) % items.length;
+    event.preventDefault();
+    try { items[next].focus({ preventScroll: true }); } catch {}
+  });
+}
+
+function closeAllPopovers(restoreFocus) {
   if (els.popover) els.popover.hidden = true;
   if (els.pill) els.pill.setAttribute('aria-expanded', 'false');
   if (els.modelPopover) els.modelPopover.hidden = true;
+  if (restoreFocus && popoverOpener && typeof popoverOpener.focus === 'function' && popoverOpener.isConnected) {
+    try { popoverOpener.focus({ preventScroll: true }); } catch {}
+  }
+  popoverOpener = null;
 }
 
 async function toggleSessionPopover(force) {
@@ -293,6 +325,8 @@ async function toggleSessionPopover(force) {
   const open = typeof force === 'boolean' ? force : els.popover.hidden;
   closeAllPopovers();
   if (!open) return;
+  popoverOpener = els.pill;
+  bindPopoverNav(els.popover);
   els.popover.hidden = false;
   els.pill.setAttribute('aria-expanded', 'true');
   if (els.popSessions) {
@@ -306,6 +340,7 @@ async function toggleSessionPopover(force) {
     const data = await api.listSessions();
     if (!els.popover || els.popover.hidden) return;
     renderSessionPopover(data || {});
+    focusPopoverItem(els.popover);
   } catch {
     if (els.popSessions) {
       els.popSessions.textContent = '';
@@ -430,6 +465,8 @@ async function toggleModelPopover(force) {
   const open = typeof force === 'boolean' ? force : els.modelPopover.hidden;
   closeAllPopovers();
   if (!open) return;
+  popoverOpener = els.barInfo;
+  bindPopoverNav(els.modelPopover);
   els.modelPopover.hidden = false;
   els.modelPopover.textContent = '';
   const loading = document.createElement('div');
@@ -475,6 +512,7 @@ async function toggleModelPopover(force) {
       });
       els.modelPopover.appendChild(btn);
     }
+    focusPopoverItem(els.modelPopover);
   } catch {
     if (els.modelPopover) {
       els.modelPopover.textContent = '';
@@ -683,7 +721,7 @@ els.input.addEventListener('input', () => {
 
 function handleEscape() {
   if ((els.popover && !els.popover.hidden) || (els.modelPopover && !els.modelPopover.hidden)) {
-    closeAllPopovers();
+    closeAllPopovers(true);
     return;
   }
   if (S.running) {

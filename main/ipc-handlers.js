@@ -150,6 +150,8 @@ function registerIpcHandlers(deps) {
     else chat.abort(tabId);
     return true;
   });
+  handle('hermes:steer', (_e, tabId, text) => chat.steer(tabId, text));
+  // 顺序：先清空旧 profile 态与切换通知（若 host-gateway 模式保留复用连接）
   handle('hermes:tabState', (_e, tabId) => chat.getTabState(tabId));
   // 后端连接状态：读快照 + 手动重连（掉线时侧栏状态点可点）
   handle('chat:status', () => chat.statusSnapshot());
@@ -157,7 +159,8 @@ function registerIpcHandlers(deps) {
 
   // ---------------- 会话与导出 ----------------
 
-  // 会话管理（数组型结果异常时返回 []，渲染层不必处理 throw）
+  // 会话管理（网关在线优先走 RPC，离线回落 sqlite3；数组型结果异常时返回 []）
+  if (typeof sessions.setGatewayGetter === 'function') sessions.setGatewayGetter(() => chat && chat.gateway);
   handle('sessions:list', (_e, args) => sessions.listSessions(args || {}), []);
   handle('sessions:history', (_e, args) => {
     const a = args || {};
@@ -371,6 +374,8 @@ function registerIpcHandlers(deps) {
   handle('kanban:reassign', withBackend((_e, taskId, opts) => kanban.reassignTask(taskId, opts || {})));
   // 拖列改状态：把卡片拖进另一列（PATCH /tasks/{id}，body 只放 status）
   handle('kanban:set-status', withBackend((_e, taskId, opts) => kanban.setTaskStatus(taskId, opts || {})));
+  handle('kanban:reclaim-task', withBackend((_e, taskId, opts) => kanban.reclaimTask(taskId, opts || {})));
+  handle('kanban:archive-task', withBackend((_e, taskId, opts) => kanban.archiveTask(taskId, opts || {})));
   handle('kanban:update-task', withBackend((_e, taskId, opts) => kanban.updateTask(taskId, opts || {})));
   handle('kanban:task-log', withBackend((_e, taskId, opts) => kanban.taskLog(taskId, opts || {})));
   // 拖拽派发：dry_run 预演确认队首就是这张卡片，再真派发 1 个名额
@@ -465,9 +470,10 @@ function registerIpcHandlers(deps) {
       if (my !== switchSeq) return { ok: false, error: '已有切换正在进行' };
       const res = profile.setCurrent(name);
       if (!res.ok || !res.changed) return res;
-      // 顺序要紧：先停后端，再换 home，最后用新 profile 重新拉起
+      // 顺序要紧：宿主机多 profile 复用网关模式下只需清活跃映射，isolated-serve 则重启后端
       chat.abortAll();
-      chat.stopBackend();
+      if (chat.backend && chat.backend.mode === 'host-gateway') chat.onProfileSwitch();
+      else chat.stopBackend();
       hermesPlugins.invalidate();
       hermesSkills.invalidate();
       hermesTools.invalidate();
@@ -475,7 +481,7 @@ function registerIpcHandlers(deps) {
       hermesMarket.invalidate();
       hermesCommands.invalidate(); // 命令目录按 profile 隔离，切了就作废
       yamlCfg.rewatch();
-      chat.startBackend();
+      if (!chat.backend || chat.backend.mode !== 'host-gateway') chat.startBackend();
       clearTimeout(warmTimers.plugins); clearTimeout(warmTimers.skills);
       warmTimers.plugins = setTimeout(() => { hermesPlugins.warm(); }, 500);
       warmTimers.skills = setTimeout(() => { hermesSkills.warm(); }, 1100);
@@ -559,7 +565,7 @@ function registerIpcHandlers(deps) {
     if (!mainWindow || mainWindow.isDestroyed() || !mainWindow.isFocused() || orbCtl.isActive()) {
       notifyDesktop({
         title: `需要确认危险操作：${req.tool || '工具调用'}`,
-        body: String(req.command || '请在 25 秒内确认，超时将自动拒绝').slice(0, 120),
+        body: String(req.command || '请回到 Hermes 确认或拒绝该操作').slice(0, 120),
         urgency: 'critical',
         onClick: () => orbCtl.notifyApprovalClick(req),
       });
@@ -582,6 +588,36 @@ function registerIpcHandlers(deps) {
   handle('hermes:approval-respond', (_e, payload) => {
     const p = payload || {};
     return respondApproval(p.requestId, p.choice, p.tabId);
+  });
+
+  if (typeof chat.setPromptHandler === 'function') {
+    chat.setPromptHandler((req) => {
+      const toMain = safeSend('hermes:prompt', req);
+      if (!toMain) return false;
+      const mainWindow = getMainWindow();
+      if (!mainWindow || mainWindow.isDestroyed() || !mainWindow.isFocused() || orbCtl.isActive()) {
+        notifyDesktop({
+          title: req.kind === 'clarify' ? 'Hermes 需要你的回答' : 'Hermes 需要输入凭据',
+          body: req.kind === 'clarify'
+            ? String((req.questions && req.questions[0] && req.questions[0].question) || '请回答提问').slice(0, 120)
+            : String(req.command || req.envVar || '请回到 Hermes 完成输入').slice(0, 120),
+          urgency: 'critical',
+          onClick: () => orbCtl.notifyApprovalClick(req),
+        });
+      }
+      return true;
+    });
+  }
+  if (typeof chat.setPromptClearHandler === 'function') {
+    chat.setPromptClearHandler((ids) => {
+      safeSend('hermes:prompt-clear', { ids: Array.isArray(ids) ? ids : [] });
+    });
+  }
+  handle('hermes:prompt-respond', (_e, payload) => {
+    const p = payload || {};
+    return typeof chat.respondPrompt === 'function'
+      ? chat.respondPrompt(p.requestId, p.result, p.tabId)
+      : false;
   });
 
   orbCtl.registerContextIpc();

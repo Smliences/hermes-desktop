@@ -108,7 +108,7 @@ const SKILL_DEFS = [
   },
   { id: 'deep-research', kind: 'experimental', name: '深度研究', ico: '✧', color: 'linear-gradient(135deg,#a78bfa,#7c5cf0)', tag: '实验性', desc: '多轮检索、交叉验证并生成带引用的研究报告。' },
   { id: 'self-heal', kind: 'experimental', name: '自愈修复', ico: '⚒', color: 'linear-gradient(135deg,#64748b,#334155)', tag: '实验性', desc: '任务失败后自动诊断原因并尝试恢复执行。' },
-  { id: 'proactive', kind: 'experimental', name: '主动建议', ico: '☀', color: 'linear-gradient(135deg,#ffd166,#e8a616)', tag: '实验性', desc: '根据上下文主动推荐下一步可执行的操作。' },
+  { id: 'proactive', kind: 'experimental', name: '主动建议', ico: '☀', color: 'linear-gradient(135deg,#b07d24,#8a5a10)', tag: '实验性', desc: '根据上下文主动推荐下一步可执行的操作。' },
   { id: 'voice-out', kind: 'experimental', name: '语音播报', ico: '♪', color: 'linear-gradient(135deg,#64a8f7,#3b74e0)', tag: '实验性', desc: '将助手回复用语音朗读，支持自动分句。' },
 ];
 

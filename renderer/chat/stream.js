@@ -258,6 +258,7 @@ function syncCodeScrollHints() {
     dsh 用图标而非文字按钮（点赞/倒赞按用户 2026-11-11 要求不做）。 */
 const MSG_ICO_COPY = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="1.52075" y="4.07373" width="10.3932" height="10.3932" rx="2" stroke="currentColor"></rect><path d="M11.9792 1.53296C13.36 1.53296 14.4792 2.65225 14.4792 4.03296V9.42847C14.4792 10.3756 13.9521 11.1987 13.1755 11.6228V10.3298C13.3652 10.0787 13.4792 9.7674 13.4792 9.42847V4.03296C13.4792 3.20453 12.8077 2.53296 11.9792 2.53296H6.58374C6.27966 2.53301 5.99684 2.6235 5.7605 2.77905H4.42358C4.85652 2.03463 5.66056 1.53304 6.58374 1.53296H11.9792Z" fill="currentColor" stroke="none"></path></svg>';
 const MSG_ICO_RETRY = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><path d="M14.5001 8C14.5 9.28552 14.1188 10.5422 13.4045 11.611C12.6903 12.6799 11.6752 13.5129 10.4875 14.0049C9.29982 14.4968 7.99295 14.6255 6.73212 14.3747C5.4713 14.124 4.31314 13.505 3.4041 12.596C2.49514 11.687 1.87614 10.5288 1.62537 9.26798C1.37459 8.00716 1.50331 6.70028 1.99525 5.51261C2.48719 4.32494 3.32025 3.30981 4.3891 2.59557C5.45795 1.88134 6.71458 1.50008 8.0001 1.5C9.9001 1.5 11.7001 2.3 13.0001 3.6L14.5001 5.1" stroke="currentColor"></path><path d="M14.4999 1.5V5.1H10.8999" stroke="currentColor"></path></svg>';
+const MSG_ICO_TASK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.2" width="12" height="11.6" rx="2"/><path d="M6 2.2v11.6M10 2.2v11.6M6 7.5h4"/></svg>';
 /* 用量图标：dsh 用的是「三层数据库圆柱」——顶椭圆 + 两条等距分隔弧 + 圆弧底，
    宽高比 12:14（dsh 实测 13.3×15 css，≈0.89）。早先是两层 + 更瘦的 rx，视觉上明显不像。 */
 /* 用量图标：dsh 的 database-outline 原样（顶椭圆 + 左右直边 + 两条等距弧），
@@ -302,7 +303,7 @@ function msgActionBar(item, canRetry) {
     <span class="msg-actions" role="group" aria-label="消息操作">
       <button type="button" class="msg-act" data-msg-act="copy" title="复制这条消息" aria-label="复制">${MSG_ICO_COPY}</button>
       ${canRetry ? `<button type="button" class="msg-act" data-msg-act="retry" title="用这条提问重新发起一轮" aria-label="重试">${MSG_ICO_RETRY}</button>` : ''}
-      <button type="button" class="msg-act" data-msg-act="to-task" title="转为看板任务" aria-label="转为看板任务">⊞</button>
+      <button type="button" class="msg-act" data-msg-act="to-task" title="转为看板任务" aria-label="转为看板任务">${MSG_ICO_TASK}</button>
     </span>
     ${usage}
     ${item.ts ? `<time class="msg-ts" title="发送于 ${esc(fmtTime(item.ts))}">${esc(fmtTime(item.ts).slice(0, 5))}</time>` : ''}
@@ -384,13 +385,17 @@ function renderItem(item, header = false, sub = false) {
     el.innerHTML = `<div class="bubble">${esc(item.text)}${files}</div><div class="avatar">你</div>${msgActionBar(item, true)}`;
   } else if (item.kind === 'assistant') {
     el.className = 'msg msg-assistant';
-    const cursor = item.done ? '' : '<span class="cursor"></span>';
     // 助手消息不带头像/名字头，正文顶格；「已完成，用时 N 秒 · ⌁ x tok/s」压在正文上方，
     // 下面跟一条整列发丝横线（用户 2026-11-11 先要求挪到底部、随即改回上方，以此为准）。
     const meta = item.done
       ? `<div class="turn-meta">已完成${item.turnMs >= 500 ? `，用时 ${fmtDur(item.turnMs)} 秒` : ''}${item.tps ? ` · ⌁ ${item.tps.toFixed(1)} tok/s` : ''}</div>`
       : '';
-    el.innerHTML = `${meta}<div class="content md">${renderMarkdown(item.text)}${cursor}</div>`;
+    if (item.done) {
+      el.innerHTML = `${meta}<div class="content md">${renderMarkdown(item.text)}</div>`;
+    } else {
+      el.innerHTML = `${meta}<div class="content md"><div class="md-committed"></div><div class="md-tail"></div></div>`;
+      updateAssistantStreamNode(el, item);
+    }
     // 脚注（N tok / 时间 / 复制）不挂在正文下面：一轮里正文之后还跟着工具调用，
     // 挂在中间正好把「正文 → 步骤」切开（用户 2026-11-14 要求挪到结束）。
     // 交给 renderChat 收到整轮末尾再挂，并按整轮合并文本与用量。
@@ -480,15 +485,63 @@ function renderItem(item, header = false, sub = false) {
     </div>${item.text ? msgActionBar(item, false) : ''}`;
   } else if (item.kind === 'approval') {
     el.className = 'msg msg-approval';
+    const doneLabel = item.choice === 'deny'
+      ? (item.expired ? '已超时/已失效' : '已拒绝')
+      : item.choice === 'always' ? '已总是允许'
+      : item.choice === 'session' ? '已在本会话允许'
+      : '已允许';
     const actions = item.choice
-      ? `<span class="ap-done ${item.choice === 'deny' ? 'no' : 'yes'}">${item.choice === 'deny' ? (item.expired ? '已超时/已失效' : '已拒绝') : '已允许'}</span>`
-      : `<button type="button" class="ap-btn ap-allow" data-ap="approve">允许</button>
+      ? `<span class="ap-done ${item.choice === 'deny' ? 'no' : 'yes'}">${doneLabel}</span>`
+      : `<button type="button" class="ap-btn ap-allow" data-ap="once">允许一次</button>
+         ${item.allowSession !== false ? '<button type="button" class="ap-btn" data-ap="session">本会话允许</button>' : ''}
+         ${item.allowPermanent !== false ? '<button type="button" class="ap-btn" data-ap="always">总是允许</button>' : ''}
          <button type="button" class="ap-btn ap-deny" data-ap="deny">拒绝</button>`;
     el.innerHTML = `<div class="approval-card">
-      <div class="ap-head"><span class="ap-dot"></span><b>需要确认危险操作</b></div>
+      <div class="ap-head"><span class="ap-dot"></span><b>需要确认危险操作</b>${item.smartDenied ? '<span class="ap-smart">守护拦截</span>' : ''}</div>
       <div class="ap-tool">${esc(item.tool || '工具调用')}${item.risk ? ` · ${esc(item.risk)}` : ''}</div>
+      ${item.description && item.description !== item.command ? `<div class="ap-desc">${esc(clip(item.description, 400))}</div>` : ''}
       ${item.command ? `<pre class="ap-cmd">${esc(clip(item.command, 2000))}</pre>` : ''}
       <div class="ap-actions">${actions}</div></div>`;
+  } else if (item.kind === 'clarify') {
+    el.className = 'msg msg-clarify';
+    const qs = Array.isArray(item.questions) ? item.questions : [];
+    const doneTxt = item.expired ? '已超时/已取消' : item.outcome === 'cancelled' ? '已跳过' : '已提交回答';
+    const qHtml = qs.map((q, idx) => {
+      const choices = Array.isArray(q.choices) && q.choices.length
+        ? `<div class="cl-opts">${q.choices.map((c) => {
+            const cur = q.multiSelect
+              ? (Array.isArray(item.selectedMap?.[q.qid]) && item.selectedMap[q.qid].includes(c))
+              : ((item.answers || {})[q.qid] === c);
+            return `<button type="button" class="cl-opt${cur ? ' active' : ''}" data-clarify-opt="${esc(c)}" data-qid="${esc(q.qid)}"${item.settled ? ' disabled' : ''}>${esc(c)}</button>`;
+          }).join('')}</div>`
+        : '';
+      const curText = String((item.answers || {})[q.qid] || '');
+      const inputHtml = item.settled
+        ? (curText ? `<div class="cl-ans">${esc(curText)}</div>` : '')
+        : `<input type="text" class="cl-input" data-clarify-input="${esc(q.qid)}" value="${esc(choices ? '' : curText)}" placeholder="${choices ? '或输入自定义补充…' : '输入你的回答…'}" />`;
+      return `<div class="cl-q"><div class="cl-qt">${idx + 1}. ${esc(q.question)}${q.multiSelect ? ' <span class="cl-tag">可多选</span>' : ''}</div>${choices}${inputHtml}</div>`;
+    }).join('');
+    const acts = item.settled
+      ? `<span class="ap-done ${item.expired || item.outcome === 'cancelled' ? 'no' : 'yes'}">${doneTxt}</span>`
+      : `<button type="button" class="ap-btn ap-allow" data-clarify-act="submit">提交回答</button>
+         <button type="button" class="ap-btn" data-clarify-act="cancel">跳过</button>`;
+    el.innerHTML = `<div class="clarify-card">
+      <div class="ap-head"><span class="ap-dot cl-dot"></span><b>Agent 需要你的回答</b></div>
+      ${qHtml}
+      <div class="ap-actions">${acts}</div></div>`;
+  } else if (item.kind === 'credential') {
+    el.className = 'msg msg-credential';
+    const title = item.promptKind === 'sudo' ? '需要输入 sudo 密码' : `需要凭据：${item.envVar || '秘密变量'}`;
+    const desc = item.promptKind === 'sudo' ? (item.command || '') : (item.prompt || '');
+    const body = item.settled
+      ? `<span class="ap-done ${item.submitted ? 'yes' : 'no'}">${item.expired ? '已超时' : (item.submitted ? '已提交' : '已跳过')}</span>`
+      : `<div class="cr-row"><input type="password" class="cl-input" data-cred-input="1" placeholder="输入内容将掩码回传，不写入本地日志" autocomplete="off" />
+         <button type="button" class="ap-btn ap-allow" data-cred-act="submit">提交</button>
+         <button type="button" class="ap-btn" data-cred-act="cancel">跳过</button></div>`;
+    el.innerHTML = `<div class="clarify-card cred-card">
+      <div class="ap-head"><span class="ap-dot"></span><b>${esc(title)}</b></div>
+      ${desc ? `<pre class="ap-cmd">${esc(clip(desc, 1000))}</pre>` : ''}
+      <div class="cr-body">${body}</div></div>`;
   }
   el._item = item; // 事件委托据此取回数据，避免用易失效的数组下标
   return el;
@@ -584,6 +637,65 @@ function providerWaitText(text) {
   return RE_PROVIDER_WAIT.test(v) ? v : '';
 }
 
+/**
+ * 按空行切分已封口 Markdown 块（忽略三反引号围栏内部空行），
+ * 仅对末尾未封口块（tail）每帧重解析，已封口前序块只追加一次，避免长流式回复 O(n²)。
+ */
+function splitMarkdownBlocks(raw) {
+  const src = String(raw || '');
+  if (!src) return { committed: [], tail: '' };
+  const lines = src.split('\n');
+  const blocks = [];
+  let cur = [];
+  let inFence = false;
+  for (let i = 0; i < lines.length; i++) {
+    const ln = lines[i];
+    if (/^\s*```/.test(ln)) inFence = !inFence;
+    if (!inFence && ln.trim() === '' && cur.length > 0) {
+      blocks.push(cur.join('\n'));
+      cur = [];
+    } else {
+      cur.push(ln);
+    }
+  }
+  const tail = cur.join('\n');
+  return { committed: blocks, tail };
+}
+
+/** 原地增量更新流式助手气泡：复用已渲染块，仅重绘最后活跃块。 */
+function updateAssistantStreamNode(el, item) {
+  if (!el || !item) return;
+  let md = el.querySelector('.content.md');
+  if (!md) return;
+  let commEl = md.querySelector('.md-committed');
+  let tailEl = md.querySelector('.md-tail');
+  if (!commEl || !tailEl) {
+    md.innerHTML = '<div class="md-committed"></div><div class="md-tail"></div>';
+    commEl = md.querySelector('.md-committed');
+    tailEl = md.querySelector('.md-tail');
+    el._committedArr = [];
+  }
+  const { committed, tail } = splitMarkdownBlocks(item.text);
+  const prev = Array.isArray(el._committedArr) ? el._committedArr : [];
+  let samePrefix = prev.length <= committed.length;
+  if (samePrefix) {
+    for (let i = 0; i < prev.length; i++) {
+      if (prev[i] !== committed[i]) { samePrefix = false; break; }
+    }
+  }
+  if (!Array.isArray(el._committedArr) || !samePrefix) {
+    commEl.innerHTML = '';
+    el._committedArr = [];
+  }
+  const startIdx = el._committedArr.length;
+  for (let i = startIdx; i < committed.length; i++) {
+    commEl.insertAdjacentHTML('beforeend', renderMarkdown(committed[i]));
+    el._committedArr.push(committed[i]);
+  }
+  const cursor = item.done ? '' : '<span class="cursor"></span>';
+  tailEl.innerHTML = (tail ? renderMarkdown(tail) : '') + cursor;
+}
+
 /* ---------- 事件处理（stream-json 协议） ---------- */
 function routeEvent(evt, explicitTabId) {
   if (!evt) return;
@@ -601,6 +713,10 @@ function routeEvent(evt, explicitTabId) {
     if (visible) { toast(evt.text || '提示', 3600); a11y(evt.text || '提示'); }
     return;
   }
+  if (evt.type === 'turn_start') {
+    tab.segDeltas = 0;
+    return;
+  }
   if (evt.type === 'system' && evt.subtype === 'init') {
     if (evt.session_id && !tab.sessionId) { tab.sessionId = evt.session_id; refreshSessions($('#session-search').value.trim()); }
     if (evt.model) { tab.model = evt.model; if (visible) updateStatus(); }
@@ -612,6 +728,7 @@ function routeEvent(evt, explicitTabId) {
     }
     last.text += evt.text;
     tab.deltas += 1;
+    tab.segDeltas = (tab.segDeltas || 0) + 1;
     tab.showTyping = false; tab.activity = '生成中…';
     if (visible && state.view === 'chat') {
       if (!tab._rafText) {
@@ -622,15 +739,25 @@ function routeEvent(evt, explicitTabId) {
           chat.querySelector('.typing-msg')?.remove();
           const curLast = [...tab.items].reverse().find((i) => i.kind === 'assistant');
           if (!curLast) return;
-          const node = renderItem(curLast);
           const existing = [...chat.children].reverse().find((n) => n._item === curLast && n.classList.contains('msg-assistant'));
-          if (existing) chat.replaceChild(node, existing);
-          else chat.appendChild(node);
+          if (existing) updateAssistantStreamNode(existing, curLast);
+          else chat.appendChild(renderItem(curLast));
           scrollBottom();
         });
       }
     }
     if (visible) liveActivity(tab);
+  } else if (evt.type === 'interim') {
+    if (tab._rafText) { cancelAnimationFrame(tab._rafText); tab._rafText = 0; }
+    let last = tab.items[tab.items.length - 1];
+    if (last && last.kind === 'assistant' && !last.done) {
+      if (!last.text && evt.text) last.text = evt.text;
+      last.done = true;
+    } else if (evt.text && (!last || last.kind !== 'assistant' || last.text !== evt.text)) {
+      tab.items.push({ kind: 'assistant', text: evt.text, done: true, ts: Date.now() });
+    }
+    tab.segDeltas = 0;
+    if (visible && state.view === 'chat') renderChat();
   } else if (evt.type === 'thinking_wait') {
     // v0.23.0 的 thinking.delta 是「等待提示」（颜文字 spinner / provider 等待），不是推理。
     // 它只喂底部状态行；颜文字那类连状态行都不进，避免把占位文案伪装成思考内容。
@@ -664,6 +791,7 @@ function routeEvent(evt, explicitTabId) {
     if (tab._rafText) { cancelAnimationFrame(tab._rafText); tab._rafText = 0; }
     const last = tab.items[tab.items.length - 1];
     if (last && last.kind === 'assistant') last.done = true;
+    tab.segDeltas = 0;
     // 状态行也用人话（「读取 app.js」「执行中… npm test」），比「执行 bash…」好认
     const tm = toolMeta(evt.name, evt.input, 'running');
     const label = tm.obj ? `${tm.label} ${tm.obj}` : tm.label;
@@ -707,15 +835,24 @@ function routeEvent(evt, explicitTabId) {
       last.tokens = nowTotal > base ? nowTotal - base : 0;
       // gateway 的 result 不带 duration_ms，用本回合实测耗时补上（状态条/脚注共用）
       if (!evt.duration_ms) evt.duration_ms = last.turnMs;
-      // result.text 是全量回复：仅当本轮没有任何 text delta 时才用它兜底，避免与已渲染的流式文本重复
-      if (tab.deltas === 0) last.text = evt.text || last.text;
-    } else if (evt.text && tab.deltas === 0) tab.items.push({ kind: 'assistant', text: evt.text, done: true });
+      // result.text 是全量回复：当前分段没有任何 text delta 且未与上一条 interim 重复时才兜底
+      if ((tab.deltas === 0 || (tab.segDeltas || 0) === 0) && evt.text && !last.text) last.text = evt.text;
+    } else if (evt.text && (tab.deltas === 0 || (tab.segDeltas || 0) === 0)) {
+      const prevA = [...tab.items].reverse().find((i) => i.kind === 'assistant');
+      if (!prevA || prevA.text !== evt.text) tab.items.push({ kind: 'assistant', text: evt.text, done: true });
+    }
+    tab.segDeltas = 0;
     for (const i of tab.items) if (i.kind === 'tool' && i.state === 'running') { i.state = 'done'; i.isError = true; i.output = i.output || '（回合结束，无结果回传）'; }
     tab.running = false; tab.showTyping = false;
     if (!visible) tab.unread = true;
     applyAutoCollapse(tab);
+    if (evt.warning && visible) toast(evt.warning, 3600);
     if (evt.exit_code !== 0 && evt.error) {
-      const f = parseFailure('', String(evt.error));
+      const f = parseFailure({
+        error: String(evt.error),
+        error_surface: evt.error_surface || undefined,
+        billing: evt.billing || undefined,
+      }, String(evt.error));
       tab.items.push({ kind: 'error', text: f.error, failure: f });
     }
     renderTabs(); // 页签上的 running 指示对后台页签也要刷新

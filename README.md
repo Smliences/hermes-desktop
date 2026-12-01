@@ -39,17 +39,17 @@ Main (main/main.js + main/services/) ── 纯 Node 服务层（不依赖 elect
 ## 核心功能
 
 ### 1. 对话、模型与运行时健壮性
-- **常驻后端主通道**：通过 `hermes serve --isolated` 启动专属后端并经 WebSocket JSON-RPC 通信，支持流式输出、真推理块（`reasoning.delta`）、工具调用分组、图片/PDF/文件附件、危险操作审批卡、会话内查找（`⌘F`）与导出（Markdown / HTML / JSONL）。
-- **运行时健壮性**：后端换代（`generation`）或断线时自动关闭旧 WS 连接、作废旧 `liveId` 并保留 `storedId` 供下轮 `session.resume` 续接；支持**渲染层跨页签隔离**、停止生成 10s 宽限期收尾、以及 `failed_turn` 结构化错误卡片。
+- **运行时健壮性与断线无损回放**：后端换代（`generation`）或断线时自动关闭旧 WS 连接、作废旧 `liveId` 并保留 `storedId` 供下轮 `session.resume` 续接；[gateway-client.js](main/services/gateway-client.js) 基于按会话的 `seq` / `replay_epoch` 水位与 `replayHold` 并发屏障，断线重连通过 `session.events.since` 补齐漏包并自动恢复 `open_requests` 挂起请求，心跳具备入站消息抑制与休眠唤醒容错；支持**渲染层跨页签隔离**、停止生成 10s 宽限期收尾及带账单/额度指引的 `failed_turn` 结构化错误卡片。
+- **网关阶梯复用与流式增量体验**：[hermes-backend.js](main/services/hermes-backend.js) 启动时优先尝试 `hermes gateway ensure --json` 附着宿主机多 Profile 复用网关（切换 Profile 免重启进程），不支持时无缝回落 `hermes serve --isolated`；支持异步审批（`once / session / always / deny`）、`clarify` 问卷与 `sudo / secret` 掩码凭据，对话流采用块级增量 Markdown 渲染并支持 `Cmd/Ctrl + Enter` 或排队条「即刻插话」触发 `session.steer` / `session.redirect` 中途纠偏。
 - **模型与思考程度**：读取当前 profile 的 `config.yaml` 与 `models.json`（CLI 默认模型置顶去重），支持模型漂移非阻断提示；思考程度（`none`…`ultra`）收进模型选择器二级菜单，仅写入桌面端 `userData/config.json`，不修改 CLI 配置。
 
 ### 2. 会话、项目与多 Profile
-- **会话与项目**：基于 `state.db` 与 `FTS5` 提供全文搜索、置顶、重命名、删除及空间统计；支持项目弹窗（新建 / 重命名 / 文件夹管理 / 删除）与侧栏折叠分组，未绑定项目会话按时间归档。
-- **多 Profile 隔离**：`hermes-profile.js` 作为路径唯一真源，切换仅写入 `userData/active-profile.json`（不改写 `~/.hermes`），切换时自动重启后端、刷新列表并清理缓存。
+- **RPC 优先 + SQLite 兜底**：网关在线时优先经 `session.list / session.history / session.usage` 读取，离线无缝回落本地只读 `state.db` 与 `FTS5` 全文搜索，空间统计合批为单次 SQL 查询；支持置顶、重命名、删除及项目树折叠归组。
+- **多 Profile 隔离**：`hermes-profile.js` 作为路径唯一真源，切换仅写入 `userData/active-profile.json`（不改写 `~/.hermes`），切换时自动同步清理旧活会话并失效缓存。
 
-### 3. 右侧「预览 / 看板」双页签
-- **预览页签**：按文件类型自动分流 Markdown、网页、PDF、图片、表格五种视图，支持源码切换与本地文件热监听（`fs.watch`）；写作类工具产出文件时自动跟随预览。
-- **看板页签**：右侧为复用 `KB.board` 的紧凑速览，点击卡片可进入完整看板整页（分组网格 / 经典列视图、拖拽改状态与指派 worker、详情抽屉、派发控制台与 AI 拆解/补规格/估算）。
+### 3. 右侧「预览 / 看板」双页签与 Linear 风格任务详情
+- **预览页签**：按文件类型自动分流 Markdown、网页、PDF、图片、表格五种视图，支持源码切换与本地文件热监听（`fs.watch`）；写作类工具产出文件时自动跟随预览；预览 `iframe` `sandbox` 严格禁用弹窗以守住安全边界。
+- **看板页签与双栏详情模态框**：右侧为复用 `KB.board` 的紧凑速览，点击卡片可进入完整看板整页（分组网格 / 经典列视图、拖拽改状态与指派 worker、派发控制台）。任务详情升级为居中 Linear 风格双栏模态框：顶栏集成彩色状态切换与 `‹ 1/N ›` 同列切卡导航；左栏支持标题/描述内联编辑、诊断告警与受控 `Reclaim / Archive`、1s 运行秒表、AI 补规格/拆解与四合一 `FeedTabs`（评论 `Enter` 提交与运行中「附注并重跑」/ 动态 / 运行记录 / Worker 日志）；右栏集中呈现受让人、信号条优先级、`model_override` / `provider_override`、阻塞上下文与依赖关系。
 - **宽度可调**：通过 `renderer/rail-resize.js` 拖拽左缘手柄或键盘微调（范围 `280–760px`，默认 `400px`，并保证主区至少留白 `420px`），写入 CSS 变量 `--rail-w`。
 
 ### 4. 桌面悬浮球与迷你聊天窗

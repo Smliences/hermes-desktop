@@ -51,23 +51,39 @@ function kbRenderCapacity() {
       : '';
   }
 }
+let kbDpOpener = null;
 function kbDispatchToggle(show) {
   const panel = $('#kb-dispatch-panel'), mask = $('#kb-dp-mask');
   const on = !!show;
+  if (on && panel && panel.hidden) {
+    const ae = document.activeElement;
+    if (ae && ae !== document.body && !panel.contains(ae)) kbDpOpener = ae;
+  }
   if (on) closeKanbanDrawer();
   KB.dispatch.open = on;
   KB.dispatch.epoch += 1; // 收起时作废所有在途响应
   kbDpClearConfirm();
   if (panel) panel.hidden = !on;
   if (mask) mask.hidden = !on;
+  if (typeof syncKanbanOverlayInert === 'function') syncKanbanOverlayInert();
   // 菜单项是唯一的入口（页头按钮已收进「⋯」），它的文字跟着开合状态走
   const item = document.querySelector('#kb-more-menu [data-kb-more="dispatch"]');
   if (item) {
     item.setAttribute('aria-expanded', on ? 'true' : 'false');
     item.textContent = on ? '收起派发控制台' : '手动派发控制台';
   }
-  if (on) { kbDpState('控制台已就绪', ''); kbDispatchLoadWorkers(); kbRenderCapacity(); }
-  else { kbDpState('', ''); KB.dispatch.busy = false; }
+  if (on) {
+    kbDpState('控制台已就绪', ''); kbDispatchLoadWorkers(); kbRenderCapacity();
+    const dpClose = $('#kb-dp-close');
+    if (dpClose) { try { dpClose.focus({ preventScroll: true }); } catch {} }
+  } else {
+    kbDpState('', ''); KB.dispatch.busy = false;
+    const back = kbDpOpener;
+    kbDpOpener = null;
+    if (back && document.contains(back) && !back.closest('[inert]')) {
+      try { back.focus({ preventScroll: true }); } catch {}
+    }
+  }
 }
 async function kbDispatchLoadWorkers() {
   const host = $('#kb-dp-workers');

@@ -319,11 +319,24 @@ function renderQueue() {
     lbl.className = 'qi-text';
     const attCount = Array.isArray(entry.attachments) ? entry.attachments.length : 0;
     lbl.textContent = '◷ 排队中：' + String(entry.text || '').replace(/\s+/g, ' ').slice(0, 80) + (attCount ? ` · 📎${attCount}` : '');
+    if (tab.running && api && typeof api.steer === 'function' && !attCount) {
+      const steerBtn = document.createElement('button');
+      steerBtn.type = 'button'; steerBtn.className = 'qi-steer'; steerBtn.textContent = '即刻插话';
+      steerBtn.title = '立即向运行中的回合发送该纠偏指令';
+      steerBtn.onclick = () => {
+        const [item] = q.splice(idx, 1);
+        renderQueue();
+        if (item && item.text) steerTurn(tab, item.text);
+      };
+      row.append(lbl, steerBtn);
+    } else {
+      row.append(lbl);
+    }
     const rm = document.createElement('button');
     rm.type = 'button'; rm.className = 'qi-x'; rm.textContent = '×';
     rm.title = '取消排队';
     rm.onclick = () => { q.splice(idx, 1); renderQueue(); };
-    row.append(lbl, rm);
+    row.append(rm);
     bar.appendChild(row);
   });
 }
@@ -383,9 +396,37 @@ $('#input').addEventListener('input', () => {
   clearTimeout($('#input')._draftTimer);
   $('#input')._draftTimer = setTimeout(() => { if (typeof saveDraftFor === 'function') saveDraftFor(activeTab()); }, 400);
 });
+/** 运行中直接纠偏（session.steer / session.redirect）。 */
+async function steerTurn(tab, text) {
+  const msg = String(text || '').trim();
+  if (!tab || !msg || !api || typeof api.steer !== 'function') return;
+  try {
+    const r = await api.steer(tab.id, msg);
+    if (!r || !r.ok) {
+      toast((r && r.error) || '当前后端不支持中途插话，已保持队列', 2600);
+      return;
+    }
+    tab.items.push({ kind: 'user', text: '↳ [中途纠偏] ' + msg, ts: Date.now() });
+    if (tab.id === state.activeTabId) { renderChat(); scrollBottom(true); }
+    toast('已发送中途纠偏指令', 1800);
+  } catch (e) {
+    toast((e && e.message) || '发送中途纠偏失败', 2600);
+  }
+}
+
 $('#input').addEventListener('keydown', (e) => {
   // 指令菜单开着时：↑↓/Home/End 移行、Enter 执行高亮行（拦在发送之前）
   if (slashNav(e)) return;
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.isComposing) {
+    const tab = activeTab();
+    const val = $('#input').value.trim();
+    if (tab && tab.running && val && api && typeof api.steer === 'function' && !tabAttachments(tab).length) {
+      e.preventDefault();
+      $('#input').value = ''; autoGrow(); updateCount(); slashClose();
+      steerTurn(tab, val);
+      return;
+    }
+  }
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send($('#input').value); }
   else if (e.key === 'ArrowUp' && state.sendHistory.length) {
     const inp = $('#input');
@@ -565,7 +606,8 @@ function syncPageLead() {
   // 新建弹窗（含项目 / 工作空间）也是 #frame 之外的全局浮层：从聊天页直接打开时，
   // 同样要把 frame 锁进 inert，并纳入下面的焦点归还链。
   const modals = [$('#settings-page'), $('#palette'), $('#help-modal'), $('#kb-modal')];
-  const modalOpen = modals.some((m) => m && !m.hidden);
+  const pfConfirm = document.querySelector('.pf-switch-confirm');
+  const modalOpen = modals.some((m) => m && !m.hidden) || !!pfConfirm;
   lead.hidden = !pageOpen;
   // 被整页/模态遮罩盖住的元素不参与 Tab 焦点，读屏也不会读到一层看不见的按钮
   head.inert = pageOpen || modalOpen;
@@ -574,6 +616,8 @@ function syncPageLead() {
   // 三个 .palette 浮层与新建弹窗都在 #frame 之外，不受影响；整页 .subpage 在 frame 内，故仅模态时隔离。
   const frame = $('#frame');
   if (frame) frame.inert = modalOpen;
+  const settingsEl = $('#settings-page');
+  if (settingsEl) settingsEl.inert = !!pfConfirm;
   // 关闭模态后把焦点还给触发者（Escape / 关闭按钮 / 点遮罩都经 hidden 变更，统一在此收口）。
   const active = document.activeElement;
   if (modalOpen && !lastModalOpen) {
@@ -653,26 +697,40 @@ document.addEventListener('click', (e) => {
   }
 });
 
-// 侧栏右缘横向拖拽调宽（PointerEvents + setPointerCapture；宽度记忆到 localStorage）
+// 侧栏右缘横向拖拽调宽（PointerEvents + setPointerCapture + 键盘微调 + 双击复位；宽度记忆到 localStorage）
 (function () {
   const handle = $('#sb-resize'), sidebar = $('#sidebar');
+  if (!handle || !sidebar) return;
   const MIN = 260, MAX = 560, DEF = 317;
+  const clamp = (w) => Math.round(Math.min(MAX, Math.max(MIN, w)));
   // 只写 --sb-w，不再写 inline width（否则会盖掉 .collapsed 的 width:0）
-  const setW = (w) => sidebar.style.setProperty('--sb-w', w + 'px');
+  const setW = (w, persist) => {
+    const v = clamp(w);
+    sidebar.style.setProperty('--sb-w', v + 'px');
+    handle.setAttribute('aria-valuenow', String(v));
+    handle.setAttribute('aria-valuetext', v + ' 像素');
+    if (persist) {
+      try { localStorage.setItem('sb-width', String(v)); } catch {}
+    }
+    return v;
+  };
   const getW = () => parseFloat(sidebar.style.getPropertyValue('--sb-w')) || DEF;
   try {
     const saved = parseFloat(localStorage.getItem('sb-width'));
-    if (saved >= MIN && saved <= MAX) setW(saved);
-  } catch {}
+    setW(saved >= MIN && saved <= MAX ? saved : DEF, false);
+  } catch {
+    setW(DEF, false);
+  }
   let startX = 0, startW = 0, activeId = null;
-  const finish = () => {
+  const finish = (e) => {
     if (!document.body.classList.contains('resizing')) return;
+    if (e && e.pointerId !== undefined && activeId !== null && e.pointerId !== activeId) return;
     document.body.classList.remove('resizing');
     if (activeId !== null) { try { handle.releasePointerCapture(activeId); } catch {} activeId = null; }
-    try { localStorage.setItem('sb-width', String(Math.round(getW()))); } catch {}
+    setW(getW(), true);
   };
   handle.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || sidebar.classList.contains('collapsed')) return;
+    if (e.button !== 0 || e.pointerType === 'touch' || sidebar.classList.contains('collapsed')) return;
     startX = e.clientX;
     startW = getW();
     activeId = e.pointerId;
@@ -681,11 +739,32 @@ document.addEventListener('click', (e) => {
     e.preventDefault();
   });
   handle.addEventListener('pointermove', (e) => {
-    if (!document.body.classList.contains('resizing')) return;
-    setW(Math.min(MAX, Math.max(MIN, startW + (e.clientX - startX))));
+    if (!document.body.classList.contains('resizing') || e.pointerId !== activeId) return;
+    setW(startW + (e.clientX - startX), false);
   });
   handle.addEventListener('pointerup', finish);
   handle.addEventListener('pointercancel', finish);
+  handle.addEventListener('lostpointercapture', finish);
+  handle.addEventListener('keydown', (e) => {
+    if (sidebar.classList.contains('collapsed')) return;
+    if (e.key === 'Escape') { e.stopPropagation(); handle.blur(); return; }
+    const step = e.shiftKey ? 48 : 16;
+    let target;
+    if (e.key === 'ArrowRight') target = getW() + step;
+    else if (e.key === 'ArrowLeft') target = getW() - step;
+    else if (e.key === 'Home') target = MIN;
+    else if (e.key === 'End') target = MAX;
+    else if (e.key === 'Enter') target = DEF;
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+    setW(target, true);
+  });
+  handle.addEventListener('dblclick', (e) => {
+    if (sidebar.classList.contains('collapsed')) return;
+    e.preventDefault();
+    setW(DEF, true);
+  });
 })();
 
 // 附件（文件选择 + 粘贴 + 拖放）：图片走多模态、PDF 走解析、其余按文件引用，统一交主进程附加

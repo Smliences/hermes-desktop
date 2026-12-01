@@ -27,6 +27,7 @@ module.exports = function runSuite(ctx) {
 
   t('下拉全部自绘：HTML 无原生 select / datalist，动态创建也走 hm-select', () => {
     assert.ok(!/<select\b/.test(htmlSrc), '还留着 macOS 原生 <select>');
+    assert.ok(!/<select\b/.test(appSrc), '渲染层 JS 中还留着 macOS 原生 <select>');
     assert.ok(!/<datalist\b/.test(htmlSrc), '还留着原生 datalist 弹层');
     assert.ok(!/createElement\('select'\)/.test(appSrc), '设置页默认模型仍是原生下拉');
     assert.ok(/<script src="ui-select\.js"><\/script>[\s\S]{0,200}<script src="app\.js">/.test(htmlSrc),

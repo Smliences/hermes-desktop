@@ -213,16 +213,18 @@ function parseFailure(raw, fallback) {
   if (typeof md === 'string') { try { md = md ? JSON.parse(md) : {}; } catch { md = {}; } }
   if (!md || typeof md !== 'object') md = {};
   const s = (md.error_surface && typeof md.error_surface === 'object') ? md.error_surface : {};
-  const err = String(md.error || '').trim();
+  const b = (md.billing && typeof md.billing === 'object') ? md.billing : null;
+  const err = String(md.error || (b && b.message) || '').trim();
   const text = err || String(fallback || '').trim() || '上游未返回可用回复';
   return {
     error: text,
     http: (text.match(/HTTP\s*(\d{3})/i) || [])[1] || '',
     code: String(s.code || ''),
     layer: String(s.layer || ''),
-    provider: String(s.provider || s.provider_label || ''),
-    model: String(s.model || ''),
+    provider: String(s.provider || s.provider_label || (b && (b.provider_label || b.provider)) || ''),
+    model: String(s.model || (b && b.model) || ''),
     retryable: typeof s.retryable === 'boolean' ? s.retryable : null,
+    billing: b,
     raw: [typeof raw === 'string' ? raw.trim() : JSON.stringify(md, null, 2),
       err && fallback ? `占位回复：${String(fallback).trim()}` : ''].filter(Boolean).join('\n\n') || text,
   };
@@ -268,7 +270,8 @@ function failureHTML(f) {
     <p class="err-hint">${esc(failureHint(f, sameModel))}</p>
     ${sameModel ? `<p class="err-hint err-same">当前应用选择的模型也是 <code>${esc(f.model)}</code>，新建会话同样会失败；请先切换模型。</p>` : ''}
     <div class="err-actions">
-      <button type="button" class="err-btn primary" data-err-act="model">切换模型</button>
+      ${f.billing && f.billing.billing_url ? '<button type="button" class="err-btn primary" data-err-act="billing">前往计费设置</button>' : ''}
+      <button type="button" class="err-btn${f.billing && f.billing.billing_url ? '' : ' primary'}" data-err-act="model">切换模型</button>
       <button type="button" class="err-btn" data-err-act="retry">用当前模型重试</button>
       <button type="button" class="err-btn ghost" data-err-act="detail">查看原始错误</button>
     </div>

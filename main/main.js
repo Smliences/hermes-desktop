@@ -239,9 +239,11 @@ function boot() {
     mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
     if (isDev) mainWindow.webContents.openDevTools({ mode: 'detach' });
     mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-      // 旧实现把任意 url 交给系统（file: / 自定义 scheme 都能启动外部程序）
-      if (safeExternal(url)) shell.openExternal(url);
-      else log.warn('window', 'blocked window.open', { url: log.redact(url) });
+      // GHSA-9f4c-93c8-jc8g (CVE-2026-70608): 绝不在 windowOpenHandler 里拉起外部浏览器，
+      // 防止沙箱 iframe / 不可信页面无手势强制触发系统浏览器导航。
+      let origin = '<unparseable>';
+      try { const u = new URL(url); origin = u.origin === 'null' ? u.protocol : u.origin; } catch {}
+      log.warn('window', 'blocked window.open', { origin });
       return { action: 'deny' };
     });
     // 从最小化 / 全屏退出恢复时，窗口 frame 已变而内容区未必跟上，补一次校准

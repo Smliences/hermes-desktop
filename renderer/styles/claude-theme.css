@@ -139,7 +139,6 @@ button:active:not(:disabled) { filter: brightness(.96); }
 .error-card { border-color: color-mix(in srgb, var(--red) 32%, transparent); }
 .error-card .e-dot { background: var(--red); }
 .error-card .e-badge { color: var(--red); background: var(--red-soft); }
-.msg-foot { color: var(--text-3); }
 
 /* ── 5. Composer / 状态条 ── */
 #composer {
@@ -278,4 +277,10 @@ button:active:not(:disabled) { filter: brightness(.96); }
 
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+  /* 无限循环动画若仅把时长压到 .001ms 仍会高频闪烁，必须显式停掉并给静态稳态 */
+  .md .cursor, .spin, .pp-icon-btn .spin, .plg-switch.pending, .kb-spin,
+  .rkb-btn.is-busy svg, .scroll-bottom-pill .sb-pulse, .s-dot.running,
+  .skel-ava, .skel-line { animation: none !important; }
+  .md .cursor { opacity: .85; }
+  .skel-ava, .skel-line, .s-dot.running, .scroll-bottom-pill .sb-pulse { opacity: .75; }
 }

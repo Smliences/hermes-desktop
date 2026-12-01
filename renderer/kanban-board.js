@@ -877,11 +877,18 @@ function renderRailKanban() {
   // 只在有任务时画；空组不占灰段，否则零任务的看板会挂一条纯灰线。
   const meter = $('#rkb-meter');
   if (meter) {
-    meter.innerHTML = total
-      ? groups.filter((g) => g.all.length > 0).map((g) =>
+    if (total) {
+      const summary = groups.filter((g) => g.all.length > 0).map((g) => `${g.label} ${g.all.length} 张`).join('，');
+      meter.setAttribute('aria-label', `看板任务分布：共 ${total} 张（${summary}）`);
+      meter.removeAttribute('aria-hidden');
+      meter.innerHTML = groups.filter((g) => g.all.length > 0).map((g) =>
         `<span class="rkb-seg" data-dot="${esc(g.dot)}" style="flex-grow:${g.all.length}"`
-        + ` title="${esc(g.label)} ${g.all.length} 张"></span>`).join('')
-      : '';
+        + ` title="${esc(g.label)} ${g.all.length} 张"></span>`).join('');
+    } else {
+      meter.setAttribute('aria-hidden', 'true');
+      meter.removeAttribute('aria-label');
+      meter.innerHTML = '';
+    }
   }
   // 统计与筛选合一：点一下只看这一组，再点一次回到全部（本地过滤，不打 REST）
   const sum = $('#rkb-summary');

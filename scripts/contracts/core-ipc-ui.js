@@ -241,7 +241,7 @@ module.exports = function runSuite(ctx) {
     assert.ok(cssSrc.includes('.err-hint.err-same'), '缺少同模型警示样式');
   });
   t('实时错误与 WS 错误也走结构化卡，而不是只剩一行英文', () => {
-    assert.ok(appSrc.includes("parseFailure('', String(evt.error))"), 'result 错误未结构化');
+    assert.ok(appSrc.includes('parseFailure({') && appSrc.includes('error_surface: evt.error_surface'), 'result 错误未结构化');
     assert.ok(appSrc.includes('failure: parseFailure(\'\', message)'), 'onError 未结构化');
     assert.ok(appSrc.includes('failure: f'), 'renderItem 未区分结构化错误卡');
   });

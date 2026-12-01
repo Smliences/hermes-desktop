@@ -600,7 +600,7 @@
 .st-ico { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
 .st-ico svg { width: 13px; height: 13px; display: block; stroke-width: 1.45; }
 /* 助手消息脚注：本轮耗时与输出速率（真实用量，仅在拿到数据时出现） */
-.msg-foot { margin-top: 6px; font-size: 10.5px; line-height: 1.5; color: var(--caption); font-variant-numeric: tabular-nums; user-select: none; }
+
 #st-model { color: var(--text-2); font-weight: 500; }
 #st-tps { color: var(--text-3); }
 /* 上下文占用：细环 + 百分比（dsh 口径）。环是纯 SVG，周长 = 2π×8 ≈ 50.27 */

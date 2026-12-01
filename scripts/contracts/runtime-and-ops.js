@@ -83,8 +83,8 @@ module.exports = function runSuite(ctx) {
     assert.ok(route.includes('if (visible) { renderChat(); setActivity'), '后台 tool_use 会整页重绘');
     assert.ok(route.includes('if (visible) renderChat();'), '后台 tool_result 会整页重绘');
     assert.ok(route.includes("if (visible) { renderChat(); updateStatus(); setActivity('空闲')"), '后台回合会误置状态条');
-    const textBranch = route.slice(route.indexOf("evt.type === 'text'"), route.indexOf("evt.type === 'thinking'"));
-    assert.ok(textBranch.includes('chat.replaceChild(') && !textBranch.includes('renderChat()'),
+    const textBranch = route.slice(route.indexOf("evt.type === 'text'"), route.indexOf("evt.type === 'interim'"));
+    assert.ok((textBranch.includes('updateAssistantStreamNode(') || textBranch.includes('chat.replaceChild(')) && !textBranch.includes('renderChat()'),
       '流式文本必须单节点增量更新，按 delta 整页重建会让长会话 O(n²)');
 
     const cStart = appSrc.indexOf('function handleClose(');

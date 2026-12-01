@@ -110,9 +110,22 @@ let settingsDraft = {};      // 当前编辑中的值（key → value）
 function settingsValue(key, fallback) {
   return settingsDraft[key] !== undefined ? settingsDraft[key] : SettingsStore.get(key, fallback);
 }
-function markSettingsDirty() { $('#set-save').classList.add('dirty'); $('#set-hint').textContent = '有未保存的更改'; }
+function hasDirtySettingsDraft() {
+  return Object.entries(settingsDraft).some(([k, v]) => v !== SettingsStore.get(k, SETTINGS_DEFAULTS[k]));
+}
+function hideUnsavedSettingsBar() {
+  const bar = $('#settings-page .set-unsaved-bar');
+  if (bar) bar.hidden = true;
+}
+function markSettingsDirty() {
+  const dirty = hasDirtySettingsDraft();
+  $('#set-save').classList.toggle('dirty', dirty);
+  $('#set-hint').textContent = dirty ? '有未保存的更改' : '更改需保存后生效';
+  if (!dirty) hideUnsavedSettingsBar();
+}
 function toggleSettings(show) {
   $('#settings-page').hidden = !show;
+  hideUnsavedSettingsBar();
   if (show) {
     settingsDraft = {};
     $('#set-save').classList.remove('dirty');
@@ -124,17 +137,92 @@ function toggleSettings(show) {
     if (isNativeCLI()) {
       try { api.toolsList(); api.mcpList(); } catch {}
     }
+    const activeNav = $('#set-nav .set-nav-item.active') || $('#set-close');
+    if (activeNav) { try { activeNav.focus({ preventScroll: true }); } catch {} }
   }
 }
+function requestCloseSettings() {
+  if ($('#settings-page').hidden) return;
+  if (!hasDirtySettingsDraft()) { toggleSettings(false); return; }
+  const box = $('#settings-page .settings-box');
+  let bar = box && box.querySelector('.set-unsaved-bar');
+  if (!bar && box) {
+    bar = document.createElement('div');
+    bar.className = 'set-unsaved-bar';
+    bar.setAttribute('role', 'alertdialog');
+    bar.setAttribute('aria-label', '未保存的设置更改');
+    bar.innerHTML = '<span class="set-unsaved-msg">「通用设置」有未保存的更改，离开将丢失。</span>' +
+      '<button type="button" class="mk-btn primary" data-set-unsaved="save">保存并关闭</button>' +
+      '<button type="button" class="mk-btn danger" data-set-unsaved="discard">放弃更改</button>' +
+      '<button type="button" class="mk-btn" data-set-unsaved="stay">继续编辑</button>';
+    bar.onclick = (e) => {
+      const act = e.target.closest && e.target.closest('[data-set-unsaved]');
+      if (!act) return;
+      const what = act.dataset.setUnsaved;
+      if (what === 'save') { $('#set-save').click(); toggleSettings(false); }
+      else if (what === 'discard') { settingsDraft = {}; toggleSettings(false); }
+      else { hideUnsavedSettingsBar(); }
+    };
+    const foot = box.querySelector('.set-foot');
+    if (foot) box.insertBefore(bar, foot); else box.appendChild(bar);
+  }
+  if (bar) {
+    bar.hidden = false;
+    const stay = bar.querySelector('[data-set-unsaved="stay"]');
+    if (stay) { try { stay.focus({ preventScroll: true }); } catch {} }
+  }
+}
+const SET_CAT_ICONS = {
+  general: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.5M8 12.7v1.5M1.8 8h1.5M12.7 8h1.5M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1"/></svg>',
+  model: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="2.2" y="2.2" width="11.6" height="11.6" rx="2"/><path d="M2.2 6.2h11.6M6.2 6.2v7.6"/></svg>',
+  profile: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="5.5" r="2.5"/><path d="M3.2 13.5c.8-2.3 2.5-3.5 4.8-3.5s4 1.2 4.8 3.5"/></svg>',
+  shortcuts: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="1.8" y="3.5" width="12.4" height="9" rx="1.8"/><path d="M4.5 6.8h1M7.5 6.8h1M10.5 6.8h1M5 9.8h6"/></svg>',
+  memory: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="8" cy="4" rx="5" ry="1.8"/><path d="M3 4v8c0 1 2.2 1.8 5 1.8s5-.8 5-1.8V4M3 8c0 1 2.2 1.8 5 1.8s5-.8 5-1.8"/></svg>',
+  tools: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M10.8 2.6a3.2 3.2 0 0 0-3.7 4.4L3 11.1a1.3 1.3 0 0 0 1.9 1.9L9 8.9a3.2 3.2 0 0 0 4.4-3.7l-1.9 1.9-1.5-1.5 1.8-3Z"/></svg>',
+  health: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.8"/><path d="M8 5.2v5.6M5.2 8h5.6"/></svg>',
+  mcp: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2 13.2 5.2v5.6L8 13.8 2.8 10.8V5.2Z"/><path d="M8 8v5.8M8 8l5.2-2.8M8 8 2.8 5.2"/></svg>',
+  cron: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.8"/><path d="M8 4.8V8l2.5 1.5"/></svg>',
+  kanban: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="2.2" y="2.4" width="11.6" height="11.2" rx="1.8"/><path d="M6 2.4v11.2M10 2.4v11.2"/></svg>',
+};
+const THEME_CARD_ICONS = {
+  light: '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"><circle cx="9" cy="9" r="3.2"/><path d="M9 2v1.6M9 14.4V16M2 9h1.6M14.4 9H16M4.1 4.1l1.1 1.1M12.8 12.8l1.1 1.1M13.9 4.1l-1.1 1.1M5.2 12.8l-1.1 1.1"/></svg>',
+  dark: '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M14.3 10.9A5.7 5.7 0 0 1 7.1 3.7a5.9 5.9 0 1 0 7.2 7.2Z"/></svg>',
+  system: '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><rect x="2.3" y="3" width="13.4" height="9.2" rx="1.6"/><path d="M6.3 15h5.4M9 12.2V15"/></svg>',
+};
 function renderSettingsNav() {
   const nav = $('#set-nav'); nav.innerHTML = '';
+  nav.setAttribute('role', 'tablist');
+  nav.setAttribute('aria-label', '设置分类');
+  nav.setAttribute('aria-orientation', 'vertical');
   SETTINGS_CATEGORIES.forEach((c) => {
     const b = document.createElement('button');
+    b.type = 'button';
     b.className = 'set-nav-item' + (c.id === settingsCat ? ' active' : '');
-    b.innerHTML = `<span class="set-nav-ico">${esc(c.ico)}</span>${esc(c.label)}`;
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', c.id === settingsCat ? 'true' : 'false');
+    const icoHtml = SET_CAT_ICONS[c.id] || esc(c.ico);
+    b.innerHTML = `<span class="set-nav-ico" aria-hidden="true">${icoHtml}</span>${esc(c.label)}`;
     b.onclick = () => { settingsCat = c.id; renderSettingsNav(); renderSettingsPanel(); };
     nav.appendChild(b);
   });
+  if (!nav._keyBound) {
+    nav._keyBound = true;
+    nav.addEventListener('keydown', (e) => {
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+      const tabs = Array.from(nav.querySelectorAll('.set-nav-item'));
+      if (!tabs.length) return;
+      const idx = tabs.indexOf(document.activeElement);
+      let next = 0;
+      if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = tabs.length - 1;
+      else if (e.key === 'ArrowDown') next = idx < 0 ? 0 : (idx + 1) % tabs.length;
+      else next = idx < 0 ? tabs.length - 1 : (idx - 1 + tabs.length) % tabs.length;
+      e.preventDefault();
+      tabs[next].click();
+      const updated = nav.querySelectorAll('.set-nav-item')[next];
+      if (updated) { try { updated.focus({ preventScroll: true }); } catch {} }
+    });
+  }
 }
 function setRow(label, hint, control) {
   const row = document.createElement('div'); row.className = 'set-row';
@@ -145,25 +233,17 @@ function setRow(label, hint, control) {
 function buildControl(c) {
   const val = () => settingsValue(c.key, c.value);
   if (c.type === 'select') {
-    const wrap = document.createElement('button'); wrap.className = 'set-select';
-    const render = () => { wrap.innerHTML = `${esc(val())} <span class="set-caret">▾</span>`; };
-    render();
-    wrap.onclick = () => {
-      const menu = document.createElement('div'); menu.className = 'set-menu';
-      c.options.forEach((o) => {
-        const b = document.createElement('button');
-        b.textContent = o; if (o === val()) b.classList.add('active');
-        b.onclick = (e) => { e.stopPropagation(); settingsDraft[c.key] = o; markSettingsDirty(); render(); menu.remove(); };
-        menu.appendChild(b);
-      });
-      document.body.appendChild(menu);
-      const r = wrap.getBoundingClientRect();
-      menu.style.left = Math.min(r.left, window.innerWidth - 190) + 'px';
-      menu.style.top = r.bottom + 6 + 'px';
-      const close = (e) => { if (!menu.contains(e.target)) { menu.remove(); document.removeEventListener('click', close); } };
-      setTimeout(() => document.addEventListener('click', close), 0);
-    };
-    return wrap;
+    const sel = document.createElement('hm-select');
+    sel.className = 'ui-select set-hm-select';
+    sel.setAttribute('aria-label', c.label);
+    sel.setOptions((c.options || []).map((o) => ({ value: o, label: o })));
+    sel.value = val();
+    sel.addEventListener('change', () => {
+      settingsDraft[c.key] = sel.value;
+      markSettingsDirty();
+    });
+    if (typeof guardFieldKey === 'function') guardFieldKey(sel, () => sel.blur());
+    return sel;
   }
   if (c.type === 'toggle') {
     const sw = document.createElement('button');
@@ -189,8 +269,10 @@ function buildControl(c) {
       wrap.innerHTML = '';
       c.options.forEach((o) => {
         const card = document.createElement('button');
+        card.type = 'button';
         card.className = 'set-card' + (o.v === val() ? ' active' : '');
-        card.innerHTML = `<span class="set-card-ico">${esc(o.ico)}</span>${esc(o.label)}`;
+        const icoHtml = THEME_CARD_ICONS[o.v] || esc(o.ico);
+        card.innerHTML = `<span class="set-card-ico" aria-hidden="true">${icoHtml}</span>${esc(o.label)}`;
         card.onclick = () => { settingsDraft[c.key] = o.v; markSettingsDirty(); render(); };
         wrap.appendChild(card);
       });
@@ -222,11 +304,12 @@ function renderSettingsPanel() {
   // 切回来时必须还原，否则别的分类会失去保存入口。
   const saveBtn = $('#set-save'), cancelBtn = $('#set-cancel'), hintEl = $('#set-hint');
   const isGeneral = cat.id === 'general';
-  if (saveBtn) saveBtn.hidden = !isGeneral;
-  if (cancelBtn) cancelBtn.textContent = isGeneral ? '取消' : '关闭';
+  const hasDraft = hasDirtySettingsDraft();
+  if (saveBtn) saveBtn.hidden = !isGeneral && !hasDraft;
+  if (cancelBtn) cancelBtn.textContent = isGeneral || hasDraft ? '取消' : '关闭';
   if (hintEl) {
-    if (!isGeneral) hintEl.textContent = '';
-    else if (saveBtn && saveBtn.classList.contains('dirty')) hintEl.textContent = '有未保存的更改';
+    if (!isGeneral) hintEl.textContent = hasDraft ? '通用设置尚有未保存更改' : '';
+    else if (hasDraft) hintEl.textContent = '有未保存的更改';
     else hintEl.textContent = '更改需保存后生效';
   }
   if (cat.custom === 'model') { renderModelPanel(panel, cat); return; }
@@ -612,13 +695,14 @@ function renderHealthPanel(panel, cat) {
 }
 
 function setupSettings() {
-  $('#set-close').onclick = () => toggleSettings(false);
-  $('#settings-page').addEventListener('click', (e) => { if (e.target.id === 'settings-page') toggleSettings(false); });
-  $('#set-cancel').onclick = () => toggleSettings(false);
+  $('#set-close').onclick = () => requestCloseSettings();
+  $('#settings-page').addEventListener('click', (e) => { if (e.target.id === 'settings-page') requestCloseSettings(); });
+  $('#set-cancel').onclick = () => requestCloseSettings();
   $('#set-save').onclick = () => {
     const prevMode = settingsRead().approvalMode;
     const ok = SettingsStore.set(settingsDraft);
     settingsDraft = {};
+    hideUnsavedSettingsBar();
     $('#set-save').classList.remove('dirty');
     if (!ok) { $('#set-hint').textContent = '保存失败（本地存储不可用）'; toast('设置无法保存', 2400); return; }
     // 设置此前只写不读，全部是摆设；保存后立刻应用到界面
@@ -677,10 +761,24 @@ async function doSwitchProfile(name) {
   location.reload();
   return true;
 }
+let pfConfirmOpener = null;
+
+function closePfSwitchConfirm() {
+  const old = document.querySelector('.pf-switch-confirm');
+  if (!old) return false;
+  old.remove();
+  if (typeof syncPageLead === 'function') syncPageLead();
+  if (pfConfirmOpener && typeof pfConfirmOpener.focus === 'function' && pfConfirmOpener.isConnected) {
+    pfConfirmOpener.focus();
+  }
+  pfConfirmOpener = null;
+  return true;
+}
+
 function askSwitch(name) {
   if (name === pfSnapshot?.current) return;
-  const old = document.querySelector('.pf-switch-confirm');
-  if (old) old.remove();
+  closePfSwitchConfirm();
+  pfConfirmOpener = document.activeElement;
   const wrap = document.createElement('div');
   wrap.className = 'palette pf-switch-confirm';
   const box = document.createElement('div');
@@ -703,14 +801,20 @@ function askSwitch(name) {
   cancel.type = 'button'; cancel.className = 'mk-btn'; cancel.textContent = '取消';
   const ok = document.createElement('button');
   ok.type = 'button'; ok.className = 'mk-btn primary'; ok.textContent = '确认切换';
-  cancel.onclick = () => wrap.remove();
-  ok.onclick = () => { wrap.remove(); doSwitchProfile(name); };
-  wrap.addEventListener('click', (e) => { if (e.target === wrap) wrap.remove(); });
+  cancel.onclick = () => closePfSwitchConfirm();
+  ok.onclick = () => {
+    pfConfirmOpener = null;
+    wrap.remove();
+    if (typeof syncPageLead === 'function') syncPageLead();
+    doSwitchProfile(name);
+  };
+  wrap.addEventListener('click', (e) => { if (e.target === wrap) closePfSwitchConfirm(); });
   btns.append(cancel, ok);
   card.append(h, p, btns);
   box.append(card);
   wrap.append(box);
   document.body.append(wrap);
+  if (typeof syncPageLead === 'function') syncPageLead();
   ok.focus();
 }
 

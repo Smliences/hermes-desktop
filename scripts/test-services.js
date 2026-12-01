@@ -1081,9 +1081,14 @@ async function run() {
     assert.strictEqual(kanban.buildWritePath('bindBoard', { slug: 'default' }), '/boards/default');
     assert.strictEqual(kanban.buildWritePath('bindBoard', { slug: 'ops 2026' }), null, '非法看板 slug 未被拒');
     assert.strictEqual(kanban.buildWritePath('bindBoard', { slug: '' }), null, '空 slug 未被拒');
-    for (const bad of ['bulk', 'task', 'links', 'reclaim', 'terminate', '']) {
+    assert.strictEqual(kanban.buildWritePath('reclaim', { taskId: 't_ab12' }), '/tasks/t_ab12/reclaim');
+    assert.strictEqual(kanban.buildWritePath('archive', { taskId: 't_ab12' }), '/tasks/t_ab12');
+    for (const bad of ['bulk', 'task', 'links', 'terminate', '']) {
       assert.strictEqual(kanban.buildWritePath(bad), null, '未知写 op 未被拒：' + bad);
     }
+    assert.deepStrictEqual(kanban.cleanTaskPatch({ model_override: ' gpt-5 ', reasoning_effort: 'high' }), {
+      model_override: 'gpt-5', reasoning_effort: 'high',
+    });
     assert.strictEqual(kanban.buildWritePath('deleteTask', { taskId: '../x' }), null);
     assert.strictEqual(kanban.buildWritePath('submitTask', { taskId: '../x' }), null);
     assert.strictEqual(kanban.buildWritePath('createTask', { board: '../x' }), null);
@@ -2172,9 +2177,6 @@ async function run() {
     }
   });
 
-  // 清理：仅删除本测试自建的临时目录
-  try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
-
   /* ── CLI 斜杠命令：目录归一化、缓存隔离、三种返回、拒绝提示 ── */
   section('n. CLI 斜杠命令：目录来自 serve，执行走 slash.exec');
   const commands = loaded['hermes-commands.js'];
@@ -2667,6 +2669,197 @@ async function run() {
       process.env.HERMES_DB = prevDB;
     });
   }
+
+  await t('GatewayConnection 异步 server→client 请求与 ChatChannel approval/clarify/interim 协议', async () => {
+    const sent = [];
+    const gw = new GatewayConnection({ port: 12345, token: 'tok' });
+    gw.ws = { readyState: 1, send: (s) => sent.push(JSON.parse(s.trim())) };
+
+    // 1. 未处理的请求应立刻返回 -32601，不得回空 {}
+    gw._onFrame(JSON.stringify({ jsonrpc: '2.0', id: 'srv-1', method: 'tour', params: {} }));
+    assert.strictEqual(sent[0].id, 'srv-1');
+    assert.strictEqual(sent[0].error.code, -32601, '未知服务端请求应返回 -32601');
+
+    // 2. 异步 handler 挂起 id，直到调用 respond() 才回包
+    let heldReq = null;
+    gw.onRequest((req) => { heldReq = req; return true; });
+    gw._onFrame(JSON.stringify({ jsonrpc: '2.0', id: 'srv-2', method: 'approval', params: { request_id: 'r1' } }));
+    assert.strictEqual(sent.length, 1, '异步请求在 respond 前不得提前回包');
+    heldReq.respond({ choice: 'once' });
+    heldReq.respond({ choice: 'deny' }); // 幂等：第二次无效
+    assert.strictEqual(sent.length, 2);
+    assert.deepStrictEqual(sent[1].result, { choice: 'once' });
+
+    // 3. ChatChannel 接 approval / clarify / request.cancel / message.interim / billing
+    const fakeBackend = { generation: 1, token: 't', start: async () => 12345, stop() {} };
+    let onReqCb = null;
+    let onEvtCb = null;
+    const fakeGw = {
+      connected: true,
+      connect() {},
+      onRequest(fn) { onReqCb = fn; },
+      onEvent(fn) { onEvtCb = fn; },
+      close() {},
+      rpc: async (m) => {
+        if (m === 'session.create') return { session_id: 'live-a', stored_session_id: 'st-a' };
+        return {};
+      },
+    };
+    const evts = [];
+    const approvals = [];
+    const prompts = [];
+    const clearedPrompts = [];
+    const ch = new ChatChanCls('', { backend: fakeBackend, createGateway: () => fakeGw });
+    ch.setApprovalHandler((d) => { approvals.push(d); return true; });
+    ch.setPromptHandler((d) => { prompts.push(d); return true; });
+    ch.setPromptClearHandler((ids) => clearedPrompts.push(...ids));
+    await ch._ensureGateway();
+    const closeP = new Promise((res) => ch.submit('tab-a', { query: 'hi' }, { onEvent: (e) => evts.push(e), onClose: res }));
+    await new Promise((r) => setTimeout(r, 30));
+
+    // approval server request
+    let apRes = null;
+    assert.strictEqual(onReqCb({ id: 'sr-ap', method: 'approval', params: { session_id: 'live-a', request_id: 'ap-1', command: 'rm -rf /tmp/x' }, respond: (r) => { apRes = r; } }), true);
+    assert.strictEqual(approvals.length, 1);
+    assert.strictEqual(apRes, null, '等待用户确认前不得回包');
+    assert.strictEqual(ch.respondApproval('ap-1', 'session', 'tab-a'), true);
+    assert.deepStrictEqual(apRes, { choice: 'session' }, '应按选定 choice 回包');
+
+    // clarify + request.cancel
+    let clRes = null;
+    assert.strictEqual(onReqCb({ id: 'sr-cl', method: 'clarify', params: { session_id: 'live-a', questions: [{ qid: 'q1', question: 'Pick?' }] }, respond: (r) => { clRes = r; } }), true);
+    assert.strictEqual(prompts.length, 1);
+    onEvtCb({ type: 'request.cancel', session_id: 'live-a', payload: { id: 'sr-cl' } });
+    assert.deepStrictEqual(clearedPrompts, ['sr-cl'], 'request.cancel 应取消对应提问卡');
+    assert.strictEqual(clRes, null);
+
+    // message.interim + message.complete with error_surface & billing
+    onEvtCb({ type: 'message.interim', session_id: 'live-a', payload: { text: '先检查一下' } });
+    onEvtCb({ type: 'message.complete', session_id: 'live-a', payload: { status: 'error', error: 'quota', billing: { provider: 'nous', billing_url: 'https://example.com' } } });
+    await closeP;
+    assert.ok(evts.some((e) => e.type === 'interim' && e.text === '先检查一下'), '应发出独立 interim 事件');
+    const resEvt = evts.find((e) => e.type === 'result');
+    assert.ok(resEvt && resEvt.exit_code === 1 && resEvt.billing && resEvt.billing.provider === 'nous', 'complete 应透传 billing');
+  });
+
+  await t('Batch B/C：reclaim/archive 确认闸、Gateway 重连回放与 session.steer / ensure 阶梯', async () => {
+    // 1. reclaimTask / archiveTask 必须校验 confirm === true
+    const kb = kanban.createKanbanClient(() => ({ port: 12345, token: 'tok-abcdef12', generation: 1 }));
+    const rReclaim = await kb.reclaimTask('t_ab12', {});
+    assert.strictEqual(rReclaim.ok, false, '未 confirm 不得 reclaim');
+    const rArchive = await kb.archiveTask('t_ab12', {});
+    assert.strictEqual(rArchive.ok, false, '未 confirm 不得 archive');
+
+    // 2. GatewayConnection seq 去重、replayHold 与 snapshot_required -> replay_gap
+    const gw = new GatewayConnection({ port: 12345, token: 'tok' });
+    const gwEvents = [];
+    gw.onEvent((e) => gwEvents.push(e));
+    gw._dispatchIfNewer({ type: 'message.delta', session_id: 's1', seq: 1, payload: { text: 'a' } });
+    gw._dispatchIfNewer({ type: 'message.delta', session_id: 's1', seq: 1, payload: { text: 'dup' } });
+    assert.strictEqual(gwEvents.length, 1, '重复 seq 必须被去重');
+    assert.strictEqual(gw._lastSeenSeq.get('s1'), 1);
+
+    let resolveSince = null;
+    gw.rpc = (m, p) => {
+      if (m === 'session.events.since') {
+        assert.strictEqual(p.session_id, 's1');
+        assert.strictEqual(p.last_seen, 1);
+        return new Promise((r) => { resolveSince = r; });
+      }
+      return Promise.resolve({});
+    };
+    gw._hadOpen = true;
+    gw._isReconnectOpen = true;
+    gw._replayGen = 1;
+    gw._replayedGen = 0;
+    gw._onFrame(JSON.stringify({ jsonrpc: '2.0', method: 'event', params: { type: 'gateway.ready', payload: { epoch: 'e1' } } }));
+    // 在 replay 未完成前到达的 live 帧 seq=3 应先停在 replayHold
+    gw._onFrame(JSON.stringify({ jsonrpc: '2.0', method: 'event', params: { type: 'message.delta', session_id: 's1', seq: 3, payload: { text: 'c' } } }));
+    assert.strictEqual(gwEvents.length, 1, '回放窗口期间 live 帧必须暂停在 replayHold');
+    resolveSince({ events: [{ type: 'message.delta', session_id: 's1', seq: 2, payload: { text: 'b' } }] });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepStrictEqual(gwEvents.map((e) => e.seq), [1, 2, 3], '应严格按 1 -> 2(replay) -> 3(hold) 顺序分发');
+
+    // snapshot_required 应触发 session.replay_gap 并清理游标
+    gw.rpc = async () => ({ snapshot_required: true, latest_seq: 9 });
+    gw._replayGen = 2;
+    gw._replayedGen = 0;
+    gw._onFrame(JSON.stringify({ jsonrpc: '2.0', method: 'event', params: { type: 'gateway.ready', payload: { epoch: 'e1' } } }));
+    await new Promise((r) => setTimeout(r, 20));
+    assert.ok(gwEvents.some((e) => e.type === 'session.replay_gap'), 'snapshot_required 应发出 session.replay_gap');
+    assert.strictEqual(gw._lastSeenSeq.has('s1'), false, 'replay_gap 后应清掉 session seq 游标');
+
+    // 3. hermes-sessions RPC-first 与离线降级
+    const rpcCalls = [];
+    sessions.setGatewayGetter(() => ({
+      connected: true,
+      async rpc(m, p) {
+        rpcCalls.push({ m, p });
+        if (m === 'session.list') return { sessions: [{ id: 'rpc-s1', title: 'RPC Session', message_count: 4 }] };
+        if (m === 'session.usage') return { usage: { input: 10, output: 5, model: 'm-rpc' } };
+        return {};
+      },
+    }));
+    try {
+      const sList = await sessions.listSessions({ limit: 5 });
+      assert.strictEqual(sList[0].id, 'rpc-s1');
+      const sUse = await sessions.sessionUsage('rpc-s1');
+      assert.strictEqual(sUse.ok, true);
+      assert.strictEqual(sUse.usage.total, 15);
+      assert.ok(rpcCalls.some((c) => c.m === 'session.list') && rpcCalls.some((c) => c.m === 'session.usage'));
+    } finally {
+      sessions.setGatewayGetter(null);
+    }
+
+    // 4. HermesBackend ensureGateway 阶梯附着 + ChatChannel.steer 回落 session.redirect
+    const be = new HermesBackend({ ensureGateway: async () => ({ port: 19234, token: 'tok-ensure-1234' }) });
+    const ensurePort = await be.start();
+    assert.strictEqual(ensurePort, 19234);
+    assert.strictEqual(be.mode, 'host-gateway', 'ensure 成功应进入 host-gateway 模式');
+
+    const steerRpcs = [];
+    const fakeGw2 = {
+      connected: true, close() {}, onEvent() { return () => {}; }, onRequest() {},
+      async rpc(m, p) {
+        steerRpcs.push(m);
+        if (m === 'session.steer') { const err = new Error('Method not found'); err.code = -32601; throw err; }
+        return {};
+      },
+    };
+    const ch2 = new ChatChanCls('', {
+      backend: be,
+      createGateway: () => fakeGw2,
+    });
+    ch2.gateway = fakeGw2;
+    ch2.tabs.set('tab-s', { liveId: 'live-s', storedId: 'st-s', queue: [], current: null });
+    const sr = await ch2.steer('tab-s', 'stop and check tests');
+    assert.deepStrictEqual(sr, { ok: true, method: 'session.redirect' }, '-32601 时应回落到 session.redirect');
+    assert.deepStrictEqual(steerRpcs, ['session.steer', 'session.redirect']);
+    ch2.onProfileSwitch();
+    assert.strictEqual(ch2.tabs.get('tab-s').liveId, '', 'onProfileSwitch 应清空活会话映射但不关闭 host-gateway');
+
+    // 5. session.open_requests 挂起审批 / 提问恢复且不重复派发
+    const restoredPrompts = [];
+    const restoredApprovals = [];
+    ch2.tabs.set('tab-r', { liveId: 'live-r', storedId: 'st-r', queue: [], current: null });
+    ch2.liveByTab.set('live-r', 'tab-r');
+    ch2.setApprovalHandler((d) => { restoredApprovals.push(d); return true; });
+    ch2.setPromptHandler((d) => { restoredPrompts.push(d); return true; });
+    ch2._routeEvent({
+      type: 'session.open_requests',
+      session_id: 'live-r',
+      payload: {
+        open_requests: [
+          { method: 'approval', params: { request_id: 'ap-rest-1', command: 'echo 1' } },
+          { method: 'clarify', id: 'cl-rest-1', params: { questions: [{ qid: 'q1', question: 'Confirm?' }] } },
+        ],
+      },
+    });
+    // 重复派发应幂等去重
+    ch2._restoreOpenRequests([{ method: 'approval', params: { request_id: 'ap-rest-1', command: 'echo 1' } }], 'live-r');
+    assert.strictEqual(restoredApprovals.length, 1, 'open_requests 应恢复且去重审批请求');
+    assert.strictEqual(restoredPrompts.length, 1, 'open_requests 应恢复 clarify 提问');
+  });
 
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
 

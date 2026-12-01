@@ -1,761 +1,1197 @@
-// 看板任务详情抽屉：编辑 / 日志 / 拆解 / 补规格 / 估算 / 评论 / 改派 / 删除
+'use strict';
 /* ---- 任务详情抽屉 ---- */
+/* ============================================================================
+ * kanban-drawer.js — 居中 Linear 风格双栏任务详情模态框：
+ *   StatusMenu、Diagnostics Callouts、运行秒表、AI 辅助动作、四合一 FeedTabs
+ *   （评论+Note&requeue / 动态 / 运行记录 / Worker 日志）、右侧属性检查器
+ * 依赖：core / kanban-core / kanban-board
+ * ============================================================================ */
+
+/* ---- 状态翻译与视觉映射（对应官方 src/plugins/kanban/ui.tsx） ---- */
+const KB_STATUS_TONE = Object.freeze({
+  triage: 'muted',
+  todo: 'neutral',
+  scheduled: 'blue',
+  ready: 'accent',
+  running: 'blue',
+  blocked: 'red',
+  review: 'amber',
+  done: 'green',
+  archived: 'muted',
+});
+const KB_EVENT_LABELS = Object.freeze({
+  created: '创建任务',
+  status: '变更状态',
+  status_changed: '变更状态',
+  assigned: '改派受让人',
+  reassigned: '改派受让人',
+  run_started: '开始运行',
+  step: '推进步骤',
+  progress: '更新进度',
+  blocked: '标记受阻',
+  unblocked: '解除受阻',
+  completed: '执行完成',
+  failed: '执行失败',
+  reclaimed: '回收认领',
+  comment: '发表评论',
+  commented: '发表评论',
+  decomposed: 'AI 拆解',
+  specified: 'AI 补规格',
+  archived: '已归档',
+});
+const KB_ADMIN_SUMMARY_RE = /^(?:(?:status|state)\s*[:=-]\s*\S+|moved\s+(?:to|from)\s+\S+|unblocked|reclaimed|archived|completed)$/i;
+
+/** 过滤系统自动写入的纯状态摘要，避免重复占用正文版面。 */
+function kbIsAdminSummary(text, task) {
+  const s = String(text || '').trim();
+  if (!s) return true;
+  if (KB_ADMIN_SUMMARY_RE.test(s)) return true;
+  if (task && (s === task.status || s === task.assignee)) return true;
+  return false;
+}
+
+/** 受让人头像圆标（单字符首字母）。 */
+function kbAvatarHtml(name) {
+  const n = String(name || '').trim();
+  if (!n) return '<span class="kbd-avatar is-empty" aria-hidden="true">?</span>';
+  return `<span class="kbd-avatar" aria-hidden="true">${esc(n.slice(0, 1).toUpperCase())}</span>`;
+}
+
+/** Linear 风格信号条优先级图标（P0-P4）。 */
+function kbPriGlyphHtml(priority) {
+  const m = kbPriMeta(priority);
+  const bars = m.tag === 'P0' ? 4 : (m.tag === 'P1' ? 3 : (m.tag === 'P2' ? 2 : (m.tag === 'P3' ? 1 : 0)));
+  const rects = [0, 1, 2, 3].map((i) => {
+    const h = 3 + i * 2.4;
+    const y = 12 - h;
+    const on = i < bars ? 'on' : 'off';
+    return `<rect x="${2 + i * 3}" y="${y.toFixed(1)}" width="2" height="${h.toFixed(1)}" rx="0.6" class="kbd-pri-b ${on}"/>`;
+  }).join('');
+  return `<svg class="kbd-pri-svg tone-${esc(m.cls)}" width="14" height="14" viewBox="0 0 16 14" aria-hidden="true">${rects}</svg>`;
+}
+
+/** 用聊天同款 Markdown 渲染器把正文 / 结果 / 评论渲染成干净富文本。 */
+function kbRenderMd(text) {
+  const s = String(text || '');
+  if (!s.trim()) return '';
+  if (typeof renderMarkdown === 'function') {
+    try { return `<div class="kbd-md">${renderMarkdown(s)}</div>`; } catch {}
+  }
+  return `<pre class="kbd-md-pre">${esc(s)}</pre>`;
+}
+
+/** 把同列前后可切的任务算出来，支撑详情 ‹ / › 与 ↑ / ↓。 */
 function kbDrawerNeighbors(id) {
-  if (!id) return { prev: '', next: '', index: -1, total: 0 };
   const groups = kbGroups();
   for (const g of groups) {
-    const list = g.tasks.some((x) => x.id === id) ? g.tasks
-      : (g.all.some((x) => x.id === id) ? g.all : null);
-    if (!list) continue;
-    const idx = list.findIndex((x) => x.id === id);
+    const idx = g.tasks.findIndex((t) => t.id === id);
+    if (idx < 0) continue;
     return {
-      prev: idx > 0 ? list[idx - 1].id : '',
-      next: idx >= 0 && idx < list.length - 1 ? list[idx + 1].id : '',
+      group: g,
       index: idx,
-      total: list.length,
+      total: g.tasks.length,
+      prevId: idx > 0 ? g.tasks[idx - 1].id : '',
+      nextId: idx + 1 < g.tasks.length ? g.tasks[idx + 1].id : '',
     };
   }
-  return { prev: '', next: '', index: -1, total: 0 };
+  return null;
 }
+
 function kbSyncDrawerNav() {
-  const nav = $('#kbd-nav'), prev = $('#kbd-prev'), next = $('#kbd-next'), pos = $('#kbd-nav-pos');
+  const nav = $('#kbd-nav');
   if (!nav) return;
-  const info = kbDrawerNeighbors(KB.detailId);
-  if (info.index < 0 || info.total <= 0) { nav.hidden = true; return; }
+  const info = KB.detailId ? kbDrawerNeighbors(KB.detailId) : null;
+  if (!info || info.total <= 1) { nav.hidden = true; return; }
   nav.hidden = false;
-  if (prev) prev.disabled = !info.prev;
-  if (next) next.disabled = !info.next;
-  if (pos) pos.textContent = `${info.index + 1}/${info.total}`;
+  $('#kbd-nav-pos').textContent = `${info.index + 1} / ${info.total}`;
+  $('#kbd-prev').disabled = !info.prevId;
+  $('#kbd-next').disabled = !info.nextId;
 }
+
 function kbDrawerStep(dir) {
-  if (!KB.detailId) return false;
-  const info = kbDrawerNeighbors(KB.detailId);
-  const target = dir < 0 ? info.prev : info.next;
-  if (!target) return false;
-  openKanbanTask(target);
-  const card = document.querySelector(`#kb-scroll .kb-card[data-kb-task="${target}"]`);
-  if (card && card.scrollIntoView) card.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  return true;
+  const info = KB.detailId ? kbDrawerNeighbors(KB.detailId) : null;
+  if (!info) return;
+  const target = dir < 0 ? info.prevId : info.nextId;
+  if (target) {
+    KB.focusId = target;
+    openKanbanTask(target);
+  }
 }
+
 function kbdMoreToggle(open) {
   const btn = $('#kbd-more'), menu = $('#kbd-menu');
-  const on = !!open;
-  if (btn) btn.setAttribute('aria-expanded', on ? 'true' : 'false');
-  if (menu) menu.hidden = !on;
+  if (!btn || !menu) return;
+  menu.hidden = !open;
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
-function closeKanbanDrawer() {
-  if (typeof kbStopLogTail === 'function') kbStopLogTail();
-  const d = $('#kb-drawer'), m = $('#kb-drawer-mask'), mw = $('#kbd-more-wrap'), nav = $('#kbd-nav');
-  kbdMoreToggle(false);
-  if (mw) mw.hidden = true;
-  if (nav) nav.hidden = true;
-  if (d) d.hidden = true;
-  if (m) m.hidden = true;
-  KB.detailEpoch += 1;
-  KB.detailId = '';
-  KB.detail = null;
-  document.querySelectorAll('.kb-card.sel').forEach((el) => el.classList.remove('sel'));
-}
-async function openKanbanTask(id, silent) {
-  if (!/^t_[A-Za-z0-9_-]{1,64}$/.test(String(id || ''))) return;
-  if (KB.dispatch.open) kbDispatchToggle(false);
-  kbdMoreToggle(false);
-  const a = kbApi();
-  const my = ++KB.detailEpoch;
-  if ((!silent || KB.detailId !== id) && typeof kbStopLogTail === 'function') kbStopLogTail();
-  KB.detailId = id;
-  KB.focusId = id;
-  kbSyncDrawerNav();
-  const d = $('#kb-drawer'), m = $('#kb-drawer-mask'), body = $('#kb-drawer-body');
-  if (!d || !m || !body) return;
-  d.hidden = false; m.hidden = false;
-  document.querySelectorAll('.kb-card.sel').forEach((el) => el.classList.remove('sel'));
-  const card = document.querySelector(`.kb-card[data-kb-task="${id}"]`);
-  if (card) card.classList.add('sel');
-  if (!silent) {
-    const mw = $('#kbd-more-wrap');
-    if (mw) mw.hidden = true;
-    body.scrollTop = 0;
-    body.innerHTML = '<div class="kbd-loading">读取任务详情…</div>';
+
+function kbdStatusMenuToggle(open) {
+  const wrap = $('#kbd-head-status');
+  if (!wrap) return;
+  const pop = wrap.querySelector('#kbd-actions-move');
+  const btn = wrap.querySelector('[data-kb-status-toggle]');
+  if (!pop || !btn) return;
+  if (open) {
+    kbdMoreToggle(false);
+    const activeSelect = document.querySelector('#ui-select-pop:not([hidden])');
+    if (activeSelect) activeSelect.hidden = true;
   }
-  if (!a || !a.kanbanTask) { body.innerHTML = '<div class="kbd-empty">需要 Hermes 桌面端才能读取任务详情</div>'; return; }
+  pop.hidden = !open;
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+let kbDrawerOpener = null;
+function syncKanbanOverlayInert() {
+  const wrap = document.querySelector('#kanban-page .kb-wrap');
+  if (!wrap) return;
+  const dr = $('#kb-drawer'), dp = $('#kb-dispatch-panel');
+  wrap.inert = !!((dr && !dr.hidden) || (dp && !dp.hidden));
+}
+
+function closeKanbanDrawer() {
+  kbStopLogTail();
+  kbdMoreToggle(false);
+  kbdStatusMenuToggle(false);
+  KB.detailEpoch += 1;
+  KB.detailId = ''; KB.detail = null;
+  KB.feedTab = 'comments';
+  $('#kb-drawer').hidden = true;
+  $('#kb-drawer-mask').hidden = true;
+  const hs = $('#kbd-head-status');
+  if (hs) hs.innerHTML = '<span class="kb-drawer-kicker">任务详情</span>';
+  if ($('#kbd-nav')) $('#kbd-nav').hidden = true;
+  if ($('#kbd-more-wrap')) $('#kbd-more-wrap').hidden = true;
+  document.querySelectorAll('.kb-card.sel, .rkb-card.sel').forEach((n) => n.classList.remove('sel'));
+  syncKanbanOverlayInert();
+  const back = kbDrawerOpener;
+  kbDrawerOpener = null;
+  if (back && document.contains(back) && !back.closest('[inert]')) {
+    try { back.focus({ preventScroll: true }); } catch {}
+  }
+}
+
+async function openKanbanTask(id, silent) {
+  if (!id) return;
+  const dr = $('#kb-drawer'), mask = $('#kb-drawer-mask'), body = $('#kb-drawer-body');
+  if (dr && dr.hidden) {
+    const ae = document.activeElement;
+    if (ae && ae !== document.body && !dr.contains(ae)) kbDrawerOpener = ae;
+  }
+  const sameCard = KB.detailId === id;
+  if (!sameCard) kbStopLogTail();
+  const my = ++KB.detailEpoch;
+  KB.detailId = id;
+  if (!sameCard) KB.feedTab = 'comments';
+  if ($('#kbd-more-wrap')) $('#kbd-more-wrap').hidden = true;
+  kbSyncDrawerNav();
+  document.querySelectorAll('.kb-card, .rkb-card').forEach((n) => n.classList.toggle('sel', n.getAttribute('data-kb-task') === id));
+  dr.hidden = false; mask.hidden = false;
+  syncKanbanOverlayInert();
+  if (!silent) {
+    const closeBtn = $('#kb-drawer-close');
+    if (closeBtn) { try { closeBtn.focus({ preventScroll: true }); } catch {} }
+    if ($('#kbd-head-status')) $('#kbd-head-status').innerHTML = '<span class="kb-drawer-kicker">加载任务中…</span>';
+    body.innerHTML = '<div class="kb-detail-loading"><span class="kb-spin" aria-hidden="true"></span><span>正在加载任务详情…</span></div>';
+  }
+  const a = kbApi();
+  if (!a || !a.kanbanTask) {
+    body.innerHTML = '<div class="kb-dp-warn">此页需要 Hermes 桌面端才能查看任务详情。</div>';
+    return;
+  }
   try {
     const r = await a.kanbanTask(id, kbParams());
-    if (my !== KB.detailEpoch || d.hidden) return;
+    if (my !== KB.detailEpoch || KB.detailId !== id) return;
     if (!r || !r.ok) {
-      if (silent && ($('#kbd-edit-form') && !$('#kbd-edit-form').hidden || $('#kbd-log-body') && !$('#kbd-log-body').hidden || body.querySelector('.op-confirm'))) return;
-      body.innerHTML = `<div class="kb-message">${esc((r && r.error) || '读取失败')}</div>`;
+      body.innerHTML = `<div class="kb-dp-warn">${esc((r && r.error) || '读取失败')}</div>`;
       return;
     }
     KB.detail = r;
-    const editForm = $('#kbd-edit-form');
-    const logBody = $('#kbd-log-body');
-    const hasConfirm = !!body.querySelector('.op-confirm');
-    const busyView = (editForm && !editForm.hidden) || (logBody && !logBody.hidden) || hasConfirm;
-    if (silent && busyView) {
-      if (!body.querySelector('#kbd-stale-hint')) {
-        const hint = document.createElement('div');
-        hint.id = 'kbd-stale-hint';
-        hint.className = 'kb-message';
-        hint.innerHTML = '任务有新动态，<button class="kbd-link" type="button" data-kb-refresh-detail="1">点此刷新</button>';
-        body.prepend(hint);
-      }
-      return;
-    }
+    KB.estimateBusy = '';
+    KB.decomposeBusy = '';
+    KB.specifyBusy = '';
     renderKanbanDetail(r);
   } catch (e) {
-    if (my === KB.detailEpoch) {
-      if (silent && ($('#kbd-edit-form') && !$('#kbd-edit-form').hidden || $('#kbd-log-body') && !$('#kbd-log-body').hidden || body.querySelector('.op-confirm'))) return;
-      body.innerHTML = `<div class="kb-message">${esc((e && e.message) || '读取失败')}</div>`;
-    }
+    if (my !== KB.detailEpoch || KB.detailId !== id) return;
+    body.innerHTML = `<div class="kb-dp-warn">${esc((e && e.message) || '读取失败')}</div>`;
   }
 }
+
 function kbdRow(label, value, time) {
-  if (!value) return '';
-  // 事件 payload 是对象：直接 String() 会拍成 "[object Object]"，日志就没意义了
   const text = typeof value === 'string' ? value : JSON.stringify(value);
-  return `<li class="kbd-row">${time ? `<time>${esc(time)}</time>` : ''}<b>${esc(label)}</b> ${esc(clip(text, 800))}</li>`;
+  return `<div class="kbd-item"><span class="kbd-k">${esc(label)}</span>`
+    + `<span class="kbd-v">${esc(text || '—')}</span>`
+    + `${time ? `<span class="kbd-t">${esc(time)}</span>` : ''}</div>`;
 }
+
 /**
- * 运行中的卡片：点开抽屉最上方那块「profile 工作进度」。
- * 只读 task / runs / events 里已有的字段，不打额外接口 —— 卡片点开就能看到
- * 谁在跑（profile）、跑了多久、预算还剩多少、最近一步做了什么、这个 profile
- * 名下还有哪些卡在跑。秒表由 kbRunWatch 每秒推进，事件驱动的轮询再补文字。
+ * 运行进度面板：只在 status === 'running' 且有运行信息时呈现。
+ * 纯视图 —— 只消费 task + runs + KB.board，绝不发任何网络请求或写库。
  */
 function kbRunPanel(t, d) {
   if (String((t && t.status) || '') !== 'running') return '';
-  const start = kbRunStart(t);
-  if (!start) return '';
-  const limit = kbRunLimit(t);
-  const elapsed = kbRunElapsed(start);
-  const pct = kbRunPct(elapsed, limit).toFixed(1);
   const runs = Array.isArray(d && d.runs) ? d.runs : [];
-  // 当前这次运行 = 状态还是 running 的最后一条；CLI 没给就退到最近一条
-  const cur = runs.filter((r) => String((r && r.status) || '') === 'running').pop()
-    || runs[runs.length - 1] || {};
-  // profile 以 run.profile 为准（真正被拉起的 worker），没跑过 worker 时退回受让人
-  const profile = String(cur.profile || t.assignee || '').trim();
-  const facts = [];
-  if (limit) facts.push(`上限 ${kbDur(limit)}`);
-  const pg = t.progress;
-  if (pg && Number(pg.total)) facts.push(`子任务 ${Number(pg.done) || 0}/${Number(pg.total)}`);
-  const fails = Number(t.consecutive_failures) || 0;
-  if (fails > 0) facts.push(`连续失败 ${fails} 次`);
-  if (t.workspace_kind) facts.push(`工作区 ${String(t.workspace_kind)}`);
-  const ev = (Array.isArray(d && d.events) && d.events.length) ? d.events[d.events.length - 1] : null;
-  const evText = ev
-    ? [
-      String(ev.kind || 'event'),
-      ev.payload ? clip(typeof ev.payload === 'string' ? ev.payload : JSON.stringify(ev.payload), 160) : '',
-      ev.created_at ? kbAgo(ev.created_at) : '',
-    ].filter(Boolean).map((x) => esc(x)).join(' · ')
-    : '';
-  const summary = String(t.latest_summary || '').trim();
+  const cur = runs.filter((r) => String((r && r.status) || '') === 'running').pop() || runs[runs.length - 1] || null;
+  const profile = cur ? String(cur.profile || t.assignee || '') : String(t.assignee || '');
+  const step = String((cur && cur.step_key) || '');
+  const runId = cur && cur.id ? String(cur.id) : '';
+  const p = t.progress && typeof t.progress === 'object' ? t.progress : null;
+  const doneN = p && Number.isFinite(p.done) ? p.done : 0;
+  const totN = p && Number.isFinite(p.total) ? p.total : 0;
+  const start = kbRunStart(t) || (cur && Number(cur.started_at)) || 0;
+  const limit = kbRunLimit(t) || (cur && Number(cur.max_runtime_seconds)) || 0;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const elapsed = start ? kbRunElapsed(start, nowSec) : 0;
+  const pct = limit > 0 ? kbRunPct(elapsed, limit) : 0;
+  const hot = limit > 0 && (elapsed / limit >= 0.85) ? ' is-hot' : '';
+  const clock = start ? kbRunClockText(elapsed, limit) : (limit > 0 ? `上限 ${kbDur(limit)}` : '进行中');
   const sibs = kbRunSiblings(t);
-  const hot = limit && elapsed / limit >= 0.85;
-  return `<div class="kbd-prog${hot ? ' is-hot' : ''}" data-kb-run="${start}" data-kb-run-max="${limit}">
+  const evs = Array.isArray(d && d.events) ? d.events : [];
+  const lastStepEv = evs.filter((e) => e && (e.kind === 'step' || e.kind === 'progress')).pop();
+  const nowText = String(t.latest_summary || (lastStepEv && lastStepEv.payload) || '');
+
+  const facts = [
+    profile ? `<span>执行者：<b>${esc(profile)}</b></span>` : '<span>调度中</span>',
+    step ? `<span>步骤 <code>${esc(step)}</code></span>` : '',
+    totN > 0 ? `<span>子任务进度 <b>${doneN}/${totN}</b></span>` : '',
+  ].filter(Boolean).join('');
+
+  const bar = limit > 0
+    ? `<div class="kbd-prog-bar"><i data-kb-run-bar style="width:${pct.toFixed(1)}%"></i></div>` : '';
+
+  const sibHtml = sibs.length
+    ? `<div class="kbd-prog-sibs"><span>${esc(profile)} 同时还在跑：</span>${sibs.map((s) => `<button type="button" class="kbd-sib" data-kb-task="${esc(s.id)}">${esc(s.title || s.id)} <i>${esc(kbAgo(s.start))}</i></button>`).join('')}</div>`
+    : '';
+
+  return `<div class="kbd-prog${hot}" data-kb-run data-start="${start}" data-limit="${limit}">
     <div class="kbd-prog-head">
       <span class="kbd-prog-pulse" aria-hidden="true"></span>
-      <span class="kbd-prog-who">${profile ? `<b>${esc(profile)}</b> 的工作进度` : '正在执行'}</span>
-      ${cur.id ? `<span class="kbd-prog-run">运行 #${esc(String(cur.id))}</span>` : ''}
-      <span class="kbd-prog-clock kb-run-txt">${esc(kbRunClockText(elapsed, limit))}</span>
+      <span class="kbd-prog-who">${profile ? `<b>${esc(profile)}</b> 正在后台执行` : '正在后台执行'}</span>
+      ${runId ? `<span class="kbd-prog-run">运行 #${esc(runId)}</span>` : ''}
+      <span class="kbd-prog-clock"><span class="kb-run-txt" data-kb-run-text>${esc(clock)}</span></span>
     </div>
-    ${limit ? `<div class="kbd-prog-bar kb-run-bar"><i style="width:${pct}%"></i></div>` : ''}
-    ${facts.length ? `<div class="kbd-prog-facts">${facts.map((x) => `<span>${esc(x)}</span>`).join('')}</div>` : ''}
-    ${evText ? `<div class="kbd-prog-now"><b>最近活动</b>${evText}</div>` : ''}
-    ${summary ? `<div class="kbd-prog-now"><b>最新回报</b>${esc(clip(summary, 300))}</div>` : ''}
-    ${sibs.length ? `<div class="kbd-prog-sibs">同 profile 还在跑 ${sibs.length} 张：
-      ${sibs.map((x) => `<button class="kbd-link" type="button" data-kb-task="${esc(x.id)}">${esc(clip(String(x.title || x.id), 26))}</button>`).join('')}
-    </div>` : ''}
+    ${bar}
+    <div class="kbd-prog-facts">${facts}</div>
+    ${nowText ? `<div class="kbd-prog-now"><b>最近活动</b>${esc(nowText)}</div>` : ''}
+    ${sibHtml}
   </div>`;
 }
+
 const kbDrafts = {};
-function renderKanbanDetail(d) {
-  const body = $('#kb-drawer-body');
-  if (!body) return;
-  const t = d.task || {};
-  // 抽屉会随看板事件整体重渲染：先把手打了一半的评论存下来，渲染后填回，
-  // 否则盯着运行进度时输入框会被一次同步清空。
-  const draftEl = $('#kbd-comment-input');
-  if (draftEl && t.id) kbDrafts[String(t.id)] = draftEl.value;
-  const meta = [];
-  // 与卡片一致：显示归组后的中文状态，CLI 原值留在 title 里，免得同一个 triage
-  // 在卡片上叫「收集箱」、在抽屉里叫「triage」
-  if (t.status) meta.push(`<span class="kb-chip st" title="CLI 状态：${esc(t.status)}">${esc(KB_STATUS_LABEL[t.status] || t.status)}</span>`);
-  if (Number(t.priority)) { const pm = kbPriMeta(t.priority); meta.push(`<span class="kb-chip pri ${pm.cls}" title="${esc(pm.title)}">${pm.tag}</span>`); }
-  if (t.assignee) meta.push(kbAssigneeChip(t.assignee));
-  if (t.tenant) meta.push(`<span class="kb-chip">${esc(t.tenant)}</span>`);
-  if (t.created_at) meta.push(`<span class="kb-chip">创建 ${esc(kbTime(t.created_at))}</span>`);
-  if (t.completed_at) meta.push(`<span class="kb-chip">完成 ${esc(kbTime(t.completed_at))}</span>`);
+const kbModelEditOpen = new Set();
 
-  const jump = /^[A-Za-z0-9_-]{1,80}$/.test(String(t.session_id || ''))
-    ? `<div class="kbd-section"><button class="kbd-link" type="button" data-kb-session="${esc(t.session_id)}">↗ 跳转到关联会话 ${esc(String(t.session_id).slice(0, 12))}…</button></div>` : '';
-  // 工作区：worker 实际在哪干活。scratch/dir/worktree 三种；合进一张紧凑键值表
-  const WS_KIND_LABEL = {
-    scratch: '临时沙箱（scratch）',
-    dir: '指定目录（dir）',
-    worktree: 'git worktree（隔离副本）',
-  };
-  const projMap = {};
-  for (const p of ((KB.overview && Array.isArray(KB.overview.projects)) ? KB.overview.projects : [])) {
-    projMap[String(p.id || '')] = String(p.name || p.slug || '');
-    projMap[String(p.slug || '')] = String(p.name || p.slug || '');
-  }
-  const wsRows = [
-    ['类型', WS_KIND_LABEL[String(t.workspace_kind || 'scratch')] || String(t.workspace_kind || '')],
-    ['路径', t.workspace_path ? String(t.workspace_path) : ''],
-    ['分支', t.branch_name ? String(t.branch_name) : ''],
-    ['项目', t.project_id ? (projMap[String(t.project_id)] || String(t.project_id)) : '（未绑定）'],
-  ].filter((r) => r[1]);
-  const wsHtml = `<div class="kbd-section"><h3>工作区</h3><dl class="kbd-kv">${
-    wsRows.map((r) => `<div class="kbd-kv-row"><dt>${esc(r[0])}</dt><dd class="kbd-val">${esc(r[1])}</dd></div>`).join('')
-  }</dl></div>`;
-  const links = d.links || {};
-  const linkTaskMap = new Map();
-  for (const lt of (Array.isArray(d.linkTasks) ? d.linkTasks : [])) {
-    if (lt && lt.id) linkTaskMap.set(String(lt.id), lt);
-  }
-  const renderLinkItem = (roleLabel, x) => {
-    const lt = linkTaskMap.get(String(x));
-    const title = lt && lt.title ? lt.title : x;
-    const stTag = lt && lt.status ? ` <span class="kb-chip st">${esc(KB_STATUS_LABEL[lt.status] || lt.status)}</span>` : '';
-    return `<li class="kbd-row">${roleLabel} <button class="kbd-link" type="button" data-kb-task="${esc(x)}">${esc(clip(String(title), 40))}</button>${stTag}</li>`;
-  };
-  const linkRows = [
-    ...(links.parents || []).map((x) => renderLinkItem('父任务', x)),
-    ...(links.children || []).map((x) => renderLinkItem('子任务', x)),
-  ].join('');
-  const childResults = (Array.isArray(d.childResults) ? d.childResults : []).map((c) => {
-    const stTag = c.status ? ` <span class="kb-chip st">${esc(KB_STATUS_LABEL[c.status] || c.status)}</span>` : '';
-    const sum = clip(String(c.latest_summary || c.result || ''), 240);
-    return `<li class="kbd-row"><button class="kbd-link" type="button" data-kb-task="${esc(c.id)}">${esc(clip(String(c.title || c.id), 36))}</button>${stTag}${sum ? `<div>${esc(sum)}</div>` : ''}</li>`;
-  }).join('');
-  const comments = (d.comments || []).slice().reverse().map((c) =>
-    kbdRow(String(c.author || 'agent') + '：', c.body, kbTime(c.created_at))).join('');
-  const events = (d.events || []).slice().reverse().slice(0, 20).map((e) =>
-    kbdRow(String(e.kind || 'event'), e.payload, kbTime(e.created_at))).join('');
-  const runs = (d.runs || []).slice().reverse().map((r) => {
-    const summary = [r.outcome, r.error].filter(Boolean).join(' · ');
-    return `<li class="kbd-row">${r.started_at ? `<time>${esc(kbTime(r.started_at))}</time>` : ''}<button class="kbd-link" type="button" data-kb-run-id="${esc(r.id)}">#${esc(r.id)} ${esc(r.status || '')}</button>${summary ? ' ' + esc(clip(summary, 400)) : ''}<div class="kbd-run-detail" id="kbd-run-${esc(r.id)}" hidden></div></li>`;
-  }).join('');
-  const atts = (d.attachments || []).map((x) =>
-    kbdRow('附件', `${x.filename} (${Number(x.size) || 0} B)`)).join('');
-  const canDelete = /^t_[A-Za-z0-9_-]{1,64}$/.test(String(t.id || ''));
-  const mw = $('#kbd-more-wrap');
-  if (mw) mw.hidden = !canDelete;
-  const canSubmit = canDelete && KB_DP_SUBMITTABLE.includes(String(t.status || ''));
-  const dispatchAct = canSubmit
-    ? `<div class="kbd-actions" id="kbd-actions"><button class="kb-btn kb-btn-accent" type="button" data-kb-submit="${esc(t.id)}" title="推进到 ready，等待调度器认领">⚡ 提交派发</button></div>` : '';
+function kbSyncHeaderBar(t) {
+  const hs = $('#kbd-head-status');
+  const prevPop = hs ? hs.querySelector('#kbd-actions-move') : null;
+  const wasOpen = !!(prevPop && !prevPop.hidden && KB.detailId === t.id);
   const curSt = String(t.status || '');
-  const isTriage = curSt === 'triage';
+  const tone = KB_STATUS_TONE[curSt] || 'neutral';
   const curGroup = KB_GROUPS.find((g) => g.statuses.includes(curSt));
-  const moveRow = canDelete && curGroup
-    ? `<div class="kbd-actions" id="kbd-actions-move"><span>移到</span>${
-        KB_GROUPS.filter((g) => g.key !== curGroup.key).map((g) => {
-          const verb = KB_GROUP_STATUS[g.key] || '';
-          return `<button class="kb-btn" type="button" data-kb-move="${esc(verb)}" title="${esc(KB_STATUS_ACTION[verb] || g.label)}">${esc(g.label)}</button>`;
-        }).join('')
-      }</div>`
-    : '';
-  const specifyAct = canDelete && isTriage
-    ? `<div class="kbd-actions" id="kbd-actions-specify">
-        <button class="kb-btn" type="button" data-kb-specify="${esc(t.id)}"${KB.specifyBusy ? ' disabled' : ''} title="让辅助模型把这句随手记补成 Goal / Approach / 验收标准，并推进到待办（会产生费用）">✎ 补规格</button>
-        <span class="kbd-act-note">${KB.specifyBusy ? '补规格中…最长 2 分钟' : ''}</span>
-      </div>` : '';
-  const estView = KB.estimate[String(t.id || '')];
-  const estimateAct = canDelete
-    ? `<div class="kbd-actions" id="kbd-actions-estimate">
-        <button class="kb-btn" type="button" data-kb-estimate="${esc(t.id)}"${KB.estimateBusy ? ' disabled' : ''} title="按「读文件 + 工具调用 + 改代码 + 重试」估一次 token 量级（约几百 token 开销，不改任务）">⌛ 估算</button>
-        <span class="kbd-act-note" id="kbd-estimate-note">${estView ? esc(kbEstimateLine(estView)) : (KB.estimateBusy ? '估算中…' : '')}</span>
-      </div>` : '';
-  const decomposeAct = canDelete && isTriage
-    ? `<div class="kbd-actions" id="kbd-actions-decompose">
-        <button class="kb-btn" type="button" data-kb-decompose="${esc(t.id)}"${KB.decomposeBusy ? ' disabled' : ''} title="${KB.mode && KB.mode.mode === 'auto'
-          ? '让辅助模型把这张卡拆成子任务图并按 profile 分派（会产生费用；自动编排本来也会拆）'
-          : '让辅助模型把这张卡拆成子任务图并按 profile 分派（会产生费用）'}">⚗ 拆解</button>
-        <span class="kbd-act-note">${KB.decomposeBusy ? '拆解中…最长 3 分钟' : ''}</span>
-      </div>` : '';
-  const actBar = [estimateAct, specifyAct, decomposeAct, dispatchAct].filter(Boolean).join('');
-  // 改派：拖拽的等价入口（拖拽仍在，但抽屉里要有不靠鼠标的路径）。
-  // done / archived 再改派没有意义，直接不显示。
-  const canReassign = canDelete && !['done', 'archived'].includes(String(t.status || ''));
-  const reassignAct = canReassign
-    ? `<div class="kbd-section" id="kbd-reassign"><h3>改派受让人</h3>
-        <div class="kbd-reassign">
-          <hm-select id="kbd-assignee" class="ui-select" aria-label="改派受让人"></hm-select>
-          <button class="kb-btn" type="button" data-kb-reassign="${esc(t.id)}">保存改派</button>
-        </div>
-        <div class="kbd-reassign-note" id="kbd-reassign-note">受让人 = profile 名（<code>hermes -p &lt;名字&gt;</code>），留空取消指派。</div>
-      </div>` : '';
-  // 评论输入：追加文本、不计费、不改状态；发布仍过一次确认（与全部写操作一致）。
-  const commentBox = canDelete
-    ? `<div class="kbd-comment-box" id="kbd-comment-box">
-        <textarea id="kbd-comment-input" rows="3" maxlength="4000"
-          placeholder="给这张卡写条评论（worker 与看板都会看到）…"></textarea>
-        <div class="kbd-comment-foot">
-          <span class="kbd-hint">追加一条文本 · 不计费 · 不改状态</span>
-          <button class="kb-btn" type="button" data-kb-comment="${esc(t.id)}">发布评论</button>
-        </div>
-      </div>` : '';
+  const moveTargets = curGroup
+    ? KB_GROUPS.filter((g) => g.key !== curGroup.key).map((g) => ({
+        key: g.key,
+        label: g.title || g.name,
+        verb: KB_GROUP_STATUS[g.key],
+      })).filter((x) => !!x.verb)
+    : [];
+  const moveItems = moveTargets.map(({ label, verb }) => {
+    const vTone = KB_STATUS_TONE[verb] || 'neutral';
+    return `<button type="button" class="kbd-st-opt" role="menuitem" data-kb-move="${esc(verb)}">`
+      + `<span class="kbd-st-dot tone-${esc(vTone)}" aria-hidden="true"></span>`
+      + `<span class="kbd-st-lbl">${esc(label)}</span>`
+      + `<span class="kbd-st-verb">${esc(verb)}</span></button>`;
+  }).join('');
 
-  body.innerHTML = `
-    <div class="kbd-eyebrow"><span class="kbd-id">${esc(t.id || '')}</span><div class="kbd-meta">${meta.join('')}</div></div>
-    <div class="kbd-title-row">
-      <h2 class="kbd-title">${esc(t.title || '(无标题)')}</h2>
-      ${canDelete ? `<button class="kb-btn kbd-edit-btn" type="button" data-kb-edit="${esc(t.id)}">✎ 编辑</button>` : ''}
+  if (hs) {
+    const canMove = moveTargets.length > 0 && curSt !== 'archived';
+    const menuHtml = canMove
+      ? `<div class="kbd-st-pop" id="kbd-actions-move" role="menu" aria-label="切换任务状态" hidden>${moveItems}</div>`
+      : `<div class="kbd-st-pop" id="kbd-actions-move" role="menu" hidden></div>`;
+    hs.innerHTML = `<div class="kbd-st-wrap">
+      <button type="button" class="kbd-st-btn tone-${esc(tone)}" data-kb-status-toggle="1" aria-haspopup="menu" aria-expanded="false" ${canMove ? '' : 'disabled title="已归档任务不可再改状态"'}>
+        <span class="kbd-st-dot tone-${esc(tone)}" aria-hidden="true"></span>
+        <span>${esc(KB_STATUS_LABEL[t.status] || t.status)}</span>
+        ${canMove ? '<span class="kbd-st-caret" aria-hidden="true">⌄</span>' : ''}
+      </button>
+      ${menuHtml}
     </div>
-    ${canDelete ? `<div class="kbd-edit-form" id="kbd-edit-form" hidden>
-      <label class="kb-frow"><span>标题</span><input id="kbd-edit-title" type="text" maxlength="200" value="${esc(t.title || '')}" /></label>
-      <label class="kb-frow"><span>优先级</span><hm-select id="kbd-edit-priority" class="ui-select"><option value="0">P4 · 普通（默认）</option><option value="1">P3 · 低优先级</option><option value="2">P2 · 中优先级</option><option value="3">P1 · 高优先级</option><option value="10">P0 · 最紧急</option></hm-select></label>
-      <label class="kb-frow"><span>描述</span><textarea id="kbd-edit-body" rows="4" maxlength="20000">${esc(t.body || '')}</textarea></label>
-      <div class="kbd-actions">
-        <button class="kb-btn primary" type="button" data-kb-edit-save="${esc(t.id)}">保存修改</button>
-        <button class="kb-btn" type="button" data-kb-edit-cancel="1">取消</button>
+    <button type="button" class="kbd-id-chip" data-kb-copy="${esc(t.id)}" title="点击复制任务 ID：${esc(t.id)}">${esc(t.id)}</button>`;
+    if (wasOpen && canMove) kbdStatusMenuToggle(true);
+  }
+
+  const wrap = $('#kbd-more-wrap');
+  if (wrap) wrap.hidden = !t.id;
+  const mSess = $('#kbd-menu-session');
+  if (mSess) { mSess.hidden = !t.session_id; mSess.dataset.sessionId = t.session_id || ''; }
+  const mReclaim = $('#kbd-menu-reclaim');
+  if (mReclaim) mReclaim.hidden = curSt !== 'running';
+  const mArch = $('#kbd-menu-archive');
+  if (mArch) mArch.hidden = curSt === 'archived';
+}
+
+function kbRenderDiagnostics(t) {
+  const out = [];
+  const curSt = String(t.status || '');
+  if (curSt === 'ready' && !t.assignee) {
+    out.push(`<div class="kbd-callout tone-warn">
+      <span class="kbd-co-dot" aria-hidden="true"></span>
+      <div class="kbd-co-body">
+        <div class="kbd-co-title">待派发但尚未指派受让人</div>
+        <div class="kbd-co-text">任务处于「待派发」，但还没有执行者（profile）。请先在右侧选择一个受让人，调度器才能认领并拉起 worker。</div>
+      </div>
+      <div class="kbd-co-act"><button type="button" class="kb-btn kbd-mini-btn" data-kb-focus-assignee="1">去指派</button></div>
+    </div>`);
+  }
+  const diags = Array.isArray(t.diagnostics) ? t.diagnostics : [];
+  for (const diag of diags) {
+    if (!diag || typeof diag !== 'object') continue;
+    const sev = String(diag.severity || diag.level || 'info');
+    const tone = sev === 'error' || sev === 'danger' ? 'red' : (sev === 'warning' || sev === 'warn' ? 'warn' : 'blue');
+    const act = String(diag.action || '');
+    let actBtn = '';
+    if (act === 'reclaim') {
+      actBtn = `<button type="button" class="kb-btn kbd-mini-btn danger" data-kb-reclaim="${esc(t.id)}">回收认领</button>`;
+    } else if (act === 'unblock') {
+      actBtn = `<button type="button" class="kb-btn kbd-mini-btn" data-kb-move="ready">解除受阻 → 待派发</button>`;
+    }
+    const hint = diag.cli_hint
+      ? `<div class="kbd-co-cli"><code>${esc(diag.cli_hint)}</code><button type="button" class="kbd-copy-inline" data-kb-copy="${esc(diag.cli_hint)}" title="复制命令">复制</button></div>`
+      : '';
+    out.push(`<div class="kbd-callout tone-${tone}">
+      <span class="kbd-co-dot" aria-hidden="true"></span>
+      <div class="kbd-co-body">
+        <div class="kbd-co-title">${esc(diag.title || diag.kind || '诊断提示')}</div>
+        ${diag.detail || diag.message ? `<div class="kbd-co-text">${esc(diag.detail || diag.message)}</div>` : ''}
+        ${hint}
+      </div>
+      ${actBtn ? `<div class="kbd-co-act">${actBtn}</div>` : ''}
+    </div>`);
+  }
+  return out.join('');
+}
+
+function kbRenderFeedTabs(t, d) {
+  const comments = Array.isArray(d.comments) ? d.comments : [];
+  const events = Array.isArray(d.events) ? d.events : [];
+  const runs = Array.isArray(d.runs) ? d.runs : [];
+  const tab = KB.feedTab || 'comments';
+  const curSt = String(t.status || '');
+  const isRunning = curSt === 'running';
+
+  const tabBar = `<div class="kbd-tabs" role="tablist" aria-label="任务记录">
+    <button type="button" class="kbd-tab${tab === 'comments' ? ' is-on' : ''}" role="tab" aria-selected="${tab === 'comments'}" data-kb-feed-tab="comments">评论 <span class="kbd-tab-n">${comments.length}</span></button>
+    <button type="button" class="kbd-tab${tab === 'activity' ? ' is-on' : ''}" role="tab" aria-selected="${tab === 'activity'}" data-kb-feed-tab="activity">动态 <span class="kbd-tab-n">${events.length}</span></button>
+    <button type="button" class="kbd-tab${tab === 'runs' ? ' is-on' : ''}" role="tab" aria-selected="${tab === 'runs'}" data-kb-feed-tab="runs">运行记录 <span class="kbd-tab-n">${runs.length}</span></button>
+    <button type="button" class="kbd-tab${tab === 'log' ? ' is-on' : ''}" role="tab" aria-selected="${tab === 'log'}" data-kb-feed-tab="log">Worker 日志</button>
+  </div>`;
+
+  let panel = '';
+  if (tab === 'comments') {
+    const listHtml = comments.length
+      ? comments.map((c) => {
+          const author = String(c.author || 'agent');
+          const roleLabel = author === 'user' || author === 'dashboard' ? '用户' : author;
+          return `<div class="kbd-cmt kbd-row">
+            <div class="kbd-cmt-head">
+              ${kbAvatarHtml(author)}
+              <b class="kbd-cmt-author">${esc(roleLabel)}</b>
+              <span class="kbd-cmt-time" title="${esc(kbFullTime(c.created_at))}">${esc(kbTime(c.created_at))}</span>
+            </div>
+            <div class="kbd-cmt-body">${kbRenderMd(c.body || '')}</div>
+          </div>`;
+        }).join('')
+      : '<div class="kbd-empty-inline">暂无评论，发一条附注给后续或运行中的 Agent。</div>';
+    const requeueBtn = isRunning
+      ? `<button type="button" class="kb-btn kbd-mini-btn" data-kb-requeue="${esc(t.id)}" title="附加评论并回收认领，让下一轮立即读取该提示">附注并重跑</button>`
+      : '';
+    panel = `<div class="kbd-cmt-list kbd-list">${listHtml}</div>
+      <div class="kbd-comment-box" id="kbd-comment-box">
+        <textarea id="kbd-comment-input" maxlength="4000" rows="2" placeholder="${isRunning ? '输入补充指令（Enter 发送，Shift+Enter 换行）…' : '给任务留一条附注或上下文（Enter 发送，Shift+Enter 换行）…'}"></textarea>
+        <div class="kbd-comment-bar">
+          <span class="kbd-act-note" id="kbd-comment-note"></span>
+          <div class="kbd-comment-btns">
+            ${requeueBtn}
+            <button type="button" class="kb-btn primary" data-kb-comment="${esc(t.id)}">发送评论</button>
+          </div>
+        </div>
+      </div>`;
+  } else if (tab === 'activity') {
+    panel = events.length
+      ? `<div class="kbd-ev-list">${events.slice().reverse().map((e) => {
+          const kind = String(e.kind || 'event');
+          const label = KB_EVENT_LABELS[kind] || kind;
+          return `<div class="kbd-ev-row">
+            <span class="kbd-ev-dot" aria-hidden="true"></span>
+            <span class="kbd-ev-kind">${esc(label)}</span>
+            <span class="kbd-ev-pay">${esc(e.payload || '—')}</span>
+            <span class="kbd-ev-time" title="${esc(kbFullTime(e.created_at))}">${esc(kbTime(e.created_at))}</span>
+          </div>`;
+        }).join('')}</div>`
+      : '<div class="kbd-empty-inline">暂无动态事件。</div>';
+  } else if (tab === 'runs') {
+    panel = runs.length
+      ? `<div class="kbd-runs-list">${runs.slice().reverse().map((u) => {
+          const rSt = String(u.status || 'done');
+          const dur = u.started_at && u.ended_at ? kbDur(Math.max(0, Number(u.ended_at) - Number(u.started_at))) : '';
+          const meta = [u.outcome || '', dur, u.started_at ? kbTime(u.started_at) : ''].filter(Boolean).join(' · ');
+          const extra = u.error || u.summary || '';
+          return `<div class="kbd-run-card">
+            <div class="kbd-run-head">
+              ${kbAvatarHtml(u.profile || t.assignee)}
+              <span class="kbd-run-id">#${esc(u.id)}</span>
+              <span class="kbd-run-st status-${esc(rSt)}">${esc(rSt)}</span>
+              ${u.step_key ? `<code class="kbd-run-step">${esc(u.step_key)}</code>` : ''}
+              <span class="kbd-run-meta">${esc(meta)}</span>
+              <button type="button" class="kbd-row-btn" data-kb-run-id="${esc(u.id)}">详情</button>
+            </div>
+            ${extra ? `<div class="kbd-run-note${u.error ? ' is-err' : ''}">${esc(clip(extra, 240))}</div>` : ''}
+            <div class="kbd-run-detail" id="kbd-run-${esc(u.id)}" hidden></div>
+          </div>`;
+        }).join('')}</div>`
+      : '<div class="kbd-empty-inline">还没有运行记录。</div>';
+  } else {
+    panel = `<div class="kbd-log-panel">
+      <div class="kbd-log-bar">
+        <span class="kbd-log-meta" id="kbd-log-meta">点击刷新或等待自动同步…</span>
+        <button type="button" class="kb-btn kbd-mini-btn" data-kb-log="${esc(t.id)}">${KB.detail && KB.detail.task && KB.detail.task.status === 'running' ? '立即刷新' : '读取日志'}</button>
+      </div>
+      <pre class="kbd-log-body" id="kbd-log-body"></pre>
+    </div>`;
+  }
+
+  return `<div class="kbd-feed">${tabBar}<div class="kbd-feed-panel">${panel}</div></div>`;
+}
+
+function kbRenderSidebar(t, d) {
+  const curSt = String(t.status || '');
+  const links = Array.isArray(d.linkTasks) ? d.linkTasks : [];
+  const attachments = Array.isArray(d.attachments) ? d.attachments : [];
+  const profs = KB.overview && Array.isArray(KB.overview.profiles) ? KB.overview.profiles : [];
+  const assigns = KB.overview && Array.isArray(KB.overview.assignees) ? KB.overview.assignees : [];
+  const curAssign = String(t.assignee || '');
+  const candSet = [...new Set([...profs, ...assigns, ...(curAssign ? [curAssign] : [])])];
+  const canReassign = !['running', 'done', 'archived'].includes(curSt);
+  const assigneeOpts = ['<option value="">未指派</option>']
+    .concat(candSet.map((p) => {
+      const tag = kbIsProfile(p) ? '' : '（非磁盘）';
+      return `<option value="${esc(p)}">${esc(p)}${tag}</option>`;
+    })).join('');
+  const reassignNote = !canReassign
+    ? (curSt === 'running' ? '运行中不可改派，需先回收认领' : '终态任务不再改派')
+    : (curAssign && !kbIsProfile(curAssign) ? '⚠️ 非磁盘真实 profile，调度器会跳过' : '');
+
+  const curPri = Number(t.priority) || 0;
+  const curPriVal = curPri >= 10 ? '10' : (curPri >= 3 ? '3' : String(curPri));
+  const priOpts = KB_PRI_OPTIONS.map(([val, lbl]) =>
+    `<option value="${esc(val)}">${esc(lbl)}</option>`).join('');
+
+  const projList = kbProjectOptions();
+  const projObj = t.project_id ? projList.find((p) => p.id === t.project_id || p.slug === t.project_id) : null;
+  const projName = projObj ? (projObj.name || projObj.slug || projObj.id) : (t.project_id || '');
+
+  const estView = (KB.estimate && KB.estimate[t.id]) || null;
+  const modelEditing = kbModelEditOpen.has(t.id);
+  const modelParts = [t.provider_override, t.model_override].filter(Boolean);
+  const modelSummary = modelParts.length ? modelParts.join(' · ') : '跟随默认';
+
+  const hasBlockDiag = !!(t.block_kind || t.block_recurrences || t.consecutive_failures || t.last_failure_error);
+
+  const linkChips = links.map((x) => {
+    const stTone = KB_STATUS_TONE[String(x.status || '')] || 'neutral';
+    return `<button type="button" class="kbd-link-chip" data-kb-task="${esc(x.id)}" title="${esc(x.id)} · ${esc(KB_STATUS_LABEL[x.status] || x.status || '')}">
+      <span class="kbd-st-dot tone-${esc(stTone)}" aria-hidden="true"></span>
+      <span class="kbd-link-title">${esc(x.title || x.id)}</span>
+    </button>`;
+  }).join('');
+
+  const attHtml = attachments.map((x) => {
+    const bytes = Number(x.size) || 0;
+    const sz = bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + ' MB' : (bytes >= 1024 ? Math.round(bytes / 1024) + ' KB' : bytes + ' B');
+    return `<div class="kbd-att-row"><span class="kbd-att-name" title="${esc(x.filename)}">${esc(x.filename || '附件')}</span><span class="kbd-att-sz">${esc(sz)}</span></div>`;
+  }).join('');
+
+  return `<aside class="kbd-sidebar" aria-label="任务属性">
+    <div class="kbd-side-sec">
+      <div class="kbd-prop kbd-reassign">
+        <div class="kbd-prop-inline">
+          <span class="kbd-prop-lbl">受让人</span>
+          <div class="kbd-prop-ctrl kbd-assign-row">
+            ${kbAvatarHtml(curAssign)}
+            <hm-select class="ui-select kbd-sel kbd-sel-ghost" id="kbd-assignee" value="${esc(curAssign)}" aria-label="受让人"${canReassign ? '' : ' disabled'}>${assigneeOpts}</hm-select>
+            ${canReassign ? `<button type="button" class="kb-btn kbd-mini-btn kbd-apply-btn" data-kb-reassign="${esc(t.id)}" title="保存受让人变更">保存</button>` : ''}
+          </div>
+        </div>
+        ${reassignNote ? `<div class="kbd-prop-hint${curAssign && !kbIsProfile(curAssign) ? ' is-warn' : ''}" id="kbd-reassign-note">${esc(reassignNote)}</div>` : '<div class="kbd-prop-hint" id="kbd-reassign-note" hidden></div>'}
+      </div>
+
+      <div class="kbd-prop">
+        <div class="kbd-prop-inline">
+          <span class="kbd-prop-lbl">优先级</span>
+          <div class="kbd-prop-ctrl kbd-pri-row">
+            ${kbPriGlyphHtml(t.priority)}
+            <hm-select class="ui-select kbd-sel kbd-sel-ghost" data-kb-quick-pri="${esc(t.id)}" value="${esc(curPriVal)}" aria-label="优先级">${priOpts}</hm-select>
+          </div>
+        </div>
+      </div>
+
+      <div class="kbd-prop">
+        <div class="kbd-prop-inline">
+          <span class="kbd-prop-lbl">模型</span>
+          <div class="kbd-prop-ctrl kbd-model-inline">
+            <span class="kbd-prop-text${modelParts.length ? ' mono' : ' is-muted'}" title="${esc(modelSummary)}">${esc(modelSummary)}</span>
+            <button type="button" class="kbd-inline-edit" data-kb-model-toggle="${esc(t.id)}">${modelEditing ? '收起' : '修改'}</button>
+          </div>
+        </div>
+        ${modelEditing
+          ? `<div class="kbd-model-form" data-kb-model-form>
+              <input class="kb-field" data-kb-model-input="model_override" value="${esc(t.model_override || '')}" placeholder="model_override（留空用默认）" maxlength="120" />
+              <input class="kb-field" data-kb-model-input="provider_override" value="${esc(t.provider_override || '')}" placeholder="provider_override（可选）" maxlength="80" />
+              <div class="kbd-model-btns">
+                <button type="button" class="kb-btn primary kbd-mini-btn" data-kb-model-save="${esc(t.id)}">保存</button>
+                <button type="button" class="kb-btn kbd-mini-btn" data-kb-model-toggle="${esc(t.id)}">取消</button>
+              </div>
+            </div>`
+          : ''}
+      </div>
+    </div>
+
+    ${hasBlockDiag ? `<div class="kbd-side-sec">
+      <div class="kbd-prop-alert">
+        <div class="kbd-prop-k">阻塞与失败</div>
+        <div class="kbd-prop-v">
+          ${t.block_kind ? `<div class="kbd-kv"><span>阻塞类型</span><code>${esc(t.block_kind)}</code></div>` : ''}
+          ${t.block_recurrences ? `<div class="kbd-kv"><span>重复次数</span><b>${esc(t.block_recurrences)}</b></div>` : ''}
+          ${t.consecutive_failures ? `<div class="kbd-kv"><span>连续失败</span><b>${esc(t.consecutive_failures)} 次</b></div>` : ''}
+          ${t.last_failure_error ? `<pre class="kbd-err-snip">${esc(clip(t.last_failure_error, 260))}</pre>` : ''}
+        </div>
       </div>
     </div>` : ''}
-    ${kbRunPanel(t, d)}
-    ${actBar ? `<div class="kbd-act-bar">${actBar}</div>` : ''}
-    ${canDelete ? '<div class="kbd-danger" id="kbd-danger"></div>' : ''}
-    ${moveRow}
-    ${reassignAct}
-    ${wsHtml}
-    ${jump}
-    ${t.body ? `<div class="kbd-section"><h3>描述</h3><div class="kbd-text md">${typeof renderMarkdown === 'function' ? renderMarkdown(clip(t.body, 20000)) : esc(clip(t.body, 20000))}</div></div>` : ''}
-    ${t.result || t.latest_summary ? `<div class="kbd-section"><h3>结果 / 交接</h3><div class="kbd-text md">${typeof renderMarkdown === 'function' ? renderMarkdown(clip(t.result || t.latest_summary, 20000)) : esc(clip(t.result || t.latest_summary, 20000))}</div></div>` : ''}
-    <div class="kbd-section"><h3>依赖 (${(links.parents || []).length + (links.children || []).length})</h3>
-      ${linkRows ? `<ul class="kbd-list">${linkRows}</ul>` : '<div class="kbd-empty">无父子依赖</div>'}</div>
-    ${childResults ? `<div class="kbd-section"><h3>子任务结果 (${(d.childResults || []).length})</h3><ul class="kbd-list">${childResults}</ul></div>` : ''}
-    <div class="kbd-section"><h3>评论 (${(d.comments || []).length})</h3>
-      ${comments ? `<ul class="kbd-list">${comments}</ul>` : '<div class="kbd-empty">暂无评论</div>'}
-      ${commentBox}</div>
-    <div class="kbd-section"><h3>运行记录 (${(d.runs || []).length})</h3>
-      ${runs ? `<ul class="kbd-list">${runs}</ul>` : '<div class="kbd-empty">尚无运行记录</div>'}</div>
-    <div class="kbd-section">
-      <div class="kbd-log-head"><h3>执行日志</h3><button class="kb-btn kbd-log-btn" type="button" data-kb-log="${esc(t.id)}">查看日志</button></div>
-      <div class="kbd-empty" id="kbd-log-meta">按需读取 worker stdout/stderr 尾部输出</div>
-      <pre class="kbd-log" id="kbd-log-body" hidden></pre>
-    </div>
-    ${atts ? `<div class="kbd-section"><h3>附件</h3><ul class="kbd-list">${atts}</ul></div>` : ''}
-    <div class="kbd-section"><h3>最近事件</h3>
-      ${events ? `<ul class="kbd-list">${events}</ul>` : '<div class="kbd-empty">暂无事件</div>'}</div>`;
 
-  // 改派下拉的候选：磁盘上真实存在的 profile 优先；当前受让人即使不在清单里也要能显示出来
-  const editPri = $('#kbd-edit-priority');
-  if (editPri && canDelete) {
-    const curPri = String(Number(t.priority) || 0);
-    const items = KB_PRI_OPTIONS.map(([v, l]) => ({ value: v, label: l }));
-    if (!KB_PRI_OPTIONS.some(([v]) => v === curPri)) items.push({ value: curPri, label: `${kbPriMeta(curPri).tag}（权重 ${curPri}）` });
-    if (editPri.setOptions) editPri.setOptions(items);
-    editPri.value = curPri;
-  }
-  const sel = $('#kbd-assignee');
-  if (sel && canReassign) {
-    const cur = String(t.assignee || '');
-    const names = [...new Set([...(cur ? [cur] : []), ...[...kbProfileSet()].sort()])];
-    const items = names.map((n) => ({
-      value: n,
-      label: kbProfileSet().has(n) || !kbProfileSet().size ? n : `${n}（非 profile）`,
-    }));
-    if (sel.setOptions) sel.setOptions(items, cur ? '取消指派（留空）' : '未指派 · 选择 profile');
-    if (cur) sel.value = cur;
-  }
-  // 草稿填回（只在重渲染之间保命，发送成功后由提交处清掉）
-  const draftBox = $('#kbd-comment-input');
-  const draft = kbDrafts[String(t.id || '')];
-  if (draftBox && draft) draftBox.value = draft;
-  // running 才需要秒表；渲染完立刻推一次，避免首帧停在模板里的 0:00
-  if (String(t.status || '') === 'running') kbRunWatch();
+    ${(t.workspace_kind || t.branch_name || projName || t.session_id) ? `<div class="kbd-side-sec kbd-kv-stack">
+      ${projName ? `<div class="kbd-prop-inline"><span class="kbd-prop-lbl">项目</span><span class="kbd-pill">${esc(projName)}</span></div>` : ''}
+      ${t.workspace_kind ? `<div class="kbd-prop-inline"><span class="kbd-prop-lbl">工作区</span><code class="kbd-pill mono">${esc(t.workspace_kind)}</code></div>` : ''}
+      ${t.branch_name ? `<div class="kbd-prop-inline"><span class="kbd-prop-lbl">分支</span><div class="kbd-branch-wrap"><code class="kbd-branch" title="${esc(t.branch_name)}">${esc(t.branch_name)}</code><button type="button" class="kbd-copy-inline" data-kb-copy="${esc(t.branch_name)}">复制</button></div></div>` : ''}
+      ${t.session_id ? `<div class="kbd-prop-inline"><span class="kbd-prop-lbl">关联会话</span><button type="button" class="kb-btn kbd-mini-btn kbd-sess-btn" data-kb-session="${esc(t.session_id)}">打开会话 ↗</button></div>` : ''}
+    </div>` : ''}
+
+    <div class="kbd-side-sec" id="kbd-actions-estimate">
+      <div class="kbd-prop-inline">
+        <span class="kbd-prop-lbl">工作量</span>
+        <div class="kbd-est-row">
+          <button type="button" class="kb-btn kbd-mini-btn" data-kb-estimate="${esc(t.id)}"${KB.estimateBusy ? ' disabled' : ''}>${KB.estimateBusy ? '估算中…' : '估算'}</button>
+        </div>
+      </div>
+      <div class="kbd-est-val${estView ? '' : ' is-muted'}" id="kbd-estimate-note">${estView ? esc(kbEstimateLine(estView)) : (KB.estimateBusy ? '正在调用辅助模型估算…' : '尚未估算')}</div>
+    </div>
+
+    ${links.length ? `<div class="kbd-side-sec">
+      <div class="kbd-prop-k">前后置关联 · ${links.length}</div>
+      <div class="kbd-link-list">${linkChips}</div>
+    </div>` : ''}
+
+    ${attachments.length ? `<div class="kbd-side-sec">
+      <div class="kbd-prop-k">附件 · ${attachments.length}</div>
+      <div class="kbd-att-list">${attHtml}</div>
+    </div>` : ''}
+
+    <div class="kbd-side-sec kbd-side-meta">
+      <div class="kbd-prop-inline"><span class="kbd-prop-lbl">创建</span><span class="kbd-meta-val">${esc(kbTime(t.created_at) || '—')}</span></div>
+      ${t.started_at ? `<div class="kbd-prop-inline"><span class="kbd-prop-lbl">开始</span><span class="kbd-meta-val">${esc(kbTime(t.started_at))}</span></div>` : ''}
+      ${t.completed_at ? `<div class="kbd-prop-inline"><span class="kbd-prop-lbl">完成</span><span class="kbd-meta-val">${esc(kbTime(t.completed_at))}</span></div>` : ''}
+      ${t.tenant ? `<div class="kbd-prop-inline"><span class="kbd-prop-lbl">租户</span><code class="kbd-meta-val">${esc(t.tenant)}</code></div>` : ''}
+    </div>
+  </aside>`;
 }
-/**
- * 拆解此任务（抽屉里的 ⚗ 按钮）。
- *
- * 这条链路是桌面端唯一会花 LLM 钱的写操作，所以三道闸：
- *   ① 只在收集箱（triage）任务上出现 —— 后端对其余状态直接 ok:false；
- *   ② 点击先出确认卡，写清「调辅助模型 / 会计费 / 最长 3 分钟」；
- *   ③ 服务层再独立校验 confirm === true，任何顺手调用都发不出请求。
- * 在途期间按钮禁用 + 全局 KB.decomposeBusy，避免连点拆两次、计两份费。
- */
+
+function renderKanbanDetail(d) {
+  const t = d.task || {};
+  const draftEl = $('#kbd-comment-input');
+  if (draftEl && t.id) kbDrafts[String(t.id)] = draftEl.value;
+  const host = $('#kb-drawer-body');
+  const prevTop = host ? host.scrollTop : 0;
+
+  kbSyncHeaderBar(t);
+
+  const childResults = Array.isArray(d.childResults) ? d.childResults : [];
+  const curSt = String(t.status || '');
+  const isTriage = curSt === 'triage';
+  const canDelete = true;
+  const canSubmit = ['triage', 'todo', 'blocked', 'scheduled'].includes(curSt);
+
+  const actBtns = [];
+  if (canDelete && isTriage) {
+    actBtns.push(`<div class="kbd-act-slot" id="kbd-actions-specify"><button type="button" class="kb-btn" data-kb-specify="${esc(t.id)}"${KB.specifyBusy ? ' disabled' : ''}>${KB.specifyBusy ? '补规格中…' : 'AI 补规格'}</button></div>`);
+    actBtns.push(`<div class="kbd-act-slot" id="kbd-actions-decompose"><button type="button" class="kb-btn" data-kb-decompose="${esc(t.id)}"${KB.decomposeBusy ? ' disabled' : ''}>${KB.decomposeBusy ? '拆解中…' : 'AI 拆解'}</button></div>`);
+  }
+  if (canSubmit) {
+    actBtns.push(`<button type="button" class="kb-btn primary" data-kb-submit="${esc(t.id)}">提交派发 (Ready)</button>`);
+  }
+  if (curSt === 'running') {
+    actBtns.push(`<button type="button" class="kb-btn" data-kb-log="${esc(t.id)}">查看 Worker 日志</button>`);
+    actBtns.push(`<button type="button" class="kb-btn danger" data-kb-reclaim="${esc(t.id)}">回收运行认领</button>`);
+  }
+  const actsHtml = actBtns.length
+    ? `<div class="kbd-actions" id="kbd-actions"><div class="kbd-act-row">${actBtns.join('')}<span class="kbd-act-note" id="kbd-act-note"></span></div></div>`
+    : '<div class="kbd-actions kbd-actions-empty" id="kbd-actions"></div>';
+
+  const curPriVal = Number(t.priority) >= 10 ? '10' : (Number(t.priority) >= 3 ? '3' : String(Number(t.priority) || 0));
+  const priOpts = KB_PRI_OPTIONS.map(([val, lbl]) =>
+    `<option value="${esc(val)}"${curPriVal === val ? ' selected' : ''}>${esc(lbl)}</option>`).join('');
+
+  const showLatest = t.latest_summary && !kbIsAdminSummary(t.latest_summary, t);
+  const resultBlock = (showLatest || t.result)
+    ? `<section class="kbd-sec">
+        <div class="kbd-sec-head"><span>执行产出</span></div>
+        ${showLatest ? `<div class="kbd-summary-callout"><b>最新进展</b>${kbRenderMd(t.latest_summary)}</div>` : ''}
+        ${t.result ? `<div class="kbd-result-box">${kbRenderMd(t.result)}</div>` : ''}
+      </section>`
+    : '';
+
+  const childrenBlock = childResults.length
+    ? `<section class="kbd-sec">
+        <div class="kbd-sec-head"><span>子任务 (${childResults.length})</span></div>
+        <div class="kbd-kids">${childResults.map((c) => {
+          const cTone = KB_STATUS_TONE[String(c.status || '')] || 'neutral';
+          return `<div class="kbd-kid-row">
+            <button type="button" class="kbd-kid-btn" data-kb-task="${esc(c.id)}">
+              <span class="kbd-st-dot tone-${esc(cTone)}" aria-hidden="true"></span>
+              <span class="kbd-kid-title">${esc(c.title || c.id)}</span>
+              <span class="kbd-kid-st">${esc(KB_STATUS_LABEL[c.status] || c.status || '')}</span>
+            </button>
+            ${c.result ? `<div class="kbd-kid-res">${esc(clip(c.result, 180))}</div>` : ''}
+          </div>`;
+        }).join('')}</div>
+      </section>`
+    : '';
+
+  host.innerHTML = `<div class="kbd-grid">
+    <div class="kbd-main">
+      <div class="kbd-title-row">
+        <h2 class="kbd-title" data-kb-edit title="点击编辑标题与描述">${esc(t.title || t.id)}</h2>
+        <button type="button" class="kb-btn kbd-mini-btn" data-kb-edit>✎ 编辑</button>
+      </div>
+      <div class="kbd-edit-form" id="kbd-edit-form" hidden>
+        <input class="kb-field" id="kbd-edit-title" type="text" maxlength="200" value="${esc(t.title || '')}" placeholder="任务标题（1–200 字）" />
+        <div class="kbd-edit-row"><label class="kbd-edit-lbl" for="kbd-edit-priority">优先级</label><hm-select class="ui-select kbd-edit-sel" id="kbd-edit-priority" value="${esc(curPriVal)}" aria-label="优先级">${priOpts}</hm-select></div>
+        <textarea class="kb-field" id="kbd-edit-body" rows="6" maxlength="20000" placeholder="任务详细描述（支持 Markdown，可留空）">${esc(t.body || '')}</textarea>
+        <div class="kbd-edit-acts">
+          <button type="button" class="kb-btn primary" data-kb-edit-save="${esc(t.id)}">保存修改</button>
+          <button type="button" class="kb-btn" data-kb-edit-cancel="1">取消</button>
+        </div>
+      </div>
+
+      ${kbRenderDiagnostics(t)}
+      ${kbRunPanel(t, d)}
+      ${actsHtml}
+
+      <section class="kbd-sec">
+        <div class="kbd-sec-head"><span>任务描述</span></div>
+        ${t.body && String(t.body).trim()
+          ? `<div class="kbd-desc-box">${kbRenderMd(t.body)}</div>`
+          : '<div class="kbd-empty-inline kbd-desc-empty" data-kb-edit>暂无详细描述，点击此处或「✎ 编辑」补充…</div>'}
+      </section>
+
+      ${resultBlock}
+      ${childrenBlock}
+      ${kbRenderFeedTabs(t, d)}
+      <div class="kbd-danger" id="kbd-danger"></div>
+    </div>
+    ${kbRenderSidebar(t, d)}
+  </div>`;
+
+  const draft = t.id ? kbDrafts[String(t.id)] : '';
+  const draftBox = $('#kbd-comment-input');
+  if (draftBox && draft) draftBox.value = draft;
+  if (draftBox) {
+    draftBox.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        e.stopPropagation();
+        kbAddComment(t.id);
+      }
+    });
+  }
+  if ((KB.feedTab || 'comments') === 'log') kbLoadTaskLog(t.id, true);
+  if (String(t.status || '') === 'running') kbRunWatch();
+  if (host && prevTop) host.scrollTop = prevTop;
+}
+
+/** 从详情表单保存标题 / 描述 / 优先级（PATCH /tasks/:id，不过模型）。 */
 async function kbSaveTaskEdit(taskId) {
   const id = String(taskId || '');
   const a = kbApi();
-  if (!a || !a.kanbanUpdateTask) { toast('此页需要 Hermes 桌面端才能编辑任务', 1800); return; }
+  if (!id || !a || !a.kanbanUpdateTask) return;
   const titleEl = $('#kbd-edit-title'), priEl = $('#kbd-edit-priority'), bodyEl = $('#kbd-edit-body');
   const title = titleEl ? titleEl.value.trim() : '';
-  if (!title) { toast('任务标题不能为空', 2000); if (titleEl) titleEl.focus(); return; }
-  const priRaw = priEl ? Number(priEl.value) : 0;
-  const priority = Number.isFinite(priRaw) ? Math.max(0, Math.min(100, Math.round(priRaw))) : 0;
+  if (!title) { toast('请填写任务标题（1–200 字）', 2600); if (titleEl) titleEl.focus(); return; }
+  const priority = priEl ? Number(priEl.value) : 0;
   const body = bodyEl ? bodyEl.value : '';
-  const saveBtn = document.querySelector('[data-kb-edit-save]');
+  const saveBtn = document.querySelector(`[data-kb-edit-save="${id}"]`);
   if (saveBtn) saveBtn.disabled = true;
   try {
-    const r = await a.kanbanUpdateTask(id, { board: KB.filters.board || '', title, priority, body });
-    if (!r || !r.ok) {
-      toast('保存失败：' + ((r && r.error) || '未知错误'), 2800);
-      if (saveBtn && saveBtn.isConnected) saveBtn.disabled = false;
-      return;
-    }
-    const ef = $('#kbd-edit-form');
-    if (ef) ef.hidden = true;
-    toast('任务已更新', 1600);
+    const r = await a.kanbanUpdateTask(id, { board: KB.filters.board || '', title, body, priority });
+    if (!r || !r.ok) { toast((r && r.error) || '保存失败', 3200); return; }
+    const form = $('#kbd-edit-form');
+    if (form) form.hidden = true;
+    toast('已保存修改', 2000);
     await kanbanLoad(true);
-    await openKanbanTask(id, true);
+    if (KB.detailId === id) await openKanbanTask(id, true);
   } catch (e) {
-    toast('保存失败：' + ((e && e.message) || '未知错误'), 2800);
-    if (saveBtn && saveBtn.isConnected) saveBtn.disabled = false;
+    toast((e && e.message) || '保存失败', 3200);
+  } finally {
+    if (saveBtn) saveBtn.disabled = false;
   }
 }
 
-let kbLogTailTimer = null;
-let kbLogTailTaskId = '';
-let kbLogTailInFlight = false;
-function kbStopLogTail() {
-  if (kbLogTailTimer) { clearInterval(kbLogTailTimer); kbLogTailTimer = null; }
-  kbLogTailTaskId = '';
-  kbLogTailInFlight = false;
+/** 快捷保存优先级或模型覆盖字段。 */
+async function kbQuickPatchTask(taskId, patch, successMsg) {
+  const id = String(taskId || '');
+  const a = kbApi();
+  if (!id || !a || !a.kanbanUpdateTask) return false;
+  try {
+    const r = await a.kanbanUpdateTask(id, { board: KB.filters.board || '', ...patch });
+    if (!r || !r.ok) { toast((r && r.error) || '更新失败', 3000); return false; }
+    if (successMsg) toast(successMsg, 1800);
+    await kanbanLoad(true);
+    if (KB.detailId === id) await openKanbanTask(id, true);
+    return true;
+  } catch (e) {
+    toast((e && e.message) || '更新失败', 3000);
+    return false;
+  }
 }
+
+async function kbSaveModelOverride(taskId) {
+  const id = String(taskId || '');
+  const form = $('#kb-drawer-body')?.querySelector('[data-kb-model-form]');
+  if (!form) return;
+  const getVal = (k) => (form.querySelector(`[data-kb-model-input="${k}"]`)?.value || '').trim();
+  const ok = await kbQuickPatchTask(id, {
+    model_override: getVal('model_override'),
+    provider_override: getVal('provider_override'),
+  }, '已更新模型覆盖');
+  if (ok) kbModelEditOpen.delete(id);
+}
+
+/** 停掉详情抽屉里的 Worker 日志尾随轮询。 */
+function kbStopLogTail() {
+  if (KB.logTailTimer) { clearInterval(KB.logTailTimer); KB.logTailTimer = null; }
+  KB.logTailTaskId = '';
+  KB.logTailInFlight = false;
+}
+
+/** 拉取任务执行日志（并按是否在跑自动开启 2.5s 轮询）。 */
 async function kbLoadTaskLog(taskId, silent = false) {
   const id = String(taskId || '');
-  if (silent && kbLogTailInFlight) return;
   const a = kbApi();
-  const meta = $('#kbd-log-meta'), pre = $('#kbd-log-body'), btn = document.querySelector('[data-kb-log]');
-  if (!a || !a.kanbanTaskLog) { if (!silent) toast('此页需要 Hermes 桌面端才能读取日志', 1800); return; }
-  if (!silent) {
-    if (btn) btn.disabled = true;
-    if (meta) meta.textContent = '读取日志中…';
-  }
-  kbLogTailInFlight = true;
+  if (!id || !a || !a.kanbanTaskLog) return;
+  if (KB.logTailInFlight) return;
+  const metaEl = $('#kbd-log-meta'), bodyEl = $('#kbd-log-body');
+  if (!metaEl || !bodyEl) return;
+  if (!silent) metaEl.textContent = '正在读取日志…';
+  KB.logTailInFlight = true;
+  const epoch = KB.detailEpoch;
   try {
-    const r = await a.kanbanTaskLog(id, { board: KB.filters.board || '', tail: 32768 });
-    if (KB.detailId !== id || ($('#kb-drawer') && $('#kb-drawer').hidden)) { kbStopLogTail(); return; }
-    if (!r || !r.ok) {
-      if (!silent && meta) meta.textContent = '读取失败：' + ((r && r.error) || '未知错误');
-      return;
-    }
-    if (!r.exists || !r.content) {
-      if (meta) meta.textContent = '暂无执行日志（任务可能尚未启动过 worker）';
-      if (pre) { pre.hidden = true; pre.textContent = ''; }
+    const r = await a.kanbanTaskLog(id, kbParams());
+    if (KB.detailEpoch !== epoch || KB.detailId !== id || !bodyEl.isConnected) return;
+    if (!r || !r.ok) { metaEl.textContent = (r && r.error) || '读取失败'; return; }
+    if (!r.exists) {
+      metaEl.textContent = '暂无日志文件（任务尚未进入运行或日志文件已清理）';
+      bodyEl.textContent = '';
     } else {
-      if (meta) meta.textContent = `日志大小 ${r.sizeBytes} B${r.truncated ? '（已截取末尾 32 KB）' : ''}`;
-      if (pre) {
-        const wasHidden = pre.hidden;
-        const nearBottom = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 48;
-        pre.hidden = false;
-        pre.textContent = r.content;
-        if (wasHidden || nearBottom) pre.scrollTop = pre.scrollHeight;
-      }
+      const kb = r.sizeBytes >= 1024 ? `${(r.sizeBytes / 1024).toFixed(1)} KB` : `${r.sizeBytes} B`;
+      metaEl.textContent = `日志大小 ${kb}${r.truncated ? '（仅显示末尾 32KB）' : ''}`;
+      const atBottom = bodyEl.scrollHeight - bodyEl.scrollTop - bodyEl.clientHeight < 24;
+      bodyEl.textContent = r.content || '（日志文件为空）';
+      if (atBottom || !silent) bodyEl.scrollTop = bodyEl.scrollHeight;
     }
-    if (btn && btn.isConnected) btn.textContent = '刷新日志';
     const isRunning = KB.detail && KB.detail.task && KB.detail.task.status === 'running';
-    if (isRunning && pre && !pre.hidden) {
-      if (kbLogTailTimer && kbLogTailTaskId !== id) kbStopLogTail();
-      if (!kbLogTailTimer) {
-        kbLogTailTaskId = id;
-        kbLogTailTimer = setInterval(() => {
-          const d = $('#kb-drawer');
-          const p = $('#kbd-log-body');
-          if (!d || d.hidden || !p || p.hidden || KB.detailId !== id) { kbStopLogTail(); return; }
-          kbLoadTaskLog(id, true);
-        }, 4000);
-      }
-    } else if (!isRunning) {
+    if (isRunning && KB.logTailTaskId !== id) {
+      kbStopLogTail();
+      KB.logTailTaskId = id;
+      KB.logTailTimer = setInterval(() => {
+        if (KB.detailId !== id || !$('#kb-drawer') || $('#kb-drawer').hidden || (KB.feedTab || 'comments') !== 'log') {
+          kbStopLogTail(); return;
+        }
+        kbLoadTaskLog(id, true);
+      }, 2500);
+    } else if (!isRunning && KB.logTailTaskId === id) {
       kbStopLogTail();
     }
   } catch (e) {
-    if (!silent && meta) meta.textContent = '读取失败：' + ((e && e.message) || '未知错误');
+    if (KB.detailEpoch === epoch && metaEl.isConnected) metaEl.textContent = (e && e.message) || '读取失败';
   } finally {
-    kbLogTailInFlight = false;
-    if (!silent && btn && btn.isConnected) btn.disabled = false;
+    KB.logTailInFlight = false;
   }
 }
 
+/** AI 拆解收集箱任务（二次确认 + 180s 超时）。 */
 function kbDecomposeTask(taskId, host) {
   const id = String(taskId || '');
-  if (!/^t_[A-Za-z0-9_-]{1,64}$/.test(id)) return;
-  if (KB.decomposeBusy) { toast('已经有一次拆解在进行中', 1600); return; }
+  if (!id || !host) return;
   const a = kbApi();
-  if (!host || !a || !a.kanbanDecompose) { toast('此页需要 Hermes 桌面端才能拆解任务', 1800); return; }
+  if (!a || !a.kanbanDecompose) return;
+  const t = kbFindTask(id) || (KB.detail && KB.detail.task) || {};
+  if (String(t.status || '') !== 'triage') { toast('只有收集箱（triage）里的任务能拆解', 3200); return; }
+  if (KB.decomposeBusy) { toast('上一个拆解还没返回，请稍候', 2400); return; }
+  const params = kbParams();
+  const q = params.board ? `?board=${params.board}` : '';
+  const say = (txt, err) => {
+    const n = document.querySelector('#kbd-act-note');
+    if (n) { n.textContent = txt; n.classList.toggle('err', !!err); }
+  };
   opConfirm(host, {
-    title: '拆解这张任务？',
-    cmd: `POST /api/plugins/kanban/tasks/${id}/decompose`,
-    note: '会调用 CLI 的辅助模型（auxiliary.kanban_decomposer）把这张卡拆成一棵子任务图，'
-      + '按各 profile 的描述分派。这一步会消耗 token 并计费，最长可能跑 3 分钟。'
-      + '拆完根任务会离开收集箱，子任务出现在各列；如果模型判断它本来就是单一任务，'
-      + '就只改写标题与规格、留在原地。',
+    title: `拆解这条任务：${String(t.title || id).slice(0, 32)}`,
+    cmd: `POST /api/plugins/kanban/tasks/${id}/decompose` + (q ? ` ${q}` : ''),
+    note: '会调用辅助模型把任务拆成子任务图并写入看板（会产生少量模型费用，最长约 3 分钟）。失败不重试。',
     confirmLabel: '开始拆解',
     onGo: async () => {
-      const act = $('#kbd-actions-decompose');
-      const note = act && act.querySelector('.kbd-act-note');
-      const btn = act && act.querySelector('[data-kb-decompose]');
-      const say = (text, bad) => {
-        if (!note) return;
-        note.textContent = text;
-        note.classList.toggle('warn', !!bad);
-      };
-      KB.decomposeBusy = true;
-      if (btn) btn.disabled = true;
-      say('拆解中…最长 3 分钟，可以先去别的列看看', false);
+      KB.decomposeBusy = id;
+      const btn = host.querySelector('[data-kb-decompose]');
+      if (btn) { btn.disabled = true; btn.textContent = '拆解中…'; }
+      say('正在拆解（最长约 3 分钟）…', false);
       try {
         const r = await a.kanbanDecompose(id, { board: KB.filters.board || '', confirm: true });
         if (!r || !r.ok) {
-          const why = (r && (r.reason || r.error)) || '未知原因';
-          say('拆解未完成：' + why, true);
-          toast('拆解未完成：' + why, 3200);
-          return;
+          const msg = (r && r.reason) || (r && r.error) || '拆解没成功';
+          say(msg, true); toast(msg, 4200); return;
         }
-        if (r.fanout && r.childIds && r.childIds.length) {
-          toast(`已拆成 ${r.childIds.length} 个子任务：${r.childIds.join('、')}`, 3600);
-        } else if (r.single) {
-          toast(r.newTitle ? `模型判断这已是单一任务，标题改为「${r.newTitle}」` : '模型判断这已是单一任务，已改写规格', 3600);
-        } else {
-          toast('拆解完成，但模型没有给出子任务', 3000);
-        }
-        await kanbanLoad(true);       // 写后回读：根任务换列 + 子任务出现在各列
-        await openKanbanTask(id, true); // 抽屉保持打开，依赖区能看到新建的子任务
+        const n = Array.isArray(r.childIds) ? r.childIds.length : 0;
+        const msg = r.single ? '这条任务本身就够小，没有继续拆' : `已拆成 ${n} 个子任务`;
+        say(msg, false); toast(msg, 3400);
+        await kanbanLoad(true);
+        if (KB.detailId === id) openKanbanTask(id, true);
       } catch (e) {
-        const why = (e && e.message) || '未知错误';
-        say('拆解失败：' + why, true);
-        toast('拆解失败：' + why, 3000);
+        const msg = (e && e.message) || '拆解失败';
+        say(msg, true); toast(msg, 4000);
       } finally {
-        KB.decomposeBusy = false;
-        // 抽屉可能已被重绘（按钮是新的），禁用态由渲染时读 KB.decomposeBusy 决定，
-        // 这里只兜底恢复仍挂在 DOM 上的那个旧节点
-        if (btn && btn.isConnected) btn.disabled = false;
+        if (KB.decomposeBusy === id) KB.decomposeBusy = '';
+        if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = 'AI 拆解'; }
       }
     },
   });
 }
 
-/**
- * 估算结果的一行文案：`复杂度 M · 约 4.2 万 tokens · 要改两三处并补测试`。
- * 空字段一律跳过 —— CLI 的 complexity / rationale 都可能是 null。
- */
 function kbKilo(n) {
-  const v = Math.max(0, Math.round(Number(n) || 0));
-  if (v >= 10000) return String(Math.round(v / 1000) / 10) + ' 万';
-  if (v >= 1000) return String(Math.round(v / 100) / 10) + 'k';
+  const v = Number(n) || 0;
+  if (v >= 1000000) return (v / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+  if (v >= 1000) return Math.round(v / 1000) + 'k';
   return String(v);
 }
+
 function kbEstimateLine(e) {
-  const o = e && typeof e === 'object' ? e : {};
-  const parts = [];
-  if (o.complexity) parts.push(`复杂度 ${o.complexity}`);
-  if (Number(o.estTokens) > 0) parts.push(`约 ${kbKilo(o.estTokens)} tokens`);
-  const head = parts.join(' · ') || '估算完成';
-  return o.rationale ? `${head} · ${o.rationale}` : head;
+  if (!e) return '';
+  const tok = e.tokenEstimate || e.estTokens || 0;
+  const band = (e.tokensLow && e.tokensHigh)
+    ? `${kbKilo(e.tokensLow)}–${kbKilo(e.tokensHigh)} tokens`
+    : (tok ? `约 ${kbKilo(tok)} tokens` : '');
+  const tag = {
+    S: 'S（小）', M: 'M（中）', L: 'L（大）',
+    small: 'S（小）', medium: 'M（中）', large: 'L（大）',
+  }[e.complexity] || (e.complexity || '');
+  const parts = [tag, band].filter(Boolean);
+  if (e.confidence) parts.push(`置信度 ${e.confidence}`);
+  if (e.rationale) parts.push(e.rationale);
+  return parts.join(' · ');
 }
 
-/**
- * 补规格（抽屉里的 ✎ 按钮）：把收集箱里的一句话扩成可执行的 spec，
- * **CLI 会顺手把任务推进到待办**（triage → todo），所以它是「写数据 + 计费」双属性。
- * 与拆解同样的三道闸：只认 triage、点击先过确认卡、服务层再校验 confirm === true。
- */
+/** AI 补规格（仅 triage，确认后执行并推进到 todo）。 */
 function kbSpecifyTask(taskId, host) {
   const id = String(taskId || '');
-  if (!/^t_[A-Za-z0-9_-]{1,64}$/.test(id)) return;
-  if (KB.specifyBusy) { toast('已经有一次补规格在进行中', 1600); return; }
+  if (!id || !host) return;
   const a = kbApi();
-  if (!host || !a || !a.kanbanSpecify) { toast('此页需要 Hermes 桌面端才能补规格', 1800); return; }
+  if (!a || !a.kanbanSpecify) return;
+  const t = kbFindTask(id) || (KB.detail && KB.detail.task) || {};
+  if (String(t.status || '') !== 'triage') { toast('只有收集箱（triage）里的任务能补规格', 3200); return; }
+  if (KB.specifyBusy) { toast('上一条补规格还没返回，请稍候', 2400); return; }
+  const q = KB.filters.board ? `?board=${KB.filters.board}` : '';
+  const say = (txt, err) => {
+    const n = document.querySelector('#kbd-act-note');
+    if (n) { n.textContent = txt; n.classList.toggle('err', !!err); }
+  };
   opConfirm(host, {
-    title: '让模型补全这张卡的规格？',
-    cmd: `POST /api/plugins/kanban/tasks/${id}/specify`,
-    note: '会调用 CLI 的辅助模型（auxiliary.triage_specifier）把标题收紧、正文补成 '
-      + 'Goal / Approach / 验收标准 / 不做的事 四段，然后把任务从收集箱推进到待办。'
-      + '这一步会消耗 token 并计费，最长约 2 分钟。模型只补全、不改需求；'
-      + '原文已经写得够细时只重排格式。',
+    title: `给这条任务补规格：${String(t.title || id).slice(0, 32)}`,
+    cmd: `POST /api/plugins/kanban/tasks/${id}/specify${q}   {}`,
+    note: '会调用辅助模型把一句话扩成 Goal / Approach / 验收标准，并顺手推进到「待办」列（最长约 2 分钟）。',
     confirmLabel: '开始补规格',
     onGo: async () => {
-      const act = $('#kbd-actions-specify');
-      const note = act && act.querySelector('.kbd-act-note');
-      const btn = act && act.querySelector('[data-kb-specify]');
-      const say = (text, bad) => {
-        if (!note) return;
-        note.textContent = text;
-        note.classList.toggle('warn', !!bad);
-      };
-      KB.specifyBusy = true;
-      if (btn) btn.disabled = true;
-      say('补规格中…最长 2 分钟', false);
+      KB.specifyBusy = id;
+      const btn = host.querySelector('[data-kb-specify]');
+      if (btn) { btn.disabled = true; btn.textContent = '补规格中…'; }
+      say('正在补全规格…', false);
       try {
         const r = await a.kanbanSpecify(id, { board: KB.filters.board || '', confirm: true });
         if (!r || !r.ok) {
-          const why = (r && (r.reason || r.error)) || '未知原因';
-          say('补规格未完成：' + why, true);
-          toast('补规格未完成：' + why, 3200);
-          return;
+          const msg = (r && r.reason) || (r && r.error) || '补规格没成功';
+          say(msg, true); toast(msg, 4200); return;
         }
-        toast(r.newTitle
-          ? `已补规格并推进到待办，标题改为「${r.newTitle}」`
-          : '已补规格并推进到待办', 3600);
-        await kanbanLoad(true);        // 状态变了：收集箱少一张、待办多一张
-        await openKanbanTask(id, true); // 抽屉保持打开，能看到新正文
+        const msg = r.alreadyStructured ? '标题和正文已经够清晰，已移入「待办」' : '规格已写回正文，任务移入「待办」';
+        say(msg, false); toast(msg, 3400);
+        await kanbanLoad(true);
+        if (KB.detailId === id) await openKanbanTask(id, true);
       } catch (e) {
-        const why = (e && e.message) || '未知错误';
-        say('补规格失败：' + why, true);
-        toast('补规格失败：' + why, 3000);
+        const msg = (e && e.message) || '补规格失败';
+        say(msg, true); toast(msg, 4000);
       } finally {
-        KB.specifyBusy = false;
-        if (btn && btn.isConnected) btn.disabled = false;
+        if (KB.specifyBusy === id) KB.specifyBusy = '';
+        if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = 'AI 补规格'; }
       }
     },
   });
 }
 
-/**
- * 估算工作量（抽屉里的 ⌛ 按钮）：只读一次辅助模型，返回 token 量级 + S/M/L。
- * 不改任何字段，所以不需要回读看板，只把结果就地写进说明行并缓存。
- */
+/** AI 估算工作量（任意状态，只读不改数据）。 */
 function kbEstimateTask(taskId, host) {
   const id = String(taskId || '');
-  if (!/^t_[A-Za-z0-9_-]{1,64}$/.test(id)) return;
-  if (KB.estimateBusy) { toast('已经有一次估算在进行中', 1600); return; }
+  if (!id || !host) return;
   const a = kbApi();
-  if (!host || !a || !a.kanbanEstimate) { toast('此页需要 Hermes 桌面端才能估算', 1800); return; }
+  if (!a || !a.kanbanEstimate) return;
+  const t = kbFindTask(id) || (KB.detail && KB.detail.task) || {};
+  if (KB.estimateBusy) { toast('上一次估算还没返回，请稍候', 2400); return; }
+  const q = KB.filters.board ? `?board=${KB.filters.board}` : '';
+  const say = (txt, err) => {
+    const n = document.querySelector('#kbd-estimate-note');
+    if (n) { n.textContent = txt; n.classList.toggle('is-err', !!err); n.classList.remove('is-muted'); }
+  };
   opConfirm(host, {
-    title: '估一下这张卡有多大？',
-    cmd: `POST /api/plugins/kanban/tasks/${id}/estimate`,
-    note: '会调用一次辅助模型（kanban_estimator）估出整轮 agent run 的 token 量级与 S/M/L 复杂度。'
-      + '只花几百 token，是三条计费路径里最便宜的，并且不会修改任何字段 —— 这张卡还是原样。',
+    title: `估算工作量：${String(t.title || id).slice(0, 32)}`,
+    cmd: `POST /api/plugins/kanban/tasks/${id}/estimate${q}   {}`,
+    note: '调用一次辅助模型给出复杂度与 token 量级估算，不改任务数据。',
     confirmLabel: '开始估算',
     onGo: async () => {
-      const act = $('#kbd-actions-estimate');
-      const note = act && (act.querySelector('#kbd-estimate-note') || act.querySelector('.kbd-act-note'));
-      const btn = act && act.querySelector('[data-kb-estimate]');
-      const say = (text, bad) => {
-        if (!note) return;
-        note.textContent = text;
-        note.classList.toggle('warn', !!bad);
-      };
-      KB.estimateBusy = true;
+      KB.estimateBusy = id;
+      const btn = host.querySelector('[data-kb-estimate]');
       if (btn) btn.disabled = true;
-      say('估算中…最长 1 分钟', false);
+      say('估算中…', false);
       try {
         const r = await a.kanbanEstimate(id, { board: KB.filters.board || '', confirm: true });
         if (!r || !r.ok) {
-          const why = (r && (r.reason || r.error)) || '未知原因';
-          say('估算没成功：' + why, true);
-          toast('估算没成功：' + why, 3000);
-          return;
+          const msg = (r && r.reason) || (r && r.error) || '估算没成功';
+          say(msg, true); toast(msg, 3800); return;
         }
+        const estObj = (r.estimate && typeof r.estimate === 'object') ? r.estimate : r;
         const view = {
-          estTokens: Math.max(0, Math.round(Number(r.estTokens || r.est_tokens) || 0)),
-          complexity: String(r.complexity || ''),
-          rationale: String(r.rationale || ''),
-          model: String(r.model || ''),
+          taskId: id,
+          complexity: estObj.complexity || '',
+          tokensLow: estObj.tokensLow || 0,
+          tokensHigh: estObj.tokensHigh || 0,
+          tokenEstimate: estObj.tokenEstimate || estObj.estTokens || r.tokenEstimate || 0,
+          confidence: estObj.confidence || '',
+          rationale: estObj.rationale || '',
         };
-        KB.estimate[id] = view; // 同一张卡重开抽屉不必再花一次钱
+        if (!KB.estimate || typeof KB.estimate !== 'object') KB.estimate = {};
+        KB.estimate[id] = view;
         say(kbEstimateLine(view), false);
         toast('估算完成：' + kbEstimateLine(view), 3000);
       } catch (e) {
-        const why = (e && e.message) || '未知错误';
-        say('估算失败：' + why, true);
-        toast('估算失败：' + why, 3000);
+        const msg = (e && e.message) || '估算失败';
+        say(msg, true); toast(msg, 3600);
       } finally {
-        KB.estimateBusy = false;
+        if (KB.estimateBusy === id) KB.estimateBusy = '';
         if (btn && btn.isConnected) btn.disabled = false;
       }
     },
   });
 }
 
-/**
- * 发布评论（抽屉评论区）：追加文本，不计费、不改状态、永不覆盖已有内容。
- * 与其余写操作一致，发布前过一次确认卡（写清「作者记为 dashboard」）；
- * 成功后重读任务详情，评论列表就地刷新。
- */
+/** 评论发布：非空白校验 + 二次确认卡 + 发送 + 清理草稿 + 刷新详情。 */
 function kbAddComment(taskId) {
   const id = String(taskId || '');
-  if (!/^t_[A-Za-z0-9_-]{1,64}$/.test(id)) return;
+  const a = kbApi();
+  if (!id || !a || !a.kanbanAddComment) return;
   const input = $('#kbd-comment-input');
   const box = $('#kbd-comment-box');
-  const text = input ? String(input.value || '').trim() : '';
-  if (!text) { toast('先写点什么再发布', 1600); if (input) input.focus(); return; }
+  const text = String((input && input.value) || '').trim();
+  if (!text) { toast('先写点内容再发评论', 2200); if (input) input.focus(); return; }
+  const t = kbFindTask(id) || (KB.detail && KB.detail.task) || {};
+  const q = KB.filters.board ? `?board=${KB.filters.board}` : '';
+  const go = async () => {
+    const btn = box?.querySelector(`[data-kb-comment="${id}"]`);
+    if (btn) btn.disabled = true;
+    try {
+      const r = await a.kanbanAddComment(id, { board: KB.filters.board || '', body: text });
+      if (!r || !r.ok) { toast('发送失败：' + ((r && r.error) || '未知错误'), 3400); return; }
+      delete kbDrafts[String(id)];
+      if (input) input.value = '';
+      toast('评论已添加', 2000);
+      await openKanbanTask(id, true);
+    } catch (e) {
+      toast('发送失败：' + ((e && e.message) || '未知错误'), 3400);
+    } finally {
+      if (btn && btn.isConnected) btn.disabled = false;
+    }
+  };
+  if (box) {
+    opConfirm(box, {
+      title: `给「${String(t.title || id).slice(0, 28)}」发评论`,
+      cmd: `POST /api/plugins/kanban/tasks/${id}/comments${q}`,
+      note: '把附注追加到任务上下文，不过模型、不计费。',
+      confirmLabel: '发送评论',
+      onGo: go,
+    });
+    return;
+  }
+  go();
+}
+
+/** 运行中任务：附注指令并回收当前认领（Note & requeue，官方同款）。 */
+function kbRequeueWithNote(taskId, host) {
+  const id = String(taskId || '');
   const a = kbApi();
-  // 确认卡挂在评论框内：抽屉很长，挂 body 末尾会掉到可视区外
-  const host = box || $('#kb-drawer-body');
-  if (!host || !a || !a.kanbanAddComment) { toast('此页需要 Hermes 桌面端才能发评论', 1800); return; }
-  const clip = text.length > 60 ? text.slice(0, 60) + '…' : text;
+  if (!id || !a || !a.kanbanAddComment || !a.kanbanReclaimTask) return;
+  const input = $('#kbd-comment-input');
+  const text = String((input && input.value) || '').trim();
+  if (!text) { toast('先输入要附给下一次执行的指令，再点「附注并重跑」', 2600); if (input) input.focus(); return; }
+  const t = kbFindTask(id) || (KB.detail && KB.detail.task) || {};
   opConfirm(host, {
-    title: '发布这条评论？',
-    cmd: `POST /api/plugins/kanban/tasks/${id}/comments`,
-    note: `追加一条评论（作者记为 dashboard）：「${clip}」。不计费、不改状态，发布后不能撤回。`,
-    confirmLabel: '发布评论',
+    title: `附注并重跑：${String(t.title || id).slice(0, 32)}`,
+    cmd: `POST /tasks/${id}/comments + POST /tasks/${id}/reclaim`,
+    note: '将先写入这条评论，再回收当前正在跑的 worker 认领，让任务回到可调度状态以读取新指令。',
+    confirmLabel: '确认附注并重跑',
+    danger: true,
     onGo: async () => {
-      const btn = box && box.querySelector('[data-kb-comment]');
-      if (btn) btn.disabled = true;
       try {
-        const r = await a.kanbanAddComment(id, { board: KB.filters.board || '', body: text });
-        if (!r || !r.ok) {
-          toast('评论没发出去：' + ((r && r.error) || '未知错误'), 3000);
-          if (btn && btn.isConnected) btn.disabled = false;
-          return;
-        }
-        toast('评论已发布', 1600);
-        // 先清空输入框再重读：否则 renderKanbanDetail 会把刚发出去的内容又当草稿存回来
-        const sent = $('#kbd-comment-input');
-        if (sent) sent.value = '';
-        delete kbDrafts[String(id)]; // 发出去了就不再当草稿保留
-        await openKanbanTask(id, true); // 重读详情，评论列表就地刷新
+        const c = await a.kanbanAddComment(id, { board: KB.filters.board || '', body: text });
+        if (!c || !c.ok) { toast('写入评论失败：' + ((c && c.error) || '未知错误'), 3400); return; }
+        delete kbDrafts[String(id)];
+        if (input) input.value = '';
+        const rc = await a.kanbanReclaimTask(id, { board: KB.filters.board || '', confirm: true });
+        if (!rc || !rc.ok) { toast('评论已写入，但回收失败：' + ((rc && rc.error) || '未知错误'), 3800); }
+        else toast('已写入附注并回收认领', 2600);
+        await kanbanLoad(true);
+        if (KB.detailId === id) await openKanbanTask(id, true);
       } catch (e) {
-        toast('评论失败：' + ((e && e.message) || '未知错误'), 3000);
-        if (btn && btn.isConnected) btn.disabled = false;
+        toast('操作失败：' + ((e && e.message) || '未知错误'), 3400);
       }
     },
   });
 }
 
-/** 抽屉里的「保存改派」：只写 assignee，不推进状态（推进 ready 走「提交派发」）。 */
-async function kbReassignTask(taskId, host) {
-  if (!/^t_[A-Za-z0-9_-]{1,64}$/.test(String(taskId || ''))) return;
-  const sel = $('#kbd-assignee'), note = $('#kbd-reassign-note');
-  const name = sel ? String(sel.value || '').trim() : '';
-  const say = (text, bad) => {
-    if (!note) return;
-    note.textContent = text;
-    note.classList.toggle('warn', !!bad);
-  };
-  if (name && !KB_ASSIGNEE_RE.test(name)) {
-    say('受让人必须是合法的 profile 名（字母或数字开头，可含 . _ -）', true);
-    return;
-  }
+/** 回收运行中的 worker 认领（确认后 POST /tasks/{id}/reclaim）。 */
+function kbReclaimTask(taskId, host) {
+  const id = String(taskId || '');
   const a = kbApi();
-  if (!a || !a.kanbanReassign) { say('此页需要桌面端才能改派', true); return; }
-  const btn = host && host.querySelector('[data-kb-reassign]');
+  if (!id || !host || !a || !a.kanbanReclaimTask) return;
+  const t = kbFindTask(id) || (KB.detail && KB.detail.task) || {};
+  const q = KB.filters.board ? `?board=${KB.filters.board}` : '';
+  opConfirm(host, {
+    title: `回收运行中的任务：${String(t.title || id).slice(0, 32)}`,
+    cmd: `POST /api/plugins/kanban/tasks/${id}/reclaim${q}`,
+    note: '会释放当前 worker 认领并把任务退回可重新调度状态。适合卡住或需要人工接管时使用。',
+    confirmLabel: '确认回收',
+    danger: true,
+    onGo: async () => {
+      try {
+        const r = await a.kanbanReclaimTask(id, { board: KB.filters.board || '', confirm: true });
+        if (!r || !r.ok) { toast('回收失败：' + ((r && r.error) || '未知错误'), 3600); return; }
+        toast('已回收认领', 2400);
+        await kanbanLoad(true);
+        if (KB.detailId === id) await openKanbanTask(id, true);
+      } catch (e) {
+        toast('回收失败：' + ((e && e.message) || '未知错误'), 3600);
+      }
+    },
+  });
+}
+
+/** 单向归档（仅在确认后执行）。 */
+function kbArchiveTask(taskId, host) {
+  const id = String(taskId || '');
+  const a = kbApi();
+  if (!id || !host || !a || !a.kanbanArchiveTask) return;
+  const t = kbFindTask(id) || (KB.detail && KB.detail.task) || {};
+  opConfirm(host, {
+    title: `归档任务：${String(t.title || id).slice(0, 32)}`,
+    cmd: `PATCH /api/plugins/kanban/tasks/${id}   {"status":"archived"}`,
+    note: '归档是单向操作，不会再参与调度（可在右上「⋯ → 显示已归档」中查看）。',
+    confirmLabel: '确认归档',
+    danger: true,
+    onGo: async () => {
+      try {
+        const r = await a.kanbanArchiveTask(id, { board: KB.filters.board || '', confirm: true });
+        if (!r || !r.ok) { toast('归档失败：' + ((r && r.error) || '未知错误'), 3600); return; }
+        toast('已归档任务', 2400);
+        await kanbanLoad(true);
+        if (KB.detailId === id) await openKanbanTask(id, true);
+      } catch (e) {
+        toast('归档失败：' + ((e && e.message) || '未知错误'), 3600);
+      }
+    },
+  });
+}
+
+/** 抽屉里的「提交派发」：把任务推进到 ready。 */
+function kbSubmitTask(taskId, host) {
+  const id = String(taskId || '');
+  const a = kbApi();
+  if (!id || !host || !a || !a.kanbanSubmitTask) return;
+  const t = kbFindTask(id) || (KB.detail && KB.detail.task) || {};
+  opConfirm(host, {
+    title: `提交派发：${String(t.title || id).slice(0, 32)}`,
+    cmd: `PATCH /api/plugins/kanban/tasks/${id}   {"status":"ready"}`,
+    note: '将把任务移入「待派发 (Ready)」列，下一次调度器 tick 时可被指派的 profile 认领。',
+    confirmLabel: '提交派发',
+    onGo: async () => {
+      try {
+        const r = await a.kanbanSubmitTask(id, { board: KB.filters.board || '' });
+        if (!r || !r.ok) { toast('提交失败：' + ((r && r.error) || '未知错误'), 3400); return; }
+        toast('已提交到「待派发」', 2200);
+        await kanbanLoad(true);
+        if (KB.detailId === id) await openKanbanTask(id, true);
+      } catch (e) {
+        toast('提交失败：' + ((e && e.message) || '未知错误'), 3400);
+      }
+    },
+  });
+}
+
+/** 抽屉里的「保存改派」：只写 PATCH assignee，不越权改状态。 */
+async function kbReassignTask(taskId, host) {
+  const id = String(taskId || '');
+  const a = kbApi();
+  if (!id || !a || !a.kanbanReassign) return;
+  const sel = $('#kbd-assignee');
+  if (!sel) return;
+  const name = String(sel.value || '');
+  const btn = host ? host.querySelector(`[data-kb-reassign="${id}"]`) : null;
   if (btn) btn.disabled = true;
   try {
     const r = await a.kanbanReassign(taskId, { assignee: name, board: KB.filters.board || '' });
-    if (!r || !r.ok) { say('改派失败：' + ((r && r.error) || '未知错误'), true); return; }
-    say(name ? `已改派给 ${name}` : '已取消指派', false);
-    await kanbanLoad(true);          // 写后回读：卡片受让人 chip 跟着变
-    await openKanbanTask(taskId, true); // 抽屉保持打开，内容刷新
+    if (!r || !r.ok) { toast('改派失败：' + ((r && r.error) || '未知错误'), 3400); return; }
+    toast(name ? `已改派给 ${name}` : '已取消指派', 2200);
+    await kanbanLoad(true);
+    if (KB.detailId === id) await openKanbanTask(id, true);
   } catch (e) {
-    say('改派失败：' + ((e && e.message) || '未知错误'), true);
+    toast('改派失败：' + ((e && e.message) || '未知错误'), 3400);
   } finally {
-    if (btn) btn.disabled = false;
+    if (btn && btn.isConnected) btn.disabled = false;
   }
 }
+
 function kbJumpToSession(sid) {
-  if (!/^[A-Za-z0-9_-]{1,80}$/.test(String(sid || ''))) return;
+  if (!sid) return;
+  closeKanbanDrawer();
   closeKanbanPage();
-  try { openSession(String(sid)); toast('已跳转到关联会话', 1400); }
-  catch (e) { toast('跳转失败：' + (e.message || ''), 1800); }
+  if (typeof openSession === 'function') openSession(sid);
 }
 
-/* ---- 删除任务（二次确认卡） ---- */
 function kbDeleteTask(id, host) {
-  if (!/^t_[A-Za-z0-9_-]{1,64}$/.test(String(id || ''))) return;
   const a = kbApi();
-  if (!host || !a || !a.kanbanDeleteTask) { toast('此页需要 Hermes 桌面端才能删除任务', 1800); return; }
-  opConfirm(host, {
-    title: '删除这个任务？',
-    cmd: `DELETE /api/plugins/kanban/tasks/${id}`,
-    note: '任务、评论、事件与依赖关系会从 CLI 的 kanban.db 一起移除，不可撤销。不会改动 CLI 配置，也不会停止任何正在运行的 worker。',
+  if (!id || !a || !a.kanbanDeleteTask) return;
+  const q = KB.filters.board ? `?board=${KB.filters.board}` : '';
+  const target = host || document.querySelector('#kbd-danger') || $('#kb-drawer-body');
+  if (!target) return;
+  opConfirm(target, {
+    title: `删除任务 ${id} ？`,
+    cmd: `DELETE /api/plugins/kanban/tasks/${id}${q}`,
+    note: '删除不可恢复；若该任务仍有未完成子任务，后端会拒绝操作。',
     confirmLabel: '确认删除',
+    danger: true,
     onGo: async () => {
       const r = await a.kanbanDeleteTask(id, kbParams());
-      if (!r || !r.ok) { toast('删除失败：' + ((r && r.error) || '未知错误'), 2600); return; }
+      if (!r || !r.ok) { toast('删除失败：' + ((r && r.error) || '未知错误'), 3600); return; }
+      toast('任务已删除', 2200);
       closeKanbanDrawer();
-      toast('任务已删除', 1600);
-      await kanbanLoad(true); // 写后回读
+      await kanbanLoad(true);
     },
   });
 }

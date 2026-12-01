@@ -171,13 +171,24 @@ class GatewayTurn {
       } else if (this.storedId) {
         // 续接既有会话（serve 重启后活会话丢失，用 stored id 恢复）
         try {
-          const r = await gw.rpc('session.resume', { session_id: this.storedId }, 30000);
+          const resumeParams = { session_id: this.storedId };
+          const curProf = profile.current();
+          if (curProf) resumeParams.profile = curProf;
+          const r = await gw.rpc('session.resume', resumeParams, 30000);
           this.liveId = r?.session_id || '';
           if (r?.info?.model) this.model = this.model || r.info.model;
           if (this.liveId) liveByTab.set(this.liveId, this.tabId);
           // resume 的 info 里自带 usage 快照（模型 / token / 上下文占用），作为初值
           if (r && r.usage && typeof r.usage === 'object') {
             this._emit({ type: 'usage', usage: normalizeUsage(r.usage) });
+          }
+          const openList = [
+            ...(Array.isArray(r?.open_requests) ? r.open_requests : []),
+            ...(Array.isArray(r?.pending_requests) ? r.pending_requests : []),
+            ...(r?.pending_approval ? [{ method: 'approval', params: r.pending_approval }] : []),
+          ];
+          if (openList.length && typeof this.channel._restoreOpenRequests === 'function') {
+            this.channel._restoreOpenRequests(openList, this.liveId);
           }
         } catch { this.liveId = ''; }
       }
@@ -186,6 +197,8 @@ class GatewayTurn {
           cwd: this.opts.cwd || os.homedir(),
           source: 'desktop',
         };
+        const curProf = profile.current();
+        if (curProf) createParams.profile = curProf;
         if (this.opts.model) createParams.model = this.opts.model;
         if (this.opts.reasoning && this.opts.reasoning !== 'default') createParams.reasoning_effort = this.opts.reasoning;
         const r = await gw.rpc('session.create', createParams, 30000);
@@ -291,9 +304,18 @@ class GatewayTurn {
     if (this.finished) return;
     const t = env.type;
     const p = env.payload || {};
-    if (t === 'message.delta' || t === 'message.interim') {
+    if (t === 'message.start') {
+      const tid = typeof p.turn_id === 'string' ? p.turn_id : '';
+      if (tid && this._seenTurnId === tid) return;
+      this._seenTurnId = tid;
+      this._emit({ type: 'turn_start', turn_id: tid });
+    } else if (t === 'message.delta') {
       const text = extractText(p.text ?? p);
       if (text) this._emit({ type: 'text', text });
+    } else if (t === 'message.interim') {
+      // 工具调用前或中途生成的阶段性正文：独立为 interim 气泡，防止后续完整回复覆盖或与后续片段粘连
+      const text = extractText(p.text ?? p);
+      this._emit({ type: 'interim', text });
     } else if (t === 'reasoning.delta') {
       // 真·推理流：独立事件类型，渲染层折叠展示，绝不混进正文
       const text = extractText(p.text ?? p.delta ?? p);
@@ -337,8 +359,9 @@ class GatewayTurn {
     } else if (t === 'session.info') {
       if (p.model) { this.model = p.model; this._emit({ type: 'system', subtype: 'init', session_id: this.storedId || this.liveId, model: p.model }); }
     } else if (t === 'message.complete') {
-      const text = extractText(p.text);
+      const text = extractText(p.text ?? p.rendered);
       const err = p.error || (p.failure_reason ? String(p.failure_reason) : '');
+      const isErr = !!(err || p.status === 'error');
       // 兜底：后端把本回合最后一段推理随 complete 一起给（display.show_reasoning 关掉时
       // 通常没有流式 reasoning.delta，但 last_reasoning 仍可能在这里）。必须在 _finish 之前发，
       // 否则会被 finished 拦掉。
@@ -348,12 +371,17 @@ class GatewayTurn {
         type: 'result',
         session_id: this.storedId || this.liveId,
         text,
-        exit_code: err ? 1 : 0,
-        error: err || undefined,
+        exit_code: isErr ? 1 : 0,
+        status: typeof p.status === 'string' ? p.status : undefined,
+        error: isErr ? String(err || 'Hermes reported an error') : undefined,
+        error_surface: p.error_surface && typeof p.error_surface === 'object' ? p.error_surface : undefined,
+        billing: p.billing && typeof p.billing === 'object' ? p.billing : undefined,
+        warning: typeof p.warning === 'string' ? p.warning : undefined,
         tokens: p.usage ? normalizeUsage(p.usage) : null,
-        interrupted: this.aborted || !!p.partial,
+        partial: !!p.partial,
+        interrupted: this.aborted || p.status === 'interrupted' || (!!p.partial && !isErr),
       });
-      this._finish({ exitCode: err ? 1 : 0, sessionId: this.storedId, model: this.model, aborted: this.aborted });
+      this._finish({ exitCode: isErr ? 1 : 0, sessionId: this.storedId, model: this.model, aborted: this.aborted });
     } else if (t === 'error') {
       const msg = typeof p === 'string' ? p : (p.message || p.error || JSON.stringify(p));
       this._emit({ type: 'result', session_id: this.storedId || this.liveId, text: '', exit_code: 1, error: String(msg) });
@@ -415,7 +443,11 @@ class ChatChannel {
     this.gateway = null;
     this.gatewayReady = null;
     this._approvalHandler = null;
-    this._pendingApprovals = new Map(); // requestId -> {tabId, sid, timer}
+    this._promptHandler = null;
+    this._promptClearHandler = null;
+    this._pendingApprovals = new Map(); // requestId -> {tabId, sid, serverRequestId, respond, timer}
+    this._pendingPrompts = new Map();   // requestId -> {kind, tabId, sid, respond, fail, timer}
+    this._approvalTimeoutMs = Number(opts.approvalTimeoutMs) > 0 ? Number(opts.approvalTimeoutMs) : 300000;
     this._backendEpoch = 0;   // 最近一次见到的 HermesBackend.generation（构造后同步）
     this._epochStamp = 0;     // 每次后端失效递增；在途连接靠它判定自己是否已过期
     this._connectTimeoutMs = Number(opts.connectTimeoutMs) > 0 ? Number(opts.connectTimeoutMs) : 20000;
@@ -448,7 +480,44 @@ class ChatChannel {
       token: ready ? String(b.token || '') : '',
       generation: Number(b?.generation) || 0,
       state: b ? String(b.state || 'idle') : 'idle',
+      mode: (b && b.mode) || 'isolated-serve',
     };
+  }
+
+  /** 切换 profile 时在宿主机复用网关模式下仅重置每 profile 活会话映射而不重启进程。 */
+  onProfileSwitch() {
+    this._denyAllApprovals();
+    this._resetLiveSessions();
+    if (this.gateway && this.gateway._lastSeenSeq) {
+      this.gateway._lastSeenSeq.clear();
+      this.gateway._replayEpochBySession.clear();
+    }
+  }
+
+  /** 向正在运行的回合发送中途纠偏（session.steer，旧版 CLI 回落 session.redirect）。 */
+  async steer(tabId, message) {
+    const text = String(message || '').trim();
+    if (!text) return { ok: false, error: '纠偏内容不能为空' };
+    const tab = this.tabs.get(tabId);
+    const liveId = (tab && tab.current && !tab.current.finished && tab.current.liveId) || (tab && tab.liveId) || '';
+    if (!liveId) return { ok: false, error: '当前没有活跃会话，请等待回合建立或直接排队发送' };
+    if (!this.gateway || !this.gateway.connected) return { ok: false, error: 'gateway 尚未连接' };
+    try {
+      await this.gateway.rpc('session.steer', { session_id: liveId, message: text }, 15000);
+      return { ok: true, method: 'session.steer' };
+    } catch (err) {
+      const code = err && err.code;
+      const msg = String((err && err.message) || '');
+      if (code === -32601 || /method not found/i.test(msg)) {
+        try {
+          await this.gateway.rpc('session.redirect', { session_id: liveId, message: text }, 15000);
+          return { ok: true, method: 'session.redirect' };
+        } catch (err2) {
+          return { ok: false, error: (err2 && err2.message) || '发送中途纠偏失败' };
+        }
+      }
+      return { ok: false, error: msg || '发送中途纠偏失败' };
+    }
   }
 
   /**
@@ -577,13 +646,36 @@ class ChatChannel {
     for (const [rid, p] of this._pendingApprovals) {
       cleared.push(rid);
       clearTimeout(p.timer);
-      try {
-        this.gateway?.rpc('approval.respond', { session_id: p.sid, request_id: rid, choice: 'deny' }, 5000).catch(() => {});
-      } catch { /* 连接已关闭 */ }
+      if (typeof p.respond === 'function') {
+        try { p.respond({ choice: 'deny' }); } catch {}
+      } else {
+        try {
+          this.gateway?.rpc('approval.respond', { session_id: p.sid, request_id: rid, choice: 'deny' }, 5000).catch(() => {});
+        } catch { /* 连接已关闭 */ }
+      }
     }
     this._pendingApprovals.clear();
     if (cleared.length && this._approvalClearHandler) {
       try { this._approvalClearHandler(cleared); } catch { /* ignore */ }
+    }
+    this._clearAllPrompts();
+  }
+
+  _clearAllPrompts() {
+    if (!this._pendingPrompts || !this._pendingPrompts.size) return;
+    const cleared = [];
+    for (const [rid, p] of this._pendingPrompts) {
+      cleared.push(rid);
+      clearTimeout(p.timer);
+      try {
+        if (typeof p.respond === 'function') {
+          p.respond(p.kind === 'clarify' ? { answers: {}, outcome: 'cancelled' } : { value: '' });
+        }
+      } catch { /* ignore */ }
+    }
+    this._pendingPrompts.clear();
+    if (cleared.length && this._promptClearHandler) {
+      try { this._promptClearHandler(cleared); } catch { /* ignore */ }
     }
   }
 
@@ -661,7 +753,7 @@ class ChatChannel {
         }
         this._resetLiveSessions();
       }, this._wsDisconnectTimeoutMs);
-      if (this._wsDisconnectTimer.unref) this._wsDisconnectTimer.unref();
+      if (this._wsDisconnectTimer.unref && this.activeTurns.size === 0) this._wsDisconnectTimer.unref();
     }
     this._emitStatus(!!(st && st.connected));
   }
@@ -733,12 +825,24 @@ class ChatChannel {
         port, token: this.backend.token,
         onStatus: (st) => this._onGatewayStatus(st),
       });
-      // 服务端请求（approval.received 等）：回 ack 并按 yolo 自动响应
-      gw.onRequest(({ method, params }) => {
-        if (method === 'approval.received') {
-          this._handleApproval(params || {}).catch((e) => log.error('chat', `approval: ${e.message}`));
+      // 服务端 → 客户端交互请求（approval / clarify / sudo / secret）必须异步持有 id，
+      // 待用户表态再回包；未知方法返回 false 触发 -32601，不以空 {} 误导后端。
+      gw.onRequest((req) => {
+        const method = req && req.method;
+        const params = (req && req.params) || {};
+        if (method === 'approval' || method === 'approval.received') {
+          this._handleApproval(params, req).catch((e) => log.error('chat', `approval: ${e.message}`));
+          return true;
         }
-        return {};
+        if (method === 'clarify') {
+          this._handleClarify(params, req);
+          return true;
+        }
+        if (method === 'sudo' || method === 'secret') {
+          this._handleCredentialPrompt(method, params, req);
+          return true;
+        }
+        return false;
       });
       gw.onEvent((env) => this._routeEvent(env));
       let ok = false;
@@ -763,79 +867,281 @@ class ChatChannel {
     }
   }
 
-  /** 危险操作审批：交给渲染层做「允许 / 拒绝」确认，超时或无 UI 时默认拒绝。
-   *  yolo 模式保持原有自动放行行为。不改变 CLI 侧协议，只是不再静默 deny。 */
-  async _handleApproval(params) {
-    const sid = String(params.session_id || '');
-    const requestId = String(params.request_id || '');
-    if (!requestId) return;
+  _resolveTabIdForSession(sid) {
+    if (!sid) return '';
     let tabId = this.liveByTab.get(sid);
-    if (!tabId && sid) {
+    if (!tabId) {
       for (const [lid, tid] of this.liveByTab) {
         const t = this.tabs.get(tid);
         if (t && (t.storedId === sid || lid === sid)) { tabId = tid; break; }
       }
     }
+    return tabId || '';
+  }
+
+  _normalizeApprovalChoice(choice) {
+    if (choice === 'always' || choice === 'session' || choice === 'once') return choice;
+    if (choice === 'approve') return 'once';
+    return 'deny';
+  }
+
+  /** 危险操作审批：支持服务端请求 `approval`（异步回包）与 RPC 回退 `approval.respond`。
+   *  超时默认对齐后端 approvals.timeout（300s），也可由后端 `request.cancel` / `approval.settled` 提前收口。 */
+  async _handleApproval(params, req = null) {
+    const sid = String(params.session_id || '');
+    const serverRequestId = req && req.id != null ? String(req.id) : '';
+    const requestId = String(params.request_id || serverRequestId || '');
+    if (!requestId) return;
+    const tabId = this._resolveTabIdForSession(sid);
     const tab = tabId ? this.tabs.get(tabId) : null;
     const yolo = !!(tab && tab.current && tab.current.opts.yolo);
+    const sendAnswer = (choice) => {
+      if (req && typeof req.respond === 'function') {
+        try { req.respond({ choice }); return Promise.resolve(); } catch {}
+      }
+      if (this.gateway && typeof this.gateway.rpc === 'function') {
+        return this.gateway.rpc('approval.respond', { session_id: sid, request_id: requestId, choice }, 15000).catch(() => {});
+      }
+      return Promise.resolve();
+    };
     if (yolo) {
-      await this.gateway.rpc('approval.respond', { session_id: sid, request_id: requestId, choice: 'approve' }, 15000);
+      await sendAnswer('once');
       return;
     }
     const detail = {
-      requestId, tabId: tabId || '', sessionId: sid,
+      requestId,
+      serverRequestId,
+      tabId,
+      sessionId: sid,
       tool: String(params.tool || params.tool_name || params.name || ''),
       command: String(params.command || params.cmd || params.description || params.reason || ''),
+      description: String(params.description || ''),
       risk: String(params.risk || params.level || ''),
+      choices: Array.isArray(params.choices) ? params.choices : null,
+      allowPermanent: params.allow_permanent !== false,
+      allowSession: params.allow_session !== false,
+      smartDenied: params.smart_denied === true,
     };
     const sent = this._approvalHandler && this._approvalHandler(detail);
     if (!sent) {
-      await this.gateway.rpc('approval.respond', { session_id: sid, request_id: requestId, choice: 'deny' }, 15000);
+      await sendAnswer('deny');
       if (tab && tab.current) tab.current._emit({ type: 'text', text: '\n\n> ⚠️ 已拒绝危险操作（无可用确认界面）\n\n' });
       return;
     }
-    // 25s 内没有用户响应就按拒绝处理，避免后端一直挂着等 ack
     const timer = setTimeout(() => {
       if (!this._pendingApprovals.has(requestId)) return;
       this._pendingApprovals.delete(requestId);
-      this.gateway?.rpc('approval.respond', { session_id: sid, request_id: requestId, choice: 'deny' }, 15000).catch(() => {});
+      sendAnswer('deny');
       if (this._approvalTimeoutHandler) {
         try { this._approvalTimeoutHandler(detail); } catch { /* ignore */ }
       }
-    }, 25000);
-    this._pendingApprovals.set(requestId, { tabId, sid, timer });
+    }, this._approvalTimeoutMs);
+    if (timer.unref) timer.unref();
+    this._pendingApprovals.set(requestId, {
+      tabId,
+      sid,
+      serverRequestId,
+      respond: req && typeof req.respond === 'function' ? req.respond : null,
+      timer,
+    });
+  }
+
+  _handleClarify(params, req) {
+    const sid = String(params.session_id || '');
+    const requestId = String((req && req.id) || params.request_id || `clarify_${Date.now()}`);
+    const tabId = this._resolveTabIdForSession(sid);
+    const questions = (Array.isArray(params.questions) ? params.questions : []).slice(0, 8).map((q, idx) => ({
+      qid: String((q && q.qid) || `q_${idx}`),
+      question: String((q && q.question) || ''),
+      choices: Array.isArray(q && q.choices) ? q.choices.map((c) => String(c)) : null,
+      multiSelect: !!(q && q.multi_select),
+    })).filter((q) => q.question);
+    const respond = req && typeof req.respond === 'function' ? req.respond : null;
+    if (!questions.length || !this._promptHandler) {
+      if (respond) try { respond({ answers: {}, outcome: 'cancelled' }); } catch {}
+      return;
+    }
+    const detail = { kind: 'clarify', requestId, tabId, sessionId: sid, questions };
+    const sent = this._promptHandler(detail);
+    if (!sent) {
+      if (respond) try { respond({ answers: {}, outcome: 'cancelled' }); } catch {}
+      return;
+    }
+    const timer = setTimeout(() => {
+      if (!this._pendingPrompts.has(requestId)) return;
+      this._pendingPrompts.delete(requestId);
+      if (respond) try { respond({ answers: {}, outcome: 'timed_out' }); } catch {}
+      if (this._promptClearHandler) {
+        try { this._promptClearHandler([requestId]); } catch {}
+      }
+    }, this._approvalTimeoutMs);
+    if (timer.unref) timer.unref();
+    this._pendingPrompts.set(requestId, { kind: 'clarify', tabId, sid, respond, timer });
+  }
+
+  _handleCredentialPrompt(kind, params, req) {
+    const sid = String(params.session_id || '');
+    const requestId = String((req && req.id) || `${kind}_${Date.now()}`);
+    const tabId = this._resolveTabIdForSession(sid);
+    const respond = req && typeof req.respond === 'function' ? req.respond : null;
+    if (!this._promptHandler) {
+      if (respond) try { respond({ value: '' }); } catch {}
+      return;
+    }
+    const detail = {
+      kind,
+      requestId,
+      tabId,
+      sessionId: sid,
+      command: String(params.command || ''),
+      envVar: String(params.env_var || ''),
+      prompt: String(params.prompt || ''),
+    };
+    const sent = this._promptHandler(detail);
+    if (!sent) {
+      if (respond) try { respond({ value: '' }); } catch {}
+      return;
+    }
+    const timer = setTimeout(() => {
+      if (!this._pendingPrompts.has(requestId)) return;
+      this._pendingPrompts.delete(requestId);
+      if (respond) try { respond({ value: '' }); } catch {}
+      if (this._promptClearHandler) {
+        try { this._promptClearHandler([requestId]); } catch {}
+      }
+    }, 120000);
+    if (timer.unref) timer.unref();
+    this._pendingPrompts.set(requestId, { kind, tabId, sid, respond, timer });
   }
 
   setApprovalHandler(fn) { this._approvalHandler = typeof fn === 'function' ? fn : null; }
   setApprovalTimeoutHandler(fn) { this._approvalTimeoutHandler = typeof fn === 'function' ? fn : null; }
   setApprovalClearHandler(fn) { this._approvalClearHandler = typeof fn === 'function' ? fn : null; }
+  setPromptHandler(fn) { this._promptHandler = typeof fn === 'function' ? fn : null; }
+  setPromptClearHandler(fn) { this._promptClearHandler = typeof fn === 'function' ? fn : null; }
 
   /** 渲染层回传用户选择；校验 requestId 归属，防止跨会话误批准。 */
   respondApproval(requestId, choice, tabId) {
-    const p = this._pendingApprovals.get(String(requestId || ''));
+    const key = String(requestId || '');
+    const p = this._pendingApprovals.get(key);
     if (!p) return false;
     if (tabId && p.tabId && String(tabId) !== String(p.tabId)) return false;
     clearTimeout(p.timer);
-    this._pendingApprovals.delete(String(requestId));
-    const c = choice === 'approve' || choice === 'always' ? 'approve' : 'deny';
-    this.gateway?.rpc('approval.respond', { session_id: p.sid, request_id: String(requestId), choice: c }, 15000)
-      .catch((e) => log.error('chat', `approval respond: ${e.message}`));
+    this._pendingApprovals.delete(key);
+    const c = this._normalizeApprovalChoice(choice);
+    if (typeof p.respond === 'function') {
+      try { p.respond({ choice: c }); } catch {}
+    } else {
+      this.gateway?.rpc('approval.respond', { session_id: p.sid, request_id: key, choice: c }, 15000)
+        .catch((e) => log.error('chat', `approval respond: ${e.message}`));
+    }
     return true;
   }
 
-  _routeEvent(env) {
-    // 按 session_id 路由到活跃回合（兼容 live/stored 两种 id）
-    let tabId = this.liveByTab.get(env.session_id || '');
-    if (!tabId && env.session_id) {
-      for (const [lid, tid] of this.liveByTab) {
-        const tab = this.tabs.get(tid);
-        if (tab && tab.storedId === env.session_id) { tabId = tid; break; }
+  /** 渲染层回传 clarify / sudo / secret 答案。 */
+  respondPrompt(requestId, result, tabId) {
+    const key = String(requestId || '');
+    const p = this._pendingPrompts.get(key);
+    if (!p) return false;
+    if (tabId && p.tabId && String(tabId) !== String(p.tabId)) return false;
+    clearTimeout(p.timer);
+    this._pendingPrompts.delete(key);
+    const payload = result && typeof result === 'object' ? result : {};
+    if (typeof p.respond === 'function') {
+      try {
+        if (p.kind === 'clarify') {
+          p.respond({
+            answers: payload.answers && typeof payload.answers === 'object' ? payload.answers : {},
+            outcome: payload.outcome === 'cancelled' ? 'cancelled' : 'submitted',
+          });
+        } else {
+          p.respond({ value: typeof payload.value === 'string' ? payload.value : '' });
+        }
+      } catch {}
+    }
+    return true;
+  }
+
+  _cancelByServerId(id) {
+    if (!id) return;
+    const clearedAp = [];
+    for (const [rid, p] of this._pendingApprovals) {
+      if (rid === id || p.serverRequestId === id) {
+        clearedAp.push(rid);
+        clearTimeout(p.timer);
+        this._pendingApprovals.delete(rid);
       }
     }
+    if (clearedAp.length && this._approvalClearHandler) {
+      try { this._approvalClearHandler(clearedAp); } catch {}
+    }
+    if (this._pendingPrompts.has(id)) {
+      const p = this._pendingPrompts.get(id);
+      clearTimeout(p.timer);
+      this._pendingPrompts.delete(id);
+      if (this._promptClearHandler) {
+        try { this._promptClearHandler([id]); } catch {}
+      }
+    }
+  }
+
+  /** 重连或 session.resume 返回挂起请求时，按方法补回未处理的审批 / clarify / 凭据卡片（幂等去重）。 */
+  _restoreOpenRequests(list, fallbackSid) {
+    if (!Array.isArray(list)) return;
+    for (const raw of list) {
+      if (!raw || typeof raw !== 'object') continue;
+      const method = String(raw.method || raw.kind || (raw.questions ? 'clarify' : 'approval'));
+      const params = raw.params && typeof raw.params === 'object' ? { ...raw.params } : { ...raw };
+      if (!params.session_id && fallbackSid) params.session_id = fallbackSid;
+      const reqId = String(raw.id || params.request_id || '');
+      if (reqId && (this._pendingApprovals.has(reqId) || this._pendingPrompts.has(reqId))) continue;
+      const syntheticReq = raw.id != null ? { id: String(raw.id), respond: null, fail: null } : null;
+      if (method === 'approval' || method === 'approval.received') {
+        this._handleApproval(params, syntheticReq).catch(() => {});
+      } else if (method === 'clarify') {
+        this._handleClarify(params, syntheticReq);
+      } else if (method === 'sudo' || method === 'secret') {
+        this._handleCredentialPrompt(method, params, syntheticReq);
+      }
+    }
+  }
+
+  _routeEvent(env) {
+    const t = env && env.type;
+    const p = (env && env.payload) || {};
+    if (t === 'request.cancel' && typeof p.id === 'string') {
+      this._cancelByServerId(p.id);
+      return;
+    }
+    if ((t === 'approval.settled' || t === 'clarify.settled') && typeof p.prompt_id === 'string') {
+      this._cancelByServerId(p.prompt_id);
+      return;
+    }
+    if (t === 'session.open_requests') {
+      const list = Array.isArray(p.open_requests) ? p.open_requests : [];
+      if (list.length) this._restoreOpenRequests(list, env.session_id || '');
+      return;
+    }
+    if (t === 'session.replay_gap') {
+      const gapTabId = this._resolveTabIdForSession(env.session_id || '');
+      const gapTab = gapTabId ? this.tabs.get(gapTabId) : null;
+      if (gapTab) {
+        if (gapTab.liveId === env.session_id) {
+          this.liveByTab.delete(gapTab.liveId);
+          gapTab.liveId = '';
+        }
+        if (gapTab.current && !gapTab.current.finished) {
+          gapTab.current.emit({ type: 'notice', text: '连接恢复期间部分流式事件已过期，下次操作将按会话快照同步' });
+        }
+      }
+      return;
+    }
+    // 按 session_id 路由到活跃回合（兼容 live/stored 两种 id）
+    const tabId = this._resolveTabIdForSession(env.session_id || '');
     if (tabId) {
       const tab = this.tabs.get(tabId);
       if (tab && tab.current) tab.current.handleEvent(env);
-    } else if (env.type === 'message.complete' || env.type === 'error') {
+    } else if (t === 'message.complete' || t === 'error') {
       // 无归属的完成事件：忽略（广播型）
     }
   }

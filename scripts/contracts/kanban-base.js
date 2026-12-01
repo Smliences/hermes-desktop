@@ -75,10 +75,17 @@ module.exports = function runSuite(ctx) {
     assert.ok(kbSrc.includes('default: return null'), '白名单之外必须拒绝');
     // orchestration 是唯一一条带 body 白名单的写端点，body 必须经 cleanOrchestration 投影；
     // 三条会花 LLM 钱的端点必须走 /tasks/{id}/…（见下方「辅助模型三条路径」）；
-    // 其余危险端点仍一律不暴露（/links 与 /comments 的 DELETE 侧仍不开放）。
-    for (const bad of ["'/tasks/bulk'", "'/links'", "'/reclaim'", "'/terminate'"]) {
+    // 其余危险端点仍一律不暴露（/tasks/bulk、/links、/terminate 仍不开放；
+    // reclaim 与 archive 仅以显式 confirm === true 门禁暴露）。
+    for (const bad of ["'/tasks/bulk'", "'/links'", "'/terminate'"]) {
       assert.ok(!kbSrc.includes(bad), '不得暴露端点 ' + bad);
     }
+    const reclaimAt = kbSrc.indexOf('async reclaimTask(');
+    assert.ok(reclaimAt > 0 && kbSrc.slice(reclaimAt, reclaimAt + 420).includes('confirm !== true'),
+      'reclaimTask 必须要求 confirm === true');
+    const archiveAt = kbSrc.indexOf('async archiveTask(');
+    assert.ok(archiveAt > 0 && kbSrc.slice(archiveAt, archiveAt + 420).includes('confirm !== true'),
+      'archiveTask 必须要求 confirm === true');
     // 裸的文本级 /estimate（无任务、直接吃 title/body 并计费）不开放：
     // 唯一合法形态是 /tasks/{id}/estimate。这两条断言防止有人图省事放行全局端点。
     assert.ok(!kbSrc.includes("return '/estimate'"), '不得暴露文本级 /estimate 端点');
@@ -252,10 +259,10 @@ module.exports = function runSuite(ctx) {
       '「移到」目标必须排除当前所在列');
     assert.ok(appSrc.includes('const curGroup = KB_GROUPS.find((g) => g.statuses.includes(curSt))'),
       '当前列必须按 KB_GROUPS.statuses 归属判定（archived 不在任何组 → 不出按钮）');
-    // 委托：点按钮走 kbDropToStatus（同态短路 / running 确认卡 / 写后回读都由它兜底）
-    assert.ok(appSrc.includes("e.target.closest('[data-kb-move]')"), '抽屉事件委托缺「移到」分支');
-    const mv = appSrc.slice(appSrc.indexOf("e.target.closest('[data-kb-move]')"),
-      appSrc.indexOf("e.target.closest('[data-kb-move]')") + 160);
+    // 委托：顶部 StatusMenu（#kbd-actions-move）点选项走 kbDropToStatus（同态短路 / running 确认卡 / 写后回读都由它兜底）
+    assert.ok(appSrc.includes("e.target.closest('[data-kb-move]')") || appSrc.includes('e.target.closest("[data-kb-move]")'), '抽屉事件委托缺「移到」分支');
+    const mvAt = appSrc.indexOf("e.target.closest('[data-kb-move]')");
+    const mv = appSrc.slice(mvAt, mvAt + 200);
     assert.ok(mv.includes('kbDropToStatus(KB.detailId'), '「移到」必须复用 kbDropToStatus，不得直连 kanbanSetStatus');
     assert.ok(!mv.includes('kanbanSetStatus'), '「移到」分支不得绕过 kbDropToStatus 直接写');
   });
