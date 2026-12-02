@@ -611,3 +611,115 @@ body.dropping #composer { border-color: var(--accent); box-shadow: 0 0 0 2px col
   background: var(--canvas); color: var(--blue); font: 500 10.5px/1.4 var(--sans); cursor: pointer;
 }
 .qi-steer:hover { border-color: var(--accent); background: var(--blue-soft); }
+
+/* ══════════ 12. 交互质感与动效微调（双主题 CSS token） ══════════ */
+@keyframes ui-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ui-pop {
+  from { opacity: 0; transform: translateY(-3px) scale(.99); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 卡片微抬升与按压回落 */
+.cat-card, .mk-card, .gw-card, .gw-prof-card, .set-card, .pf-card, .kbm-card {
+  transition: border-color .16s cubic-bezier(.22, 1, .36, 1),
+              transform .16s cubic-bezier(.22, 1, .36, 1),
+              box-shadow .16s cubic-bezier(.22, 1, .36, 1),
+              background-color .16s ease;
+}
+.cat-card:hover, .mk-card:hover, .gw-card:hover, .gw-prof-card:hover,
+.set-card:hover, .pf-card:hover, .kbm-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line-2));
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--n-1000) 6%, transparent);
+}
+.cat-card:active, .mk-card:active, .gw-card:active, .gw-prof-card:active,
+.set-card:active, .pf-card:active, .kbm-card:active {
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+/* 按钮与轻量控件按压手感 */
+.cr-btn, .cr-pill, .main-ibtn, .mk-btn, .gw-btn, .pp-save,
+.pv-btn, .pv-icon, .pf-card-btn, .pf-chip, .kb-btn, .kb-mode-chip, .qi-steer {
+  transition: background-color .14s ease, color .14s ease,
+              border-color .14s ease, opacity .14s ease, transform .1s ease;
+}
+.cr-btn:active:not(:disabled), .cr-pill:active:not(:disabled),
+.mk-btn:active:not(:disabled), .gw-btn:active:not(:disabled),
+.pp-save:active:not(:disabled), .pv-btn:active:not(:disabled),
+.pf-card-btn:active:not(:disabled), .pf-chip:active:not(:disabled),
+.kb-btn:active:not(:disabled), .kb-mode-chip:active:not(:disabled),
+.qi-steer:active:not(:disabled), .err-btn:active:not(:disabled),
+.us-trigger:active:not(:disabled) {
+  transform: scale(.97);
+}
+.main-ibtn:active:not(:disabled), .pv-icon:active:not(:disabled) {
+  transform: scale(.94);
+}
+
+/* 顶部页签指示线从中心展开 */
+.vt::after {
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform .18s cubic-bezier(.22, 1, .36, 1), background-color .14s ease;
+}
+.vt.active::after {
+  transform: scaleX(1);
+}
+
+/* 输入框聚焦平滑过渡 */
+#composer {
+  transition: border-color .18s ease, box-shadow .2s ease;
+}
+
+/* 落地页、交互卡与浮层轻量入场 */
+.landing-hero {
+  animation: ui-enter .26s cubic-bezier(.22, 1, .36, 1) both;
+}
+.landing-chip {
+  animation: ui-enter .24s cubic-bezier(.22, 1, .36, 1) both;
+}
+.landing-chip:nth-child(1) { animation-delay: 20ms; }
+.landing-chip:nth-child(2) { animation-delay: 50ms; }
+.landing-chip:nth-child(3) { animation-delay: 80ms; }
+.landing-chip:nth-child(4) { animation-delay: 110ms; }
+
+.approval-card, .clarify-card, .err-card, .cmd-card {
+  animation: ui-enter .18s cubic-bezier(.22, 1, .36, 1);
+}
+.pf-menu, .us-menu {
+  animation: ui-pop .12s cubic-bezier(.22, 1, .36, 1);
+}
+
+/* 补齐可交互控件键盘焦点环 */
+.vt:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: var(--r-xs);
+}
+.cr-btn:focus-visible, .cr-pill:focus-visible, .cr-icon:focus-visible,
+.main-ibtn:focus-visible, .mk-btn:focus-visible, .gw-btn:focus-visible,
+.pf-card-btn:focus-visible, .pf-chip:focus-visible, .qi-steer:focus-visible,
+.pv-btn:focus-visible, .pv-icon:focus-visible, .pp-save:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-hero, .landing-chip, .approval-card, .clarify-card,
+  .err-card, .cmd-card, .pf-menu, .us-menu {
+    animation: none !important;
+  }
+  .cat-card, .mk-card, .gw-card, .gw-prof-card, .set-card, .pf-card, .kbm-card,
+  .vt::after, #composer, .cr-btn, .cr-pill, .main-ibtn, .mk-btn, .gw-btn,
+  .pp-save, .pv-btn, .pv-icon, .pf-card-btn, .pf-chip, .kb-btn, .kb-mode-chip, .qi-steer {
+    transition: none !important;
+  }
+  .cat-card:hover, .mk-card:hover, .gw-card:hover, .gw-prof-card:hover,
+  .set-card:hover, .pf-card:hover, .kbm-card:hover {
+    transform: none;
+  }
+}
