@@ -7,9 +7,9 @@
 
 /* ── 1. 基础：暖纸底、衬线标题、陶土选区、键盘焦点、暖调滚动条 ── */
 ::selection { background: color-mix(in srgb, var(--accent) 26%, transparent); color: var(--text); }
-.sb-wordmark { font-family: var(--serif); font-weight: 600; letter-spacing: -.01em; }
+.sb-wordmark { font-family: var(--sans); font-weight: 600; letter-spacing: -.01em; }
 .pp-title, .pp-detail-title, .set-title, .gw-hero-state, .pv-empty-title,
-.md h1, .md h2, .md h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -.01em; }
+.md h1, .md h2, .md h3 { font-family: var(--sans); font-weight: 600; letter-spacing: -.01em; }
 .md h1, .md h2, .md h3 { color: var(--text); }
 /* Claude 用发丝描边而非投影分层；浮层保留极轻投影即可 */
 #frame, #main, .subpage { background: var(--canvas); }
@@ -37,18 +37,26 @@ button:active:not(:disabled) { filter: brightness(.96); }
 .main-ibtn.on { background: var(--blue-soft); color: var(--blue); }
 .sb-item.active, .sb-item.on { background: var(--nav-active); color: var(--text); }
 .new-session-btn {
-  background: var(--text); color: var(--canvas);
-  border: 1px solid var(--text); font-weight: 500;
+  background: var(--blue-soft); color: var(--blue);
+  border: 1px solid color-mix(in srgb, var(--blue) 22%, transparent);
+  font-weight: 500;
 }
-.new-session-btn:hover { background: color-mix(in srgb, var(--text) 85%, var(--canvas)); border-color: color-mix(in srgb, var(--text) 85%, var(--canvas)); }
-[data-theme="dark"] .new-session-btn { background: var(--text); color: #1a1a18; }
-[data-theme="dark"] .new-session-btn:hover { background: #e8e4d8; }
+.new-session-btn:hover {
+  background: color-mix(in srgb, var(--blue) 16%, var(--canvas));
+  border-color: color-mix(in srgb, var(--blue) 36%, transparent);
+}
+[data-theme="dark"] .new-session-btn {
+  background: var(--blue-soft); color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+[data-theme="dark"] .new-session-btn:hover {
+  background: color-mix(in srgb, var(--blue) 28%, var(--canvas));
+}
 .sb-pill { color: var(--text-3); font-family: var(--mono); }
 #session-search { background: var(--fill-2); color: var(--text); }
 #session-search:focus { background: var(--canvas); box-shadow: 0 0 0 1px var(--line-2); }
 #session-list li.active {
   background: var(--blue-soft); color: var(--text);
-  box-shadow: inset 2px 0 0 var(--accent);
 }
 #session-list li.active .s-title { font-weight: 500; }
 #session-list mark { background: color-mix(in srgb, var(--yellow) 34%, transparent); }
@@ -72,10 +80,10 @@ button:active:not(:disabled) { filter: brightness(.96); }
 .vt::before { content: ''; position: absolute; inset: -9px -7px; }
 .badge { border-color: var(--line-2); color: var(--text-3); }
 .pp-add {
-  background: var(--text); color: var(--canvas);
-  border: 1px solid var(--text);
+  background: var(--blue); color: var(--on-blue);
+  border: 1px solid var(--blue);
 }
-.pp-add:hover { background: color-mix(in srgb, var(--text) 85%, var(--canvas)); border-color: color-mix(in srgb, var(--text) 85%, var(--canvas)); opacity: 1; }
+.pp-add:hover { background: color-mix(in srgb, var(--blue) 88%, var(--text)); border-color: color-mix(in srgb, var(--blue) 88%, var(--text)); opacity: 1; }
 /* 组合按钮：主按钮右侧不描边、不圆角，caret 接左侧分隔线，避免出现双边框与中间凹陷 */
 .pp-add-wrap .pp-add-main { border-right: none; border-radius: var(--r-sm) 0 0 var(--r-sm); }
 .pp-add-wrap .pp-add-caret {
@@ -111,7 +119,7 @@ button:active:not(:disabled) { filter: brightness(.96); }
   background: var(--bubble); border: none;
   border-radius: 16px; color: var(--text);
 }
-.turn-name { font-family: var(--serif); font-size: 14px; font-weight: 600; }
+.turn-name { font-family: var(--sans); font-size: 14px; font-weight: 600; }
 /* 行高跟着正文色号走：dsh 是 calc(22px + 每级 4px)，16px 字 ≈ 26px 行高 */
 .msg-assistant .content, .md p { line-height: calc(var(--msg-font-size) * 1.625); }
 .md a, .md-code-copy:hover { color: var(--blue); }
@@ -149,20 +157,20 @@ button:active:not(:disabled) { filter: brightness(.96); }
   background: color-mix(in srgb, var(--fill-2) 55%, var(--canvas));
 }
 #composer:focus-within {
-  border-color: color-mix(in srgb, var(--text) 34%, var(--line-2));
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--n-1000) 6%, transparent),
-              0 12px 32px color-mix(in srgb, var(--n-1000) 8%, transparent),
-              0 0 0 3px color-mix(in srgb, var(--text) 8%, transparent);
+  border-color: color-mix(in srgb, var(--blue) 45%, var(--line-2));
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--n-1000) 4%, transparent),
+              0 12px 32px color-mix(in srgb, var(--n-1000) 7%, transparent),
+              0 0 0 3px color-mix(in srgb, var(--blue) 12%, transparent);
 }
 .cr-btn { color: var(--text-2); }
 .cr-btn:hover { background: var(--fill-2); color: var(--text); }
 #chip-yolo.on { color: var(--yellow); }
 .chip { background: var(--fill-2); color: var(--text-2); }
-/* 空输入=暖灰软键，有内容=实心墨黑（与左侧「+ 新会话」呼应，深色主题自动反转成暖白底深字） */
+/* 空输入=浅灰软键，有内容=DeepSeek 品牌蓝实心圆钮 */
 .send-btn { background: var(--fill-2); color: var(--text-3); }
 .send-btn:hover { background: var(--fill-3); color: var(--text-2); }
-.send-btn.ready { background: var(--text); color: var(--canvas); }
-.send-btn.ready:hover { background: color-mix(in srgb, var(--text) 84%, var(--canvas)); color: var(--canvas); }
+.send-btn.ready { background: var(--blue); color: var(--on-blue); }
+.send-btn.ready:hover { background: color-mix(in srgb, var(--blue) 86%, var(--text)); color: var(--on-blue); }
 .stop-btn { background: var(--fill-3); color: var(--text-2); }
 #status-strip { color: var(--text-3); }
 #st-model { color: var(--text-2); }

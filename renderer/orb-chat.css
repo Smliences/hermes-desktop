@@ -24,41 +24,42 @@
   --caption: #4b5563;
   --line: rgba(20, 20, 19, 0.08);
   --line-2: rgba(20, 20, 19, 0.14);
-  --fill-2: rgba(240, 238, 230, 0.86);
-  --fill-3: rgba(232, 228, 218, 0.92);
+  --fill-2: rgba(243, 244, 246, 0.92);
+  --fill-3: rgba(229, 231, 235, 0.96);
   --bubble: rgba(255, 255, 255, 0.12);
-  --hover: rgba(20, 20, 19, 0.06);
-  --blue: #3b82f6;
+  --hover: rgba(17, 24, 39, 0.06);
+  --blue: #4d6bfe;
   --on-blue: #ffffff;
-  --accent: #d4a85a;
-  --blue-soft: rgba(59, 130, 246, 0.12);
-  --red: #e48484;
-  --red-soft: rgba(181, 51, 51, 0.22);
-  --shell-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
-  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC",
+  --accent: #4d6bfe;
+  --blue-soft: rgba(77, 107, 254, 0.12);
+  --red: #f87171;
+  --red-soft: rgba(220, 38, 38, 0.22);
+  --shell-shadow: 0 4px 16px rgba(9, 9, 11, 0.14);
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  --serif: "Iowan Old Style", "Palatino Linotype", "Songti SC", "Noto Serif CJK SC", Georgia, serif;
+  --serif: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
 }
 
 [data-theme="dark"] {
   --canvas: rgba(255, 255, 255, 0.99);
   --canvas-solid: rgba(32, 32, 36, 0.98);
-  --drawer-bg: rgba(26, 27, 32, 0.84);
+  --drawer-bg: rgba(24, 24, 27, 0.88);
   --drawer-border: rgba(0, 0, 0, 0.28);
   --text: #111827;
   --text-2: #1f2937;
   --text-3: #374151;
   --caption: #4b5563;
-  --line: rgba(20, 20, 19, 0.08);
-  --line-2: rgba(20, 20, 19, 0.14);
-  --fill-2: rgba(242, 242, 245, 0.9);
-  --fill-3: rgba(232, 232, 236, 0.94);
-  --hover: rgba(20, 20, 19, 0.06);
-  --blue: #3b82f6;
+  --line: rgba(17, 24, 39, 0.08);
+  --line-2: rgba(17, 24, 39, 0.14);
+  --fill-2: rgba(243, 244, 246, 0.92);
+  --fill-3: rgba(229, 231, 235, 0.96);
+  --hover: rgba(17, 24, 39, 0.06);
+  --blue: #4d6bfe;
   --on-blue: #ffffff;
-  --accent: #d4a85a;
-  --blue-soft: rgba(59, 130, 246, 0.14);
+  --accent: #4d6bfe;
+  --blue-soft: rgba(77, 107, 254, 0.14);
   --red: #e48484;
   --red-soft: rgba(181, 51, 51, 0.24);
   --shell-shadow: 0 6px 22px rgba(0, 0, 0, 0.22);
