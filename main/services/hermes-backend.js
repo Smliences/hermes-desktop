@@ -20,11 +20,106 @@
  */
 const { spawn, execFile } = require('child_process');
 const crypto = require('crypto');
+const fs = require('fs');
+const net = require('net');
+const path = require('path');
 const profile = require('./hermes-profile');
 const { DEFAULT_HERMES, resolveHermesBin } = require('./hermes-bin');
 const log = require('./logger');
 
 const READY_RE = /HERMES_(?:BACKEND|DASHBOARD)_READY port=(\d+)/;
+
+function parseLoopbackOrigin(origin) {
+  if (typeof origin !== 'string' || !origin) return null;
+  try {
+    const u = new URL(origin);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+    if (u.hostname !== '127.0.0.1' && u.hostname !== 'localhost' && u.hostname !== '::1') return null;
+    const port = Number(u.port);
+    if (!Number.isInteger(port) || port <= 0 || port > 65535) return null;
+    return { apiOrigin: u.origin, port };
+  } catch { return null; }
+}
+
+function realOrResolve(p) {
+  try { return fs.realpathSync(p); } catch { return path.resolve(p); }
+}
+
+function resolveControlSocket(homeDir) {
+  if (process.platform === 'win32' || !homeDir) return '';
+  const direct = path.join(homeDir, 'gateway.sock');
+  try {
+    fs.lstatSync(direct);
+    return direct;
+  } catch {}
+  const ptr = path.join(homeDir, 'gateway.sock.path');
+  try {
+    const target = fs.readFileSync(ptr, 'utf8').trim();
+    if (target) {
+      fs.lstatSync(target);
+      return target;
+    }
+  } catch {}
+  return '';
+}
+
+function controlRpc(socketPath, verb, params = {}, timeoutMs = 1000) {
+  if (!socketPath) return Promise.reject(new Error('missing control socket'));
+  return new Promise((resolve, reject) => {
+    let done = false;
+    let buf = '';
+    const sock = net.createConnection(socketPath);
+    const timer = setTimeout(() => finish(new Error(`control socket ${verb} timeout`)), timeoutMs);
+    function finish(err, result) {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try { sock.destroy(); } catch {}
+      if (err) reject(err);
+      else resolve(result);
+    }
+    sock.once('error', (err) => finish(err));
+    sock.on('connect', () => {
+      try {
+        sock.write(JSON.stringify({ protocol: 1, id: 1, verb, params }) + '\n');
+      } catch (err) {
+        finish(err);
+      }
+    });
+    sock.on('data', (chunk) => {
+      buf += chunk.toString('utf8');
+      const nl = buf.indexOf('\n');
+      if (nl < 0) return;
+      const line = buf.slice(0, nl).trim();
+      if (!line) return;
+      try {
+        const msg = JSON.parse(line);
+        if (msg && msg.ok) finish(null, msg.result || {});
+        else finish(new Error((msg && msg.error) || `${verb} rejected`));
+      } catch (err) {
+        finish(err);
+      }
+    });
+    sock.once('end', () => finish(new Error(`control socket closed before ${verb} reply`)));
+  });
+}
+
+function matchServedProfile(ident, targetHome, currentProfileName) {
+  const wanted = realOrResolve(targetHome);
+  const list = Array.isArray(ident && ident.served_profiles) ? ident.served_profiles : [];
+  for (const entry of list) {
+    if (!entry || !entry.profile_id) continue;
+    const candHome = realOrResolve(entry.home || entry.profile_id);
+    if (candHome === wanted) return String(entry.profile_id);
+  }
+  if (ident && ident.hermes_home && realOrResolve(ident.hermes_home) === wanted) {
+    return String(ident.hermes_home);
+  }
+  if (list.length === 0 && currentProfileName === 'default') {
+    return String((ident && ident.hermes_home) || targetHome);
+  }
+  return '';
+}
 
 class HermesBackend {
   /**
@@ -45,6 +140,7 @@ class HermesBackend {
     this.startedAt = 0;
     this.stopped = false;
     this.mode = 'isolated-serve'; // host-gateway | isolated-serve
+    this._hostGateway = null; // { apiOrigin, port, instanceId, profileId, socketPath }
     this._ensureGateway = opts.ensureGateway || null;
     this._useEnsure = opts.useEnsure !== false;
     this.generation = 0;   // 每次 _spawn / ensure 成功递增；异步 exit 用它识别「这是不是当前进程」
@@ -70,30 +166,166 @@ class HermesBackend {
     return this._spawn();
   }
 
+  hasControlSocket() {
+    return Boolean(this._hostGateway && this._hostGateway.socketPath);
+  }
+
+  async _probeControlSocket(homeHint) {
+    const roots = [homeHint, profile.root(), profile.home()].filter(Boolean);
+    let socketPath = '';
+    for (const dir of roots) {
+      socketPath = resolveControlSocket(dir);
+      if (socketPath) break;
+    }
+    if (!socketPath) return null;
+    let ident;
+    try {
+      ident = await controlRpc(socketPath, 'identify', {}, 900);
+    } catch {
+      return null;
+    }
+    if (!ident || ident.state !== 'ready') return null;
+    const origin = parseLoopbackOrigin(ident.api_origin);
+    if (!origin) return null;
+    const profileId = matchServedProfile(ident, profile.home(), profile.current());
+    if (!profileId) return null;
+    return {
+      port: origin.port,
+      token: '',
+      endpoint: {
+        apiOrigin: origin.apiOrigin,
+        port: origin.port,
+        instanceId: String(ident.instance_id || ''),
+        profileId,
+        socketPath,
+        servedProfiles: Array.isArray(ident.served_profiles) ? ident.served_profiles : [],
+      },
+    };
+  }
+
+  async _mintTicket({ purpose, scope, profileId } = {}) {
+    if (!this._hostGateway || !this._hostGateway.socketPath) {
+      throw new Error('host-gateway control socket unavailable');
+    }
+    const callTicket = (hg, pid) => {
+      const params = {
+        profile_id: pid || hg.profileId,
+        instance_id: hg.instanceId,
+        purpose: purpose || 'interactive',
+      };
+      if (scope) params.scope = scope;
+      return controlRpc(hg.socketPath, 'session-ticket', params, 1500);
+    };
+
+    let res;
+    try {
+      res = await callTicket(this._hostGateway, profileId);
+    } catch (firstErr) {
+      const refreshed = await this._probeControlSocket(path.dirname(this._hostGateway.socketPath));
+      if (!refreshed || !refreshed.endpoint) throw firstErr;
+      this._hostGateway = refreshed.endpoint;
+      this.port = refreshed.port;
+      const pid = profileId ? this._resolveTicketProfileId(null, profileId) : this._hostGateway.profileId;
+      res = await callTicket(this._hostGateway, pid);
+    }
+    if (!res || typeof res.ticket !== 'string' || !res.ticket) {
+      throw new Error('gateway session-ticket missing ticket');
+    }
+    return res.ticket;
+  }
+
+  _resolveTicketProfileId(reqPath, fallbackHome) {
+    const hg = this._hostGateway;
+    if (!hg) return '';
+    let profileName = '';
+    if (typeof reqPath === 'string' && reqPath) {
+      try {
+        const u = new URL(reqPath, 'http://127.0.0.1');
+        const q = (u.searchParams.get('profile') || '').trim();
+        if (q && q !== 'current') profileName = q;
+      } catch {}
+    }
+    const targetHome = fallbackHome || profile.home(profileName || undefined);
+    const wanted = realOrResolve(targetHome);
+    const list = Array.isArray(hg.servedProfiles) ? hg.servedProfiles : [];
+    for (const entry of list) {
+      if (!entry || !entry.profile_id) continue;
+      if (realOrResolve(entry.home || entry.profile_id) === wanted) return String(entry.profile_id);
+    }
+    return hg.profileId || wanted;
+  }
+
+  async mintWsTicket() {
+    const ticket = await this._mintTicket({ purpose: 'interactive', scope: 'host' });
+    return {
+      url: `${this._hostGateway.apiOrigin.replace(/^http/, 'ws')}/api/ws`,
+      subprotocols: ['hermes-gateway-v1', `hermes-gateway-ticket.${ticket}`],
+    };
+  }
+
+  async mintHttpTicket(reqPath = '') {
+    const profileId = this._resolveTicketProfileId(reqPath);
+    return this._mintTicket({ purpose: 'native-http', profileId });
+  }
+
   async _startLadder() {
     this.stopped = false;
     this._restartPending = false;
+    this._hostGateway = null;
     this._setStatus('starting');
-    const info = await this._tryEnsureGateway();
+    // 快速路径：若宿主机 gateway 控制 socket 已就绪，直接 ~10ms 探测附着，避免 Python CLI ~4s 冷启动
+    let info = null;
+    if (typeof this._ensureGateway !== 'function') {
+      info = await this._probeControlSocket();
+    }
+    if (!info) {
+      info = await this._tryEnsureGateway();
+    }
     if (this.stopped) return Promise.reject(new Error('backend stopped'));
     if (info) {
       this.generation += 1;
       this.mode = 'host-gateway';
       this.port = info.port;
-      this.token = info.token;
+      this.token = info.token || '';
+      this._hostGateway = info.endpoint || null;
       this.restarts = 0;
       this._setStatus('ready', { mode: 'host-gateway' });
-      log.info('backend', `attached host gateway on port ${this.port}`);
+      log.info('backend', `attached host gateway on port ${this.port}${this._hostGateway ? ' (socket)' : ''}`);
       for (const w of this._waiters.splice(0)) w.resolve(this.port);
       return this.port;
     }
     this.mode = 'isolated-serve';
+    this._hostGateway = null;
     return this._spawn();
   }
 
   _tryEnsureGateway() {
+    const hasCustomEnsure = typeof this._ensureGateway === 'function';
     const parseEnsure = (raw) => {
       if (!raw || typeof raw !== 'object') return null;
+      // 新版 Hermes CLI (`hermes gateway ensure --json`) 返回 { state: "ready", endpoint: { api_origin, instance_id, profile_id, control_home } }
+      if (raw.endpoint && typeof raw.endpoint === 'object') {
+        if (raw.state && raw.state !== 'ready') return null;
+        const ep = raw.endpoint;
+        const origin = parseLoopbackOrigin(ep.api_origin);
+        if (!origin) return null;
+        const socketPath = resolveControlSocket(ep.control_home || profile.root())
+          || resolveControlSocket(profile.root())
+          || resolveControlSocket(profile.home());
+        if (!socketPath && !hasCustomEnsure) return null;
+        return {
+          port: origin.port,
+          token: '',
+          endpoint: {
+            apiOrigin: origin.apiOrigin,
+            port: origin.port,
+            instanceId: String(ep.instance_id || ''),
+            profileId: String(ep.profile_id || profile.home()),
+            socketPath,
+          },
+        };
+      }
+      // 兼容旧版/测试注入 { port, token } 或 { url, token }
       let port = Number(raw.port);
       if ((!Number.isInteger(port) || port <= 0) && typeof raw.url === 'string') {
         try {
@@ -107,14 +339,18 @@ class HermesBackend {
       }
       return { port, token };
     };
-    if (typeof this._ensureGateway === 'function') {
+    if (hasCustomEnsure) {
       return Promise.resolve().then(() => this._ensureGateway()).then(parseEnsure).catch(() => null);
     }
     const bin = resolveHermesBin(this.hermesBin);
+    const pName = profile.current();
+    const ensureArgs = pName && pName !== 'default'
+      ? ['-p', pName, 'gateway', 'ensure', '--json']
+      : ['gateway', 'ensure', '--json'];
     return new Promise((resolve) => {
       try {
-        execFile(bin, ['gateway', 'ensure', '--json'], {
-          timeout: 4000,
+        execFile(bin, ensureArgs, {
+          timeout: 8000,
           maxBuffer: 64 * 1024,
           env: profile.env({ HERMES_DESKTOP: '1', NO_COLOR: '1' }),
         }, (err, stdout) => {
@@ -267,6 +503,8 @@ class HermesBackend {
     }
     this.child = null;
     this.port = 0;
+    this.token = '';
+    this._hostGateway = null;
     this._setStatus('idle');
   }
 }

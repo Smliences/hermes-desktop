@@ -1251,10 +1251,33 @@ async function run() {
   });
   await t('validInfo 严格校验 loopback 端口与 token', () => {
     assert.ok(kanban.validInfo({ port: 53443, token: 'abcdefgh1234' }));
+    assert.ok(kanban.validInfo({ port: 50277, token: '', ticketProvider: () => 'tkt' }));
     for (const bad of [null, {}, { port: 0, token: 'abcdefgh' }, { port: 70000, token: 'abcdefgh' },
       { port: '53443', token: 'abcdefgh' }, { port: 53443, token: '' },
       { port: 53443, token: 'has space' }, { port: 53443, token: 'a\nb' }]) {
       assert.ok(!kanban.validInfo(bad), '应拒绝：' + JSON.stringify(bad));
+    }
+  });
+  await t('kanban client 支持 host-gateway ticketProvider 鉴权', async () => {
+    const http = require('http');
+    let gotTicket = '';
+    const srv = http.createServer((req, res) => {
+      gotTicket = req.headers['x-hermes-gateway-ticket'] || '';
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ columns: [], tenants: [], assignees: [] }));
+    });
+    await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+    try {
+      const kbClient = kanban.createKanbanClient(() => ({
+        port: srv.address().port,
+        token: '',
+        ticketProvider: async () => 'ticket-native-http-999',
+      }));
+      const res = await kbClient.board({});
+      assert.strictEqual(res.ok, true);
+      assert.strictEqual(gotTicket, 'ticket-native-http-999');
+    } finally {
+      await new Promise((r) => srv.close(r));
     }
   });
   await t('projectBoard 补齐 8/9 列并按白名单剔除敏感字段', () => {
@@ -2859,6 +2882,51 @@ async function run() {
     ch2._restoreOpenRequests([{ method: 'approval', params: { request_id: 'ap-rest-1', command: 'echo 1' } }], 'live-r');
     assert.strictEqual(restoredApprovals.length, 1, 'open_requests 应恢复且去重审批请求');
     assert.strictEqual(restoredPrompts.length, 1, 'open_requests 应恢复 clarify 提问');
+
+    // 6. HermesBackend 新版 endpoint.api_origin 协议 + GatewayConnection ticketProvider 子协议握手
+    const beEp = new HermesBackend({
+      ensureGateway: async () => ({
+        state: 'ready',
+        endpoint: {
+          api_origin: 'http://127.0.0.1:50277',
+          instance_id: 'inst-abc',
+          profile_id: '/tmp/hermes-home',
+        },
+      }),
+    });
+    const epPort = await beEp.start();
+    assert.strictEqual(epPort, 50277, 'endpoint.api_origin 应解析出回环端口');
+    assert.strictEqual(beEp.mode, 'host-gateway', 'endpoint.api_origin 应进入 host-gateway 模式');
+
+    const { WebSocketServer } = require('ws');
+    const seenProtocols = [];
+    const ticketWss = new WebSocketServer({ host: '127.0.0.1', port: 0, handleProtocols: (protocols) => [...protocols][0] });
+    await new Promise((r) => ticketWss.once('listening', r));
+    const ticketPort = ticketWss.address().port;
+    let ticketConnReqUrl = '';
+    ticketWss.on('connection', (_ws, req) => {
+      ticketConnReqUrl = req.url || '';
+      seenProtocols.push(req.headers['sec-websocket-protocol'] || '');
+    });
+    const gwTicket = new GatewayConnection({
+      port: ticketPort,
+      ticketProvider: async () => ({
+        url: `ws://127.0.0.1:${ticketPort}/api/ws`,
+        subprotocols: ['hermes-gateway-v1', 'hermes-gateway-ticket.test-ticket-42'],
+      }),
+    });
+    try {
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('ticketProvider WS 超时')), 3000);
+        gwTicket.onStatus = (st) => { if (st && st.connected) { clearTimeout(timer); resolve(); } };
+        gwTicket.connect();
+      });
+      assert.strictEqual(ticketConnReqUrl, '/api/ws', 'ticketProvider 连接 URL 不应拼接 ?token=');
+      assert.ok(seenProtocols[0].includes('hermes-gateway-ticket.test-ticket-42'), '应携带 ticket 子协议握手');
+    } finally {
+      gwTicket.close();
+      await new Promise((r) => ticketWss.close(r));
+    }
   });
 
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}

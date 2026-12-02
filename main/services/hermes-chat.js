@@ -475,9 +475,11 @@ class ChatChannel {
   backendInfo() {
     const b = this.backend;
     const ready = !!b && b.state === 'ready' && Number(b.port) > 0;
+    const hasSocket = ready && typeof b.hasControlSocket === 'function' && b.hasControlSocket();
     return {
       port: ready ? Number(b.port) : 0,
       token: ready ? String(b.token || '') : '',
+      ticketProvider: hasSocket ? ((reqPath) => b.mintHttpTicket(reqPath)) : null,
       generation: Number(b?.generation) || 0,
       state: b ? String(b.state || 'idle') : 'idle',
       mode: (b && b.mode) || 'isolated-serve',
@@ -811,7 +813,10 @@ class ChatChannel {
     this.gatewayReady = (async () => {
       const port = await this.backend.start(); // 内部幂等：退避重启期间会等待，不会叠加 spawn
       const stamp = this._epochStamp;
-      if (!port || !this.backend.token) throw new Error('hermes serve 未返回有效端口');
+      const useTicket = this.backend.mode === 'host-gateway'
+        && typeof this.backend.hasControlSocket === 'function'
+        && this.backend.hasControlSocket();
+      if (!port || (!useTicket && !this.backend.token)) throw new Error('hermes serve 未返回有效端口');
       if (this.gateway) { try { this.gateway.close(); } catch {} this.gateway = null; }
       let settled = false;
       let resolveConn, rejectConn;
@@ -821,10 +826,10 @@ class ChatChannel {
       });
       if (!this._gwConnectListeners) this._gwConnectListeners = new Set();
       this._gwConnectListeners.add(resolveConn);
-      const gw = this._gatewayFactory({
-        port, token: this.backend.token,
-        onStatus: (st) => this._onGatewayStatus(st),
-      });
+      const gwOpts = useTicket
+        ? { port, ticketProvider: () => this.backend.mintWsTicket(), onStatus: (st) => this._onGatewayStatus(st) }
+        : { port, token: this.backend.token, onStatus: (st) => this._onGatewayStatus(st) };
+      const gw = this._gatewayFactory(gwOpts);
       // 服务端 → 客户端交互请求（approval / clarify / sudo / secret）必须异步持有 id，
       // 待用户表态再回包；未知方法返回 false 触发 -32601，不以空 {} 误导后端。
       gw.onRequest((req) => {

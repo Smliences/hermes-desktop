@@ -35,9 +35,11 @@ class GatewayConnection {
    * @param {(status: {connected:boolean, error?:string}) => void} [opts.onStatus]
    */
   constructor(opts) {
-    this.url = `ws://${opts.host || '127.0.0.1'}:${opts.port}/api/ws?token=${encodeURIComponent(opts.token)}`;
+    this.url = `ws://${opts.host || '127.0.0.1'}:${opts.port}/api/ws?token=${encodeURIComponent(opts.token || '')}`;
+    this.ticketProvider = typeof opts.ticketProvider === 'function' ? opts.ticketProvider : null;
     this.onStatus = opts.onStatus || (() => {});
     this.ws = null;
+    this._connecting = false;
     this.nextId = 1;
     this.pending = new Map(); // id -> {resolve, reject, timer}
     this.eventListeners = new Set(); // fn({type, payload, session_id, seq})
@@ -60,12 +62,40 @@ class GatewayConnection {
   }
 
   connect() {
-    if (this.closed) return;
+    if (this.closed || this._connecting) return;
     // 重连定时器与手工 connect 可能撞车；已有 socket 正在连接/已连接时不要再造一个
+    if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) return;
+    if (this.ticketProvider) {
+      this._connecting = true;
+      Promise.resolve()
+        .then(() => this.ticketProvider())
+        .then((auth) => {
+          this._connecting = false;
+          if (this.closed) return;
+          if (!auth || !auth.url) {
+            this._scheduleReconnect('invalid ticket');
+            return;
+          }
+          this._openSocket(auth.url, auth.subprotocols);
+        })
+        .catch((err) => {
+          this._connecting = false;
+          if (this.closed) return;
+          this._scheduleReconnect((err && err.message) || 'ticket error');
+        });
+      return;
+    }
+    this._openSocket(this.url);
+  }
+
+  _openSocket(url, subprotocols) {
+    if (this.closed) return;
     if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) return;
     let ws;
     try {
-      ws = new WebSocket(this.url, { handshakeTimeout: 10000 });
+      ws = Array.isArray(subprotocols) && subprotocols.length
+        ? new WebSocket(url, subprotocols, { handshakeTimeout: 10000 })
+        : new WebSocket(url, { handshakeTimeout: 10000 });
     } catch (err) {
       this._scheduleReconnect(err.message);
       return;
@@ -406,6 +436,7 @@ class GatewayConnection {
 
   close() {
     this.closed = true;
+    this._connecting = false;
     this._replayGen += 1;
     this._replayHold = null;
     clearTimeout(this.reconnectTimer);

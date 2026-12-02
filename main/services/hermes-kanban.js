@@ -158,14 +158,16 @@ function projectList(v, fields) {
   return v.slice(0, MAX_ITEMS).map((x) => project(x, fields));
 }
 
-/** 后端信息校验：端口必须是数字，token 必须存在且无控制字符。 */
+/** 后端信息校验：端口必须是数字，且具备有效 token 或 host-gateway ticketProvider。 */
 function validInfo(info) {
   if (!info || typeof info !== 'object') return false;
   // 严格 number：字符串端口经 IPC / JSON 边界悄悄混进来时宁可拒绝，
   // 也不要把 Number() 的隐式转换变成可绕过的校验。
   const port = info.port;
-  return typeof port === 'number' && Number.isInteger(port) && port > 0 && port <= 65535
-    && typeof info.token === 'string' && info.token.length >= 8
+  const portOk = typeof port === 'number' && Number.isInteger(port) && port > 0 && port <= 65535;
+  if (!portOk) return false;
+  if (typeof info.ticketProvider === 'function') return true;
+  return typeof info.token === 'string' && info.token.length >= 8
     && !/[\s\x00-\x1f]/.test(info.token);
 }
 
@@ -499,65 +501,76 @@ function requestJSON(info, method, pathWithQuery, body, base, timeoutMs) {
       try { req && req.destroy(); } catch {}
       finish({ ok: false, error: '看板请求超时' });
     }, budget + 1500);
-    try {
-      req = http.request({
-        host: '127.0.0.1',
-        port: Number(info.port),
-        method,
-        path,
-        agent: false,
-        headers: {
-          'X-Hermes-Session-Token': info.token,
-          Accept: 'application/json',
-          ...(payload
-            ? { 'Content-Type': 'application/json', 'Content-Length': String(payload.length) }
-            : (method === 'GET' ? {} : { 'Content-Length': '0' })),
-        },
-      }, (res) => {
-        const status = Number(res.statusCode) || 0;
-        // 不跟随重定向：避免被诱导到非 loopback 地址
-        if (status >= 300 && status < 400) {
-          res.resume();
-          return finish({ ok: false, status, error: '看板接口返回重定向，已拒绝' });
+    const useTicket = typeof info.ticketProvider === 'function' && !(typeof info.token === 'string' && info.token.length >= 8);
+    Promise.resolve(useTicket ? info.ticketProvider(path) : '')
+      .then((ticket) => {
+        if (settled) return;
+        if (useTicket && (typeof ticket !== 'string' || !ticket || /[\s\x00-\x1f]/.test(ticket))) {
+          finish({ ok: false, error: '看板网关票据无效' });
+          return;
         }
-        let size = 0;
-        const chunks = [];
-        res.on('data', (c) => {
-          size += c.length;
-          if (size > MAX_BODY) {
-            try { req.destroy(); } catch {}
-            return finish({ ok: false, status, error: '看板响应过大' });
+        const authHeader = useTicket
+          ? { 'X-Hermes-Gateway-Ticket': ticket }
+          : { 'X-Hermes-Session-Token': info.token };
+        req = http.request({
+          host: '127.0.0.1',
+          port: Number(info.port),
+          method,
+          path,
+          agent: false,
+          headers: {
+            ...authHeader,
+            Accept: 'application/json',
+            ...(payload
+              ? { 'Content-Type': 'application/json', 'Content-Length': String(payload.length) }
+              : (method === 'GET' ? {} : { 'Content-Length': '0' })),
+          },
+        }, (res) => {
+          const status = Number(res.statusCode) || 0;
+          // 不跟随重定向：避免被诱导到非 loopback 地址
+          if (status >= 300 && status < 400) {
+            res.resume();
+            return finish({ ok: false, status, error: '看板接口返回重定向，已拒绝' });
           }
-          chunks.push(c);
+          let size = 0;
+          const chunks = [];
+          res.on('data', (c) => {
+            size += c.length;
+            if (size > MAX_BODY) {
+              try { req.destroy(); } catch {}
+              return finish({ ok: false, status, error: '看板响应过大' });
+            }
+            chunks.push(c);
+          });
+          res.on('end', () => {
+            const raw = Buffer.concat(chunks).toString('utf8');
+            if (status === 401 || status === 403) {
+              return finish({ ok: false, status, error: '看板鉴权失败，请重启桌面端后重试' });
+            }
+            if (status < 200 || status >= 300) {
+              // FastAPI 的 {"detail": "..."} 直接透出，让创建失败可诊断；仍做长度封顶。
+              let detail = '';
+              try { const j = JSON.parse(raw); detail = str(typeof j?.detail === 'string' ? j.detail : '', 240); } catch {}
+              return finish({ ok: false, status, error: detail || `看板接口返回 ${status}` });
+            }
+            try { finish({ ok: true, status, data: raw ? JSON.parse(raw) : null }); }
+            catch { finish({ ok: false, status, error: '看板返回的不是有效 JSON' }); }
+          });
         });
-        res.on('end', () => {
-          const raw = Buffer.concat(chunks).toString('utf8');
-          if (status === 401 || status === 403) {
-            return finish({ ok: false, status, error: '看板鉴权失败，请重启桌面端后重试' });
-          }
-          if (status < 200 || status >= 300) {
-            // FastAPI 的 {"detail": "..."} 直接透出，让创建失败可诊断；仍做长度封顶。
-            let detail = '';
-            try { const j = JSON.parse(raw); detail = str(typeof j?.detail === 'string' ? j.detail : '', 240); } catch {}
-            return finish({ ok: false, status, error: detail || `看板接口返回 ${status}` });
-          }
-          try { finish({ ok: true, status, data: raw ? JSON.parse(raw) : null }); }
-          catch { finish({ ok: false, status, error: '看板返回的不是有效 JSON' }); }
+        req.setTimeout(budget, () => {
+          try { req.destroy(); } catch {}
+          finish({ ok: false, error: '看板请求超时' });
         });
+        req.on('error', (err) => finish({
+          ok: false,
+          error: '无法连接看板服务：' + str((err && err.message) || '连接失败', 120),
+        }));
+        if (payload) req.write(payload);
+        req.end();
+      })
+      .catch((err) => {
+        finish({ ok: false, error: '看板请求失败：' + str((err && err.message) || '', 120) });
       });
-      req.setTimeout(budget, () => {
-        try { req.destroy(); } catch {}
-        finish({ ok: false, error: '看板请求超时' });
-      });
-      req.on('error', (err) => finish({
-        ok: false,
-        error: '无法连接看板服务：' + str((err && err.message) || '连接失败', 120),
-      }));
-      if (payload) req.write(payload);
-      req.end();
-    } catch (err) {
-      finish({ ok: false, error: '看板请求失败：' + str((err && err.message) || '', 120) });
-    }
   });
 }
 
