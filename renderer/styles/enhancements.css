@@ -643,7 +643,9 @@ body.dropping #composer { border-color: var(--accent); box-shadow: 0 0 0 2px col
 
 /* 按钮与轻量控件按压手感 */
 .cr-btn, .cr-pill, .main-ibtn, .mk-btn, .gw-btn, .pp-save,
-.pv-btn, .pv-icon, .pf-card-btn, .pf-chip, .kb-btn, .kb-mode-chip, .qi-steer {
+.pv-btn, .pv-icon, .pf-card-btn, .pf-chip, .kb-btn, .kb-mode-chip, .qi-steer,
+.mk-chip, .pp-filters button, .sb-item, .sb-conn, .set-nav-item,
+.msg-actions button, .code-copy {
   transition: background-color .14s ease, color .14s ease,
               border-color .14s ease, opacity .14s ease, transform .1s ease;
 }
@@ -653,14 +655,18 @@ body.dropping #composer { border-color: var(--accent); box-shadow: 0 0 0 2px col
 .pf-card-btn:active:not(:disabled), .pf-chip:active:not(:disabled),
 .kb-btn:active:not(:disabled), .kb-mode-chip:active:not(:disabled),
 .qi-steer:active:not(:disabled), .err-btn:active:not(:disabled),
-.us-trigger:active:not(:disabled) {
-  transform: scale(.97);
+.us-trigger:active:not(:disabled), .mk-chip:active:not(:disabled),
+.pp-filters button:active:not(:disabled), .sb-item:active,
+.sb-conn:active, .set-nav-item:active, .rkb-card:active,
+#session-list li.s-proj:active {
+  transform: scale(.98);
 }
-.main-ibtn:active:not(:disabled), .pv-icon:active:not(:disabled) {
+.main-ibtn:active:not(:disabled), .pv-icon:active:not(:disabled),
+.msg-actions button:active:not(:disabled), .code-copy:active:not(:disabled) {
   transform: scale(.94);
 }
 
-/* 顶部页签指示线从中心展开 */
+/* 顶部页签与市场分页签指示线展开 */
 .vt::after {
   transform: scaleX(0);
   transform-origin: center;
@@ -668,6 +674,9 @@ body.dropping #composer { border-color: var(--accent); box-shadow: 0 0 0 2px col
 }
 .vt.active::after {
   transform: scaleX(1);
+}
+.mk-tab {
+  transition: color .14s ease, border-color .18s ease;
 }
 
 /* 输入框聚焦平滑过渡 */
@@ -695,7 +704,7 @@ body.dropping #composer { border-color: var(--accent); box-shadow: 0 0 0 2px col
 }
 
 /* 补齐可交互控件键盘焦点环 */
-.vt:focus-visible {
+.vt:focus-visible, .mk-tab:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
   border-radius: var(--r-xs);
@@ -703,7 +712,10 @@ body.dropping #composer { border-color: var(--accent); box-shadow: 0 0 0 2px col
 .cr-btn:focus-visible, .cr-pill:focus-visible, .cr-icon:focus-visible,
 .main-ibtn:focus-visible, .mk-btn:focus-visible, .gw-btn:focus-visible,
 .pf-card-btn:focus-visible, .pf-chip:focus-visible, .qi-steer:focus-visible,
-.pv-btn:focus-visible, .pv-icon:focus-visible, .pp-save:focus-visible {
+.pv-btn:focus-visible, .pv-icon:focus-visible, .pp-save:focus-visible,
+.mk-chip:focus-visible, .pp-filters button:focus-visible,
+.set-nav-item:focus-visible, .msg-actions button:focus-visible,
+.code-copy:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -714,8 +726,10 @@ body.dropping #composer { border-color: var(--accent); box-shadow: 0 0 0 2px col
     animation: none !important;
   }
   .cat-card, .mk-card, .gw-card, .gw-prof-card, .set-card, .pf-card, .kbm-card,
-  .vt::after, #composer, .cr-btn, .cr-pill, .main-ibtn, .mk-btn, .gw-btn,
-  .pp-save, .pv-btn, .pv-icon, .pf-card-btn, .pf-chip, .kb-btn, .kb-mode-chip, .qi-steer {
+  .vt::after, .mk-tab, #composer, .cr-btn, .cr-pill, .main-ibtn, .mk-btn, .gw-btn,
+  .pp-save, .pv-btn, .pv-icon, .pf-card-btn, .pf-chip, .kb-btn, .kb-mode-chip,
+  .qi-steer, .mk-chip, .pp-filters button, .sb-item, .sb-conn, .set-nav-item,
+  .msg-actions button, .code-copy {
     transition: none !important;
   }
   .cat-card:hover, .mk-card:hover, .gw-card:hover, .gw-prof-card:hover,

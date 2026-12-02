@@ -945,6 +945,29 @@ body[data-dir="up"] .oc-model-popover {
 .oc-pop-ico svg { width: 13px; height: 13px; }
 .oc-pop-label { flex: 1 1 auto; min-width: 0; }
 
+/* 迷你窗交互手感与键盘焦点环 */
+.oc-bar-chip:active:not(:disabled),
+.oc-pill:active:not(:disabled),
+.oc-pop-item:active:not(:disabled),
+.oc-pop-action:active:not(:disabled) {
+  transform: scale(.97);
+}
+.oc-send:active:not(:disabled),
+.oc-stop:active:not(:disabled),
+.oc-drawer-toggle:active:not(:disabled) {
+  transform: scale(.92);
+}
+.oc-bar-chip:focus-visible,
+.oc-send:focus-visible,
+.oc-stop:focus-visible,
+.oc-pill:focus-visible,
+.oc-drawer-toggle:focus-visible,
+.oc-pop-item:focus-visible,
+.oc-pop-action:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
   body[data-running="true"] .oc-rail {

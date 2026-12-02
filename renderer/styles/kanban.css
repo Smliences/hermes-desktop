@@ -602,8 +602,7 @@ body.kb-dragging .kb-col.is-empty.over .kb-col-empty {
 /* ---- 详情模态框（居中 Linear 风格双栏布局，窄容器自动回落单栏） ---- */
 .kb-drawer-mask {
   position: absolute; inset: 0; z-index: 14;
-  background: color-mix(in srgb, var(--n-1000) 42%, transparent);
-  backdrop-filter: blur(2px);
+  background: color-mix(in srgb, var(--n-1000) 46%, transparent);
 }
 .kb-drawer {
   position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 15;
@@ -627,6 +626,8 @@ body.kb-dragging .kb-col.is-empty.over .kb-col-empty {
 .kb-drawer-head-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
 .kb-drawer-nav { display: inline-flex; align-items: center; gap: 2px; }
 #kanban-page .kbd-nav-btn { height: 22px; min-width: 22px; font-size: 14px; line-height: 1; }
+#kanban-page .kbd-nav-btn:active:not(:disabled) { transform: scale(.94); }
+#kanban-page .kbd-nav-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 #kanban-page .kbd-nav-btn:disabled { opacity: .35; cursor: default; }
 .kbd-nav-pos {
   min-width: 26px; text-align: center;
@@ -1187,6 +1188,7 @@ body.kb-dragging .kb-col.is-empty.over .kb-col-empty {
   margin-bottom: -1px; transition: color .12s, border-color .12s;
 }
 .kbd-tab:hover { color: var(--text); }
+.kbd-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--r-xs); }
 .kbd-tab.is-on { color: var(--text); border-bottom-color: var(--accent); }
 .kbd-tab-n {
   padding: 0 5px; border-radius: 99px; background: var(--fill-2);
