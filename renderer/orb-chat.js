@@ -14,6 +14,8 @@ const api = window.orbChat;
 
 const els = {
   shell: document.querySelector('.oc-shell'),
+  newBtn: document.getElementById('oc-new-btn'),
+  drawerToggle: document.getElementById('oc-drawer-toggle'),
   pill: document.getElementById('oc-pill'),
   popover: document.getElementById('oc-popover'),
   popTitle: document.getElementById('oc-pop-title'),
@@ -43,7 +45,14 @@ const S = {
   turnRunning: false,  // 只认主进程下发的回合态：连接轨呼吸的唯一依据
   items: [],        // { kind:'user'|'ai'|'tool'|'error'|'approval', ... }
   ready: false,     // bootstrap 完成前不接受输入
+  drawerCollapsed: false,
+  manualCollapse: false,
 };
+
+function applyDrawerCollapsed(collapsed) {
+  S.drawerCollapsed = !!collapsed;
+  document.body.dataset.drawerCollapsed = S.drawerCollapsed ? 'true' : 'false';
+}
 
 /** 回合态唯一入口。bootstrap / sync / state 都由主进程给快照，
  *  渲染层不根据本地事件流自造状态机 —— 否则小窗点开时机的不同会让
@@ -174,7 +183,7 @@ function approvalNode(it) {
   return card;
 }
 
-function nodeOf(it) {
+function nodeOf(it, retryPrompt) {
   const row = document.createElement('div');
 
   if (it.kind === 'approval') return approvalNode(it);
@@ -207,6 +216,7 @@ function nodeOf(it) {
     row.className = 'oc-msg is-user';
     body.textContent = String(it.text || '');
     row.appendChild(body);
+    if (it.text) row.appendChild(footRowNode(it, ''));
     return row;
   }
 
@@ -214,28 +224,155 @@ function nodeOf(it) {
   if (!it.text && !it.done) body.appendChild(typingNode());
   else renderText(body, it.text);
   row.appendChild(body);
-  if (it.done && it.text) {
-    const cp = document.createElement('button');
-    cp.type = 'button';
-    cp.className = 'oc-copy';
-    cp.title = '复制回复';
-    cp.textContent = '复制';
-    cp.addEventListener('click', () => {
-      navigator.clipboard.writeText(String(it.text || '')).then(() => {
-        cp.textContent = '已复制';
-        setTimeout(() => { cp.textContent = '复制'; }, 1200);
-      }).catch(() => {});
-    });
-    row.appendChild(cp);
-  }
+  if (it.done && it.text) row.appendChild(footRowNode(it, retryPrompt));
   return row;
+}
+
+function fmtClock(ts) {
+  const n = Number(ts);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  const d = new Date(n < 1e12 ? n * 1000 : n);
+  if (Number.isNaN(d.getTime())) return '';
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+
+function fmtTok(n) {
+  return n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : String(n);
+}
+
+function estTokens(it) {
+  if (it.tokens > 0) return { n: it.tokens, est: false };
+  const txt = String(it.text || '');
+  if (!txt) return null;
+  const cjk = (txt.match(/[\u4e00-\u9fff]/g) || []).length;
+  const rest = txt.length - cjk;
+  return { n: Math.max(1, Math.round(cjk / 1.3 + rest / 3.8)), est: true };
+}
+
+function makeSvg(viewBox, fn) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', viewBox);
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.35');
+  svg.setAttribute('aria-hidden', 'true');
+  fn(svg, (tag, attrs) => {
+    const el = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    svg.appendChild(el);
+    return el;
+  });
+  return svg;
+}
+
+function copySvgNode() {
+  return makeSvg('0 0 16 16', (svg, add) => {
+    add('rect', { x: '1.52', y: '4.07', width: '10.39', height: '10.39', rx: '2' });
+    add('path', {
+      d: 'M11.98 1.53C13.36 1.53 14.48 2.65 14.48 4.03V9.43C14.48 10.38 13.95 11.2 13.18 11.62V10.33C13.37 10.08 13.48 9.77 13.48 9.43V4.03C13.48 3.2 12.81 2.53 11.98 2.53H6.58C6.28 2.53 6 2.62 5.76 2.78H4.42C4.86 2.03 5.66 1.53 6.58 1.53H11.98Z',
+      fill: 'currentColor', stroke: 'none',
+    });
+  });
+}
+
+function retrySvgNode() {
+  return makeSvg('0 0 16 16', (svg, add) => {
+    add('path', { d: 'M14.5 8A6.5 6.5 0 1 1 13 3.6L14.5 5.1', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    add('path', { d: 'M14.5 1.5V5.1H10.9', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+  });
+}
+
+function dbSvgNode() {
+  return makeSvg('0 0 16 16', (svg, add) => {
+    add('ellipse', { cx: '8', cy: '3.8', rx: '6', ry: '2.7' });
+    add('path', { d: 'M2 3.8V11.8C2 13.3 4.7 14.8 8 14.8C11.3 14.8 14 13.3 14 11.8V3.8' });
+    add('path', { d: 'M2 7.8C2 9.3 4.7 10.8 8 10.8C11.3 10.8 14 9.3 14 7.8' });
+  });
+}
+
+function footRowNode(it, retryPrompt) {
+  const foot = document.createElement('div');
+  foot.className = 'oc-foot-row';
+
+  const acts = document.createElement('span');
+  acts.className = 'oc-msg-actions';
+  acts.setAttribute('role', 'group');
+  acts.setAttribute('aria-label', '消息操作');
+
+  const cp = document.createElement('button');
+  cp.type = 'button';
+  cp.className = 'oc-msg-act';
+  cp.title = '复制这条消息';
+  cp.setAttribute('aria-label', '复制');
+  cp.appendChild(copySvgNode());
+  cp.addEventListener('click', (event) => {
+    event.stopPropagation();
+    navigator.clipboard.writeText(String(it.text || '')).then(() => {
+      cp.replaceChildren(checkSvg());
+      cp.classList.add('is-copied');
+      setTimeout(() => {
+        cp.classList.remove('is-copied');
+        cp.replaceChildren(copySvgNode());
+      }, 1200);
+    }).catch(() => {});
+  });
+  acts.appendChild(cp);
+
+  if (it.kind === 'ai' && retryPrompt) {
+    const rt = document.createElement('button');
+    rt.type = 'button';
+    rt.className = 'oc-msg-act';
+    rt.title = '重新生成回复';
+    rt.setAttribute('aria-label', '重试');
+    rt.appendChild(retrySvgNode());
+    rt.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (!S.running && S.ready) send(retryPrompt);
+    });
+    acts.appendChild(rt);
+  }
+  foot.appendChild(acts);
+
+  if (it.kind === 'ai') {
+    const tok = estTokens(it);
+    if (tok) {
+      const usage = document.createElement('span');
+      usage.className = 'oc-msg-usage';
+      usage.title = (tok.est ? '按字符估算 · ' : '本回合用量 · ') + fmtTok(tok.n) + ' tok';
+      const ico = document.createElement('span');
+      ico.className = 'oc-mu-ico';
+      ico.appendChild(dbSvgNode());
+      const txt = document.createElement('span');
+      txt.textContent = fmtTok(tok.n) + ' tok';
+      usage.appendChild(ico);
+      usage.appendChild(txt);
+      foot.appendChild(usage);
+    }
+  }
+
+  const clock = fmtClock(it.ts);
+  if (clock) {
+    const tm = document.createElement('time');
+    tm.className = 'oc-ts';
+    tm.textContent = clock;
+    foot.appendChild(tm);
+  }
+
+  return foot;
 }
 
 function paint() {
   const stick = nearBottom();
   const frag = document.createDocumentFragment();
   if (!S.items.length) frag.appendChild(els.empty);
-  else for (const it of S.items) frag.appendChild(nodeOf(it));
+  else {
+    let lastUserText = '';
+    for (const it of S.items) {
+      if (it.kind === 'user' && it.text) lastUserText = String(it.text);
+      frag.appendChild(nodeOf(it, lastUserText));
+    }
+  }
   els.feed.replaceChildren(frag);
   if (stick) els.feed.scrollTop = els.feed.scrollHeight;
 
@@ -247,6 +384,7 @@ function paint() {
   els.title.textContent = S.title || '新会话';
   if (els.popTitle) els.popTitle.textContent = S.title || '新会话';
   document.documentElement.setAttribute('data-theme', S.theme === 'dark' ? 'dark' : 'light');
+  document.body.dataset.hasMessages = S.items.length > 0 ? 'true' : 'false';
 
   const running = S.running;
   els.send.hidden = running;
@@ -262,7 +400,9 @@ function syncMeta() {
   else if (S.model) stateText = S.model;
   els.meta.textContent = stateText;
   if (els.barLabel) {
-    els.barLabel.textContent = S.running ? '运行中…' : (S.model || '对话');
+    const m = String(S.model || '').trim();
+    const shortM = m.includes('/') ? m.split('/').pop() : m;
+    els.barLabel.textContent = S.running ? '运行中…' : (shortM || '对话');
   }
 }
 
@@ -526,14 +666,22 @@ async function toggleModelPopover(force) {
 
 let statusTimer = null;
 function setStatus(text, isError) {
-  if (!text) { els.status.hidden = true; return; }
+  if (!text) {
+    els.status.hidden = true;
+    document.body.dataset.hasStatus = 'false';
+    return;
+  }
   els.status.textContent = text;
   els.status.classList.toggle('is-error', !!isError);
   els.status.hidden = false;
+  document.body.dataset.hasStatus = 'true';
   if (statusTimer) clearTimeout(statusTimer);
   statusTimer = setTimeout(() => {
     statusTimer = null;
-    if (!S.running) els.status.hidden = true;
+    if (!S.running) {
+      els.status.hidden = true;
+      document.body.dataset.hasStatus = 'false';
+    }
   }, 4000);
 }
 
@@ -566,7 +714,7 @@ function onEvent(evt) {
   switch (evt.type) {
     case 'text': {
       let last = lastAi();
-      if (!last || last.done) { last = { kind: 'ai', text: '', done: false }; S.items.push(last); }
+      if (!last || last.done) { last = { kind: 'ai', text: '', done: false, ts: Date.now() }; S.items.push(last); }
       last.text += String(evt.text || '');
       S.running = true;
       bump();
@@ -629,9 +777,10 @@ function onEvent(evt) {
       const last = lastAi();
       if (last && !last.done) {
         last.done = true;
+        last.ts = last.ts || Date.now();
         if (!last.text && evt.text) last.text = String(evt.text);
       } else if (!last && evt.text) {
-        pushItem({ kind: 'ai', text: String(evt.text), done: true });
+        pushItem({ kind: 'ai', text: String(evt.text), done: true, ts: Date.now() });
       }
       S.running = false;
       setStatus('');
@@ -659,15 +808,21 @@ function saveDraft() {
   }, 300);
 }
 
-async function send() {
-  const text = els.input.value.replace(/\s+$/, '');
+async function send(overrideText) {
+  const text = typeof overrideText === 'string'
+    ? overrideText.replace(/\s+$/, '')
+    : els.input.value.replace(/\s+$/, '');
   if (!text || S.running || !S.ready) return;
 
-  els.input.value = '';
-  autoGrow();
-  els.send.disabled = true;
-  pushItem({ kind: 'user', text });
-  const placeholder = { kind: 'ai', text: '', done: false };
+  if (typeof overrideText !== 'string') {
+    els.input.value = '';
+    autoGrow();
+    els.send.disabled = true;
+  }
+  pushItem({ kind: 'user', text, ts: Date.now() });
+  S.manualCollapse = false;
+  applyDrawerCollapsed(false);
+  const placeholder = { kind: 'ai', text: '', done: false, ts: Date.now() };
   S.items.push(placeholder);
   S.running = true;
   setStatus('已发送，等待回复…');
@@ -747,8 +902,19 @@ els.input.addEventListener('keydown', (event) => {
 
 els.send.addEventListener('click', send);
 els.stop.addEventListener('click', stop);
-document.getElementById('oc-close').addEventListener('click', () => api.close());
-document.getElementById('oc-expand').addEventListener('click', () => api.expand());
+document.getElementById('oc-close').addEventListener('click', (event) => { event.stopPropagation(); api.close(); });
+document.getElementById('oc-expand').addEventListener('click', (event) => { event.stopPropagation(); api.expand(); });
+if (els.drawerToggle) els.drawerToggle.addEventListener('click', (event) => {
+  event.stopPropagation();
+  const next = !S.drawerCollapsed;
+  S.manualCollapse = next;
+  applyDrawerCollapsed(next);
+});
+if (els.newBtn) els.newBtn.addEventListener('click', async () => {
+  closeAllPopovers();
+  await api.selectSession({ isNew: true });
+  try { els.input.focus(); } catch {}
+});
 if (els.pill) els.pill.addEventListener('click', (event) => { event.stopPropagation(); toggleSessionPopover(); });
 if (els.barInfo) els.barInfo.addEventListener('click', (event) => { event.stopPropagation(); toggleModelPopover(); });
 if (els.popNew) els.popNew.addEventListener('click', async () => {
@@ -791,10 +957,37 @@ api.onApprovalResolved((p) => {
   if (it && !it.choice) { it.choice = p.choice === 'deny' ? 'deny' : 'approve'; bump(); }
 });
 
+function triggerEnterAnim() {
+  document.body.dataset.closing = 'false';
+  document.body.dataset.entering = 'true';
+  void document.body.offsetHeight;
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      document.body.dataset.entering = 'false';
+    });
+  });
+}
+
 api.onState((p) => {
   if (!p) return;
   if (p.side) applySide(p.side);
+  if (p.dir) applyDir(p.dir);
   if (p.fontSize) applyFontSize(p.fontSize);
+  if (typeof p.closing === 'boolean') {
+    document.body.dataset.closing = p.closing ? 'true' : 'false';
+    if (p.closing) closeAllPopovers();
+  }
+  if (typeof p.drawerCollapsed === 'boolean') {
+    if (p.fromBlur) {
+      applyDrawerCollapsed(true);
+    } else if (p.fromFocus) {
+      if (!S.manualCollapse) applyDrawerCollapsed(false);
+    } else {
+      S.manualCollapse = p.drawerCollapsed;
+      applyDrawerCollapsed(p.drawerCollapsed);
+    }
+  }
+  if (p.opening) triggerEnterAnim();
   if (typeof p.running === 'boolean') {
     S.running = p.running;
     applyTurnState(p.running);
@@ -807,13 +1000,17 @@ api.onState((p) => {
   bump();
 });
 
-/** 主进程按球与面板的实时坐标算方位：面板被拖到球的另一侧时要跟着翻 */
+/** 主进程按 HUD 悬浮条与面板的实时坐标算方位：面板被拖到悬浮条的另一侧时要跟着翻 */
 function applySide(side) {
-  document.body.dataset.side = side === 'left' ? 'left' : 'right';
+  document.body.dataset.side = (side === 'left' || side === 'right' || side === 'top' || side === 'bottom') ? side : 'bottom';
+}
+/** 屏幕上半部分向下拉抽屉（down），下半部分向上拉抽屉（up） */
+function applyDir(dir) {
+  document.body.dataset.dir = dir === 'up' ? 'up' : 'down';
 }
 function applyFontSize(fs) {
   const n = Number(fs);
-  if (Number.isFinite(n) && n >= 10 && n <= 20) document.body.style.fontSize = `${n}px`;
+  if (Number.isFinite(n) && n >= 15 && n <= 22) document.body.style.fontSize = `${n}px`;
 }
 
 /** 主进程每次「点球 / ⌥⇧H」把面板亮出来都会发这条：光标直接落进输入框，
@@ -829,6 +1026,7 @@ api.onFocus(() => {
 api.onSync((p) => {
   if (!p) return;
   if (p.side) applySide(p.side);
+  if (p.dir) applyDir(p.dir);
   if (p.fontSize) applyFontSize(p.fontSize);
   if (p.theme) S.theme = p.theme;
   if (p.title) S.title = p.title;
@@ -868,6 +1066,9 @@ function hydrate(messages, running) {
     kind: m && m.role === 'user' ? 'user' : 'ai',
     text: String((m && m.text) || ''),
     done: i === arr.length - 1 ? !running : true,
+    ts: Number(m && m.ts) || 0,
+    tokens: Number(m && m.tokens) || 0,
+    turnMs: Number(m && m.turnMs) || 0,
   }));
 }
 
@@ -876,6 +1077,7 @@ function hydrate(messages, running) {
     const b = await api.bootstrap();
     if (b) {
       applySide(b.side);
+      applyDir(b.dir);
       if (b.fontSize) applyFontSize(b.fontSize);
       S.tabId = b.tabId || '';
       S.sessionId = b.sessionId || null;
@@ -894,5 +1096,6 @@ function hydrate(messages, running) {
   S.ready = true;
   autoGrow();
   paint();
+  triggerEnterAnim();
   setTimeout(() => { try { els.input.focus(); } catch { /* ignore */ } }, 60);
 })();

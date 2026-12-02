@@ -4,40 +4,81 @@
   <meta charset="UTF-8" />
   <!-- 与主窗口同一套严格 CSP：无内联脚本、无 eval、connect-src 全禁（全走 preload 的 IPC） -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; connect-src 'none'" />
-  <title>Hermes</title>
+  <title>Hermes HUD</title>
   <link rel="stylesheet" href="orb-chat.css" />
 </head>
-<body data-side="right" data-running="false">
+<body data-side="top" data-dir="down" data-running="false" data-has-messages="false" data-drawer-collapsed="false" data-entering="true" data-closing="false">
   <div class="oc-shell">
-    <!-- 朝球那一侧的细连接轨：点球弹出的面板要看得出来「从哪来」；
-         回合进行中由主进程把 data-running 置 true，这里跟着呼吸 -->
-    <span class="oc-rail" aria-hidden="true"></span>
-    <!-- 头部整条可拖动窗口；按钮区单独 no-drag，否则点不动 -->
-    <header class="oc-head">
-      <div class="oc-tools oc-tools-left">
-        <button id="oc-close" class="oc-icon" type="button" title="收起（Esc）" aria-label="收起小窗">
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
-            <path d="M3.5 8h9" />
-          </svg>
-        </button>
-      </div>
-
-      <button id="oc-pill" class="oc-pill" type="button" aria-expanded="false" aria-controls="oc-popover" title="查看会话信息与快捷操作">
-        <span class="oc-glyph" aria-hidden="true">H</span>
-        <span id="oc-title" class="oc-title">新会话</span>
-        <svg class="oc-pill-chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4.5 2.5L8 6l-3.5 3.5" />
+    <!-- 顶部单行命令条：对齐官方 Hermes HUD（拖拽条 · + · 输入框 · 模型选择 · 状态球 ⌄ · 回主窗 · 收起） -->
+    <header class="oc-composer hud-topbar">
+      <span class="hud-grip" title="按住拖动 HUD" aria-hidden="true">⋮⋮</span>
+      <button id="oc-new-btn" class="oc-icon hud-new" type="button" title="新建会话" aria-label="新建会话">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+          <path d="M8 3.2v9.6M3.2 8h9.6" />
         </svg>
       </button>
 
-      <div class="oc-tools oc-tools-right">
-        <button id="oc-expand" class="oc-icon" type="button" title="在 Hermes 窗口中打开" aria-label="在主窗口中打开">
+      <textarea id="oc-input" class="oc-input" rows="1" placeholder="Give Hermes a task" aria-label="输入任务或消息" spellcheck="false"></textarea>
+
+      <div class="oc-composer-bar">
+        <button id="oc-bar-info" class="oc-bar-chip" type="button" title="切换模型">
+          <span id="oc-bar-label" class="oc-bar-label">对话</span>
+          <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 4.5L6 7.5l3-3" />
+          </svg>
+        </button>
+
+        <button id="oc-send" class="oc-send" type="button" title="发送（↵）" aria-label="发送">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 13V3.6" /><path d="M3.9 7.5L8 3.4l4.1 4.1" />
+          </svg>
+        </button>
+        <button id="oc-stop" class="oc-stop" type="button" title="停止本回合（Esc 或点此）" aria-label="停止" hidden>
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="6" height="6" rx="1.2" /></svg>
+        </button>
+
+        <button id="oc-pill" class="oc-pill" type="button" aria-expanded="false" aria-controls="oc-popover" title="切换会话与 Profile">
+          <span class="oc-glyph" aria-hidden="true">H</span>
+          <span id="oc-title" class="oc-title" hidden>新会话</span>
+          <svg class="oc-pill-chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 4.5L6 7.5l3-3" />
+          </svg>
+        </button>
+
+        <button id="oc-drawer-toggle" class="oc-icon oc-drawer-toggle" type="button" title="展开 / 收起聊天抽屉" aria-label="展开或收起聊天抽屉">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4.2 9.6L8 5.8l3.8 3.8" />
+          </svg>
+        </button>
+
+        <button id="oc-expand" class="oc-icon" type="button" title="在 Hermes 主窗口中打开" aria-label="在主窗口中打开">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9.6 2.8h3.6v3.6" /><path d="M13.2 2.8L8.1 7.9" /><path d="M12.4 9.8v2.6a1.2 1.2 0 0 1-1.2 1.2H3.8a1.2 1.2 0 0 1-1.2-1.2V5a1.2 1.2 0 0 1 1.2-1.2h2.6" />
+            <path d="M5.5 6.5L3 9l2.5 2.5" /><path d="M3 9h7a3 3 0 0 0 0-6H8.5" />
+          </svg>
+        </button>
+
+        <button id="oc-close" class="oc-icon" type="button" title="收起为小球（Esc）" aria-label="收起为小球">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6.2 3.2v3h-3" /><path d="M9.8 12.8v-3h3" /><path d="M3.2 12.8v-3h3" /><path d="M12.8 3.2v3h-3" />
           </svg>
         </button>
       </div>
     </header>
+
+    <!-- 下方半透明自动隐藏对话抽屉：外层 grid 0fr->1fr 做丝滑展开收起动画 -->
+    <div class="oc-drawer-wrap">
+      <section class="oc-drawer" aria-label="HUD 对话抽屉">
+        <span class="oc-rail" aria-hidden="true"></span>
+        <div id="oc-status" class="oc-status" hidden></div>
+        <main id="oc-feed" class="oc-feed" role="log" aria-live="polite" aria-label="对话内容">
+          <div id="oc-empty" class="oc-empty" hidden>
+            <div class="oc-empty-mark" aria-hidden="true">H</div>
+            <p class="oc-empty-title">Hermes HUD</p>
+            <p class="oc-empty-hint">输入任务即可对话，失焦自动收起。</p>
+          </div>
+        </main>
+      </section>
+    </div>
 
     <div id="oc-popover" class="oc-popover" role="dialog" aria-label="切换会话与账号" hidden>
       <div class="oc-pop-head">
@@ -63,38 +104,6 @@
     </div>
 
     <div id="oc-model-popover" class="oc-model-popover" role="listbox" aria-label="选择模型" hidden></div>
-
-    <main id="oc-feed" class="oc-feed" role="log" aria-live="polite" aria-label="对话内容">
-      <div id="oc-empty" class="oc-empty">
-        <div class="oc-empty-mark" aria-hidden="true">H</div>
-        <p class="oc-empty-title">在这里接着聊</p>
-        <p class="oc-empty-hint">直接开聊，回到主窗口也能接着看。</p>
-      </div>
-    </main>
-
-    <footer class="oc-foot">
-      <div id="oc-status" class="oc-status" hidden></div>
-      <div class="oc-composer">
-        <textarea id="oc-input" class="oc-input" rows="1" placeholder="发消息，↵ 发送 / ⇧↵ 换行…" aria-label="输入消息" spellcheck="false"></textarea>
-        <div class="oc-composer-bar">
-          <button id="oc-bar-info" class="oc-bar-chip" type="button" title="切换模型">
-            <span id="oc-bar-label" class="oc-bar-label">对话</span>
-            <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M4.5 2.5L8 6l-3.5 3.5" />
-            </svg>
-          </button>
-          <span class="oc-bar-spacer" aria-hidden="true"></span>
-          <button id="oc-send" class="oc-send" type="button" title="发送（↵）" aria-label="发送">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M8 13V3.6" /><path d="M3.9 7.5L8 3.4l4.1 4.1" />
-            </svg>
-          </button>
-          <button id="oc-stop" class="oc-stop" type="button" title="停止本回合（Esc 或点此）" aria-label="停止" hidden>
-            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="6" height="6" rx="1.2" /></svg>
-          </button>
-        </div>
-      </div>
-    </footer>
   </div>
   <script src="orb-chat.js"></script>
 </body>

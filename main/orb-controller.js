@@ -42,6 +42,23 @@ function createOrbController(deps) {
   /** 主窗口渲染层上报的当前会话上下文（tabId / 标题 / 最近消息 / 主题）。
    *  迷你窗靠它绑定「同一个会话」，所以它由渲染层推、主进程只做缓存。 */
   let orbCtx = null;
+  let hudPinnedNew = false;
+  let recentLookupBusy = false;
+
+  function ensureRecentHudSession() {
+    if (hudPinnedNew || recentLookupBusy) return;
+    if (orbCtx && (orbCtx.sessionId || (Array.isArray(orbCtx.messages) && orbCtx.messages.length))) return;
+    recentLookupBusy = true;
+    const cur = profile.current();
+    Promise.resolve(sessions.listSessions({ limit: 1, profileName: cur })).then((rows) => {
+      if (hudPinnedNew) return;
+      if (orbCtx && (orbCtx.sessionId || (Array.isArray(orbCtx.messages) && orbCtx.messages.length))) return;
+      const latest = Array.isArray(rows) ? rows.find((s) => s && s.id) : null;
+      if (latest && latest.id) {
+        safeSend('orb:open-session', { profile: cur, sessionId: String(latest.id), needsSwitch: false });
+      }
+    }).catch(() => {}).finally(() => { recentLookupBusy = false; });
+  }
 
   const isOrbTabBusy = () => !!(orbCtx && orbCtx.tabId && (busyByTab.get(orbCtx.tabId) || 0) > 0);
   const orbMenuLabel = (s) => {
@@ -64,7 +81,11 @@ function createOrbController(deps) {
   /** 状态快照里顺带告诉球「迷你聊天窗是否展开」：球据此亮内环，
    *  与小窗朝球那一侧的连接轨呼应，点球→开窗形成可见的状态闭环。 */
   function orbSnapshot() {
-    return { ...orbStatus(), open: !!(orbChat && orbChat.isOpen()) };
+    let model = (orbCtx && orbCtx.model) || '';
+    if (!model) {
+      try { model = String((loadConfig() || {}).model || ''); } catch {}
+    }
+    return { ...orbStatus(), open: !!(orbChat && orbChat.isOpen()), model };
   }
 
   /** 球态、迷你小窗的状态对齐都收在这一处：
@@ -83,10 +104,16 @@ function createOrbController(deps) {
     }
     const chatOpen = !!(orbChat && orbChat.isOpen());
     const hotkeyOnly = !!(orbAccess && orbAccess.prefs().mode === 'hotkey');
-    // 球只在两种情况下允许留在桌面：主窗口已收起（球态），或小窗正开着。
-    // 主窗口还在前台时用快捷键临时叫出的球，收起小窗后要跟着隐去。
-    if (orb && orb.isVisible() && !chatOpen && (hotkeyOnly || !orbActive)) {
-      orb.hide();
+    // 展开成 HUD 输入条时隐藏小球（球变身为输入框）；
+    // 收起后：常驻球模式恢复小球，hotkey / 主窗还在前台时隐去。
+    if (orb) {
+      if (chatOpen) {
+        if (orb.isVisible()) orb.hide();
+      } else if (!chatOpen && (hotkeyOnly || !orbActive)) {
+        if (orb.isVisible()) orb.hide();
+      } else if (orbActive && !hotkeyOnly && !orb.isVisible()) {
+        orb.show(orbSnapshot());
+      }
     }
   }
 
@@ -229,6 +256,7 @@ function createOrbController(deps) {
     if (orbAccess && orbAccess.prefs().mode === 'hotkey') o.hide();
     else orb.show(orbSnapshot());
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.hide();
+    ensureRecentHudSession();
     scheduleOrbTick();
     log.info('orb', 'collapsed to ball', { mode: orbAccess ? orbAccess.prefs().mode : 'always' });
     return true;
@@ -350,7 +378,7 @@ function createOrbController(deps) {
     let initialOrbSize = null;
     try {
       const raw = JSON.parse(fs.readFileSync(orbSizeFile, 'utf8'));
-      if (raw && Number(raw.width) >= 320 && Number(raw.height) >= 400) {
+      if (raw && Number(raw.width) >= 440 && Number(raw.height) >= 200) {
         initialOrbSize = { width: Number(raw.width), height: Number(raw.height) };
       }
     } catch {}
@@ -358,7 +386,8 @@ function createOrbController(deps) {
       log,
       initialSize: initialOrbSize,
       onSizeChange: (sz) => { try { fs.writeFileSync(orbSizeFile, JSON.stringify(sz), 'utf8'); } catch {} },
-      getAnchor: () => (orb && orb.isVisible() ? orb.bounds() : null),
+      getAnchor: () => (orb ? orb.bounds() : null),
+      isAnchorFocused: () => !!(orb && orb.isFocused && orb.isFocused()),
       getContext: () => ({
         tabId: orbCtx ? orbCtx.tabId : '',
         sessionId: orbCtx ? orbCtx.sessionId : null,
@@ -372,6 +401,7 @@ function createOrbController(deps) {
       }),
       onSubmit: (text) => {
         if (!orbCtx || !orbCtx.tabId) return { ok: false, error: '还没有可用的会话，先回主窗口发一条' };
+        hudPinnedNew = false;
         const tabId = orbCtx.tabId;
         const cfg = loadConfig();
         ops.submitTurn(tabId, { query: text, sessionId: orbCtx.sessionId || null, model: cfg.model || undefined, reasoning: cfg.reasoning, yolo: !!cfg.yolo, cwd: orbCtx.cwd || undefined });
@@ -379,7 +409,7 @@ function createOrbController(deps) {
         // 否则小窗聊的内容回主窗后「只有回答、没有提问」。
         safeSend('orb:user-message', { tabId, text });
         if (orbCtx) {
-          orbCtx.messages = [...(orbCtx.messages || []), { role: 'user', text, done: true }].slice(-14);
+          orbCtx.messages = [...(orbCtx.messages || []), { role: 'user', text, done: true, ts: Date.now() }].slice(-14);
         }
         return { ok: true, running: true };
       },
@@ -390,9 +420,11 @@ function createOrbController(deps) {
       onSelectSession: (payload) => {
         const p = payload || {};
         if (p.isNew) {
+          hudPinnedNew = true;
           safeSend('app:menu-action', 'new-session');
           return { ok: true };
         }
+        hudPinnedNew = false;
         const cur = profile.current();
         const targetProfile = (p.profile && profile.validName(p.profile)) ? p.profile : cur;
         const needsSwitch = targetProfile !== cur;
@@ -423,6 +455,7 @@ function createOrbController(deps) {
   function toggleOrbChat() {
     const oc = ensureOrbChat();
     if (oc.isOpen()) return oc.close();
+    ensureRecentHudSession();
     revealBallForChat();
     const ok = oc.open();
     if (!ok) syncOrb();   // 主窗口还没上报 tab：别把球孤零零留在桌面上
@@ -432,6 +465,7 @@ function createOrbController(deps) {
   function leaveOrb() {
     if (orbTimer) { clearTimeout(orbTimer); orbTimer = null; }
     orbActive = false;
+    hudPinnedNew = false;
     if (orbChat) orbChat.close();
     if (orb) orb.hide();
     let mainWindow = getMainWindow();
@@ -466,6 +500,9 @@ function createOrbController(deps) {
           role: m && m.role === 'user' ? 'user' : 'assistant',
           text: String((m && m.text) || '').slice(0, 4000),
           done: !m || m.done !== false,
+          ts: Number(m && m.ts) || 0,
+          tokens: Number(m && m.tokens) || 0,
+          turnMs: Number(m && m.turnMs) || 0,
         })) : [],
       };
       if (orbChat && orbChat.isOpen()) { orbChat.pushSync(); syncOrb(); }

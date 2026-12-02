@@ -14,12 +14,12 @@
  */
 const { BrowserWindow, ipcMain, screen, shell } = require('electron');
 const path = require('path');
-const { WIN: ORB_WIN } = require('./orb');
+const { WIN_W: ORB_WIN_W, WIN_H: ORB_WIN_H, PILL_H: ORB_PILL_H } = require('./orb');
 
-const W = 380;
-const H = 520;
-const GAP = 12;    // 与小球的间距
-const EDGE = 10;   // 距屏幕工作区的留白
+const W = 600;
+const H = 500;
+const GAP = 0;
+const EDGE = 12;   // 距屏幕工作区的留白
 const DRAFT_MAX = 4000;
 const TEXT_MAX = 8000;
 
@@ -43,6 +43,35 @@ function createOrbChat(opts) {
   let win = null;
   let loaded = false;
   let draft = '';
+  let blurTimer = null;
+  let shrinkTimer = null;
+  let closeTimer = null;
+  let moveSettleTimer = null;
+  let closing = false;
+  let programmaticResize = false;
+  let dir = 'down'; // 'down' | 'up'：输入条在上半屏向下拉，在下半屏向上拉
+  const BAR_H = 58;
+
+  function dirForBarY(barY, area) {
+    return (barY + BAR_H / 2 > area.y + area.height / 2) ? 'up' : 'down';
+  }
+
+  function currentBarY(b) {
+    return dir === 'up' ? (b.y + b.height - BAR_H) : b.y;
+  }
+
+  function setWindowHeight(nextH) {
+    if (!win || win.isDestroyed()) return;
+    const b = win.getBounds();
+    if (b.height === nextH) return;
+    const area = screen.getDisplayMatching(b).workArea;
+    const barY = currentBarY(b);
+    let nextY = dir === 'up' ? (barY + BAR_H - nextH) : barY;
+    nextY = clamp(nextY, area.y + EDGE, Math.max(area.y + EDGE, area.y + area.height - nextH - EDGE));
+    programmaticResize = true;
+    try { win.setBounds({ x: b.x, y: Math.round(nextY), width: b.width, height: nextH }); }
+    finally { programmaticResize = false; }
+  }
   let savedSize = (opts.initialSize && opts.initialSize.width >= 320 && opts.initialSize.height >= 400)
     ? { width: opts.initialSize.width, height: opts.initialSize.height } : null;
   let sizeTimer = null;
@@ -61,27 +90,48 @@ function createOrbChat(opts) {
    *  只要球没动就尊重用户摆的位置，别每次点开都把人拖回来。 */
   let placedAnchor = null;
 
-  /** 兜底锚点：球窗口意外不在时，贴主屏右下角（和球的默认位置一致） */
+  /** 兜底锚点：球窗口意外不在时，贴主屏右侧偏下（和球的默认位置一致） */
   function defaultAnchor() {
     const a = screen.getPrimaryDisplay().workArea;
-    return { x: a.x + a.width - ORB_WIN - 24, y: a.y + Math.round(a.height * 0.62), width: ORB_WIN, height: ORB_WIN };
+    return {
+      x: a.x + a.width - ORB_WIN_W - 24,
+      y: a.y + Math.round(a.height * 0.62),
+      width: ORB_WIN_W,
+      height: ORB_WIN_H,
+    };
   }
 
-  /** 贴着球摆：球在屏幕左半边就开在右边，反之开在左边；垂直方向对齐球心 */
+  /** 球变身为 HUD 输入条：尽量贴近球所在位置展开，若球在下半屏则自动抬升到舒适的上方区域给抽屉留足高度 */
   function place() {
     if (!win || win.isDestroyed()) return;
     const anchor = opts.getAnchor() || defaultAnchor();
     const [w, h] = win.getSize();
-    const area = screen.getDisplayMatching({ x: anchor.x, y: anchor.y, width: 1, height: 1 }).workArea;
+    const anchorW = anchor.width || ORB_WIN_W;
+    const anchorH = anchor.height || ORB_WIN_H;
+    const area = screen.getDisplayMatching({
+      x: anchor.x + Math.round(anchorW / 2),
+      y: anchor.y + Math.round(anchorH / 2),
+      width: 1,
+      height: 1,
+    }).workArea;
 
-    let x = anchor.x - w - GAP;
-    if (x < area.x + EDGE) x = anchor.x + (anchor.width || 0) + GAP;
-    let y = anchor.y + Math.round((anchor.height || 0) / 2) - Math.round(h / 2);
+    const anchorCy = anchor.y + Math.round(anchorH / 2);
+    const wantBarY = clamp(
+      anchorCy - 23,
+      area.y + EDGE,
+      Math.max(area.y + EDGE, area.y + area.height - BAR_H - EDGE)
+    );
+    dir = dirForBarY(wantBarY, area);
 
-    x = clamp(x, area.x + EDGE, area.x + area.width - w - EDGE);
-    y = clamp(y, area.y + EDGE, area.y + area.height - h - EDGE);
-    win.setPosition(Math.round(x), Math.round(y));
+    let x = anchor.x + Math.round(anchorW / 2) - Math.round(w / 2);
+    let y = dir === 'up' ? (wantBarY + BAR_H - h) : wantBarY;
+
+    x = clamp(x, area.x + EDGE, Math.max(area.x + EDGE, area.x + area.width - w - EDGE));
+    y = clamp(y, area.y + EDGE, Math.max(area.y + EDGE, area.y + area.height - h - EDGE));
+    programmaticResize = true;
+    try { win.setPosition(Math.round(x), Math.round(y)); } finally { programmaticResize = false; }
     placedAnchor = { x: anchor.x, y: anchor.y };
+    push('orbchat:state', { dir, side: sideOfBall() });
   }
 
   /** 用户自己拖过 / 缩过窗口：只保证整块面板还在可见区内（换过显示器也能找回来） */
@@ -98,14 +148,17 @@ function createOrbChat(opts) {
     }
   }
 
-  /** 球在面板的哪一侧：渲染层据此把「连接轨」画在朝球那一边。
+  /** HUD 悬浮条在面板的哪一侧：渲染层据此把「连接轨」画在朝悬浮条那一边。
    *  每次现算而不是缓存——用户拖过面板或换过显示器后方位会变。 */
   function sideOfBall() {
     const anchor = opts.getAnchor() || defaultAnchor();
-    if (!win || win.isDestroyed()) return 'right';
+    if (!win || win.isDestroyed()) return 'bottom';
     const b = win.getBounds();
-    const ballCenter = anchor.x + (anchor.width || ORB_WIN) / 2;
-    return ballCenter >= b.x + b.width / 2 ? 'right' : 'left';
+    const pillCenterX = anchor.x + (anchor.width || ORB_WIN_W) / 2;
+    const pillCenterY = anchor.y + (anchor.height || ORB_WIN_H) / 2;
+    if (pillCenterY >= b.y + b.height - 16) return 'bottom';
+    if (pillCenterY <= b.y + 16) return 'top';
+    return pillCenterX >= b.x + b.width / 2 ? 'right' : 'left';
   }
 
   function context() {
@@ -114,7 +167,7 @@ function createOrbChat(opts) {
     catch (err) {
       log.warn('orbchat', 'context failed', { err: String((err && err.message) || err) });
     }
-    return { ...ctx, side: sideOfBall() };
+    return { ...ctx, side: sideOfBall(), dir };
   }
 
   const PUSHABLE = new Set([
@@ -135,8 +188,8 @@ function createOrbChat(opts) {
     win = new BrowserWindow({
       width: (savedSize && savedSize.width) || W, height: (savedSize && savedSize.height) || H,
       show: false, frame: false, transparent: true, backgroundColor: '#00000000',
-      resizable: true, minWidth: 320, minHeight: 400, maxWidth: 560, maxHeight: 780,
-      hasShadow: true, roundedCorners: true, skipTaskbar: true,
+      resizable: true, minWidth: 440, minHeight: 54, maxWidth: 820, maxHeight: 760,
+      hasShadow: false, roundedCorners: true, skipTaskbar: true,
       alwaysOnTop: true, acceptFirstMouse: true, autoHideMenuBar: true,
       webPreferences: {
         preload: path.join(__dirname, '..', 'preload', 'orb-chat-preload.js'),
@@ -160,15 +213,79 @@ function createOrbChat(opts) {
       // 首帧就是在 open() 里亮出来的（那时还没 loaded，focus 推不进去）：这里补一次
       if (win.isVisible()) push('orbchat:focus', {});
     });
-    win.on('moved', () => { push('orbchat:state', { side: sideOfBall() }); });
+    win.on('moved', () => {
+      if (!win || win.isDestroyed() || programmaticResize) return;
+      const b = win.getBounds();
+      const area = screen.getDisplayMatching(b).workArea;
+      if (b.height <= BAR_H + 10) {
+        dir = dirForBarY(b.y, area);
+        push('orbchat:state', { dir, side: sideOfBall() });
+        return;
+      }
+      push('orbchat:state', { side: sideOfBall() });
+      if (moveSettleTimer) clearTimeout(moveSettleTimer);
+      moveSettleTimer = setTimeout(() => {
+        moveSettleTimer = null;
+        if (!win || win.isDestroyed() || closing) return;
+        const b2 = win.getBounds();
+        const area2 = screen.getDisplayMatching(b2).workArea;
+        const barY2 = currentBarY(b2);
+        const nextDir = dirForBarY(barY2, area2);
+        if (nextDir !== dir) {
+          dir = nextDir;
+          let nextY = dir === 'up' ? (barY2 + BAR_H - b2.height) : barY2;
+          nextY = clamp(nextY, area2.y + EDGE, Math.max(area2.y + EDGE, area2.y + area2.height - b2.height - EDGE));
+          programmaticResize = true;
+          try { win.setPosition(b2.x, Math.round(nextY)); } finally { programmaticResize = false; }
+          push('orbchat:state', { dir, side: sideOfBall() });
+        }
+      }, 220);
+    });
     win.on('resized', () => {
-      if (!win || win.isDestroyed()) return;
+      if (!win || win.isDestroyed() || programmaticResize) return;
       const [w, h] = win.getSize();
+      if (h < 200) return;
       savedSize = { width: w, height: h };
       saveSizeSoon(savedSize);
       push('orbchat:state', { side: sideOfBall() });
     });
-    win.on('closed', () => { win = null; loaded = false; });
+    win.on('focus', () => {
+      if (blurTimer) { clearTimeout(blurTimer); blurTimer = null; }
+      if (shrinkTimer) { clearTimeout(shrinkTimer); shrinkTimer = null; }
+      if (!closing) {
+        const b = win.getBounds();
+        const area = screen.getDisplayMatching(b).workArea;
+        dir = dirForBarY(currentBarY(b), area);
+        setWindowHeight((savedSize && savedSize.height) || H);
+        push('orbchat:state', { dir, drawerCollapsed: false, fromFocus: true });
+      }
+    });
+    win.on('blur', () => {
+      if (blurTimer) clearTimeout(blurTimer);
+      blurTimer = setTimeout(() => {
+        blurTimer = null;
+        if (!win || win.isDestroyed() || !win.isVisible() || closing) return;
+        if (win.isFocused()) return;
+        // 失焦时只收起下方聊天抽屉，保留顶部输入框（不自动变回小球），
+        // 动画结束后同步把窗口高度缩成单行条，确保下方区域点击直透桌面。
+        push('orbchat:state', { drawerCollapsed: true, fromBlur: true });
+        if (shrinkTimer) clearTimeout(shrinkTimer);
+        shrinkTimer = setTimeout(() => {
+          shrinkTimer = null;
+          if (win && !win.isDestroyed() && win.isVisible() && !win.isFocused() && !closing) {
+            setWindowHeight(BAR_H);
+          }
+        }, 190);
+      }, 150);
+    });
+    win.on('closed', () => {
+      if (blurTimer) { clearTimeout(blurTimer); blurTimer = null; }
+      if (shrinkTimer) { clearTimeout(shrinkTimer); shrinkTimer = null; }
+      if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
+      if (moveSettleTimer) { clearTimeout(moveSettleTimer); moveSettleTimer = null; }
+      closing = false;
+      win = null; loaded = false;
+    });
     win.loadFile(path.join(__dirname, '..', 'renderer', 'orb-chat.html'));
     return win;
   }
@@ -238,11 +355,16 @@ function createOrbChat(opts) {
   });
 
   function open() {
+    if (blurTimer) { clearTimeout(blurTimer); blurTimer = null; }
+    if (shrinkTimer) { clearTimeout(shrinkTimer); shrinkTimer = null; }
+    if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
+    closing = false;
     if (!opts.getContext || !opts.getContext().tabId) {
       // 主窗口还没上报 tab（极早期）：不弹空面板，让球先留着
       return false;
     }
     const w = ensureWindow();
+    setWindowHeight((savedSize && savedSize.height) || H);
     const anchor = opts.getAnchor() || defaultAnchor();
     // 球自己动过才重新贴靠；否则保留用户手动摆的位置（不然每次点开都被拖回来）
     const anchorMoved = !placedAnchor || placedAnchor.x !== anchor.x || placedAnchor.y !== anchor.y;
@@ -254,6 +376,7 @@ function createOrbChat(opts) {
     // 不用再用鼠标点一下（2026-11-11 要求）。窗口 focus 不等于 DOM 焦点，
     // 所以这里显式再推一条给渲染层；首次加载时 push 会失败，did-finish-load 里补。
     push('orbchat:focus', {});
+    push('orbchat:state', { dir, closing: false, opening: true, drawerCollapsed: false });
     if (loaded) push('orbchat:sync', context());
     log.info('orbchat', 'opened');
     if (opts.onVisibilityChange) opts.onVisibilityChange();
@@ -261,16 +384,25 @@ function createOrbChat(opts) {
   }
 
   function close() {
+    if (blurTimer) { clearTimeout(blurTimer); blurTimer = null; }
+    if (shrinkTimer) { clearTimeout(shrinkTimer); shrinkTimer = null; }
     if (!win || win.isDestroyed()) return false;
-    if (!win.isVisible()) return false;
-    win.hide();
-    log.info('orbchat', 'closed');
-    if (opts.onVisibilityChange) opts.onVisibilityChange();
+    if (!win.isVisible() || closing) return false;
+    closing = true;
+    push('orbchat:state', { closing: true });
+    if (closeTimer) clearTimeout(closeTimer);
+    closeTimer = setTimeout(() => {
+      closeTimer = null;
+      closing = false;
+      if (win && !win.isDestroyed() && win.isVisible()) win.hide();
+      log.info('orbchat', 'closed');
+      if (opts.onVisibilityChange) opts.onVisibilityChange();
+    }, 170);
     return true;
   }
 
   function isOpen() {
-    return !!(win && !win.isDestroyed() && win.isVisible());
+    return !closing && !!(win && !win.isDestroyed() && win.isVisible());
   }
 
   function ownsWindow(w) {
@@ -284,6 +416,10 @@ function createOrbChat(opts) {
   function pushSync() { return push('orbchat:sync', context()); }
 
   function destroy() {
+    if (blurTimer) { clearTimeout(blurTimer); blurTimer = null; }
+    if (shrinkTimer) { clearTimeout(shrinkTimer); shrinkTimer = null; }
+    if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
+    closing = false;
     if (sizeTimer) { clearTimeout(sizeTimer); sizeTimer = null; }
     if (sizeDirty && savedSize && typeof opts.onSizeChange === 'function') {
       sizeDirty = false;

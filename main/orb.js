@@ -21,6 +21,9 @@ const fs = require('fs');
 
 const BALL = 52;   // 可见球直径
 const WIN = 84;    // 窗口边长：四周各留 16px，避免投影与呼吸光晕被透明窗口边界裁成方形底座
+const WIN_W = WIN;
+const WIN_H = WIN;
+const PILL_H = BALL;
 const EDGE = 24;   // 贴屏幕边缘的留白
 
 const clamp = (n, min, max) => Math.min(Math.max(n, min), max);
@@ -54,17 +57,20 @@ function createOrb(opts) {
   /** 默认位置：主屏右侧、竖向偏下（避开菜单栏与 Dock） */
   function defaultPos() {
     const a = screen.getPrimaryDisplay().workArea;
-    return { x: a.x + a.width - WIN - EDGE, y: a.y + Math.round(a.height * 0.62) };
+    return {
+      x: a.x + a.width - WIN - EDGE,
+      y: a.y + Math.round(a.height * 0.62),
+    };
   }
 
-  /** 把坐标收进某块屏幕的可见区：整颗球必须留在 workArea 内，
-   *  否则用户把球拖到屏幕外就再也找不回来了（也避免压住菜单栏 / Dock）。
+  /** 把坐标收进某块屏幕的可见区：整个 HUD 悬浮条必须留在 workArea 内，
+   *  否则用户拖到屏幕外就再也找不回来了（也避免压住菜单栏 / Dock）。
    *
-   *  跨屏坑：拿整块 probe 去 getDisplayMatching，球刚跨过屏幕边界时仍会被
+   *  跨屏坑：拿整块 probe 去 getDisplayMatching，刚跨过屏幕边界时仍会被
    *  判给原屏幕，然后 clamp 回来 —— 表现为「拖到边缘就卡住，拖不到副屏」。
-   *  改成：① 已完整落在某块 workArea 内就直接放行；② 否则按球心找屏幕再夹。 */
+   *  改成：① 已完整落在某块 workArea 内就直接放行；② 否则按中心点找屏幕再夹。 */
   function clampToDisplay(pos) {
-    const probe = { x: Math.round(pos.x), y: Math.round(pos.y), width: WIN, height: WIN };
+    const probe = { x: Math.round(pos.x), y: Math.round(pos.y), width: WIN_W, height: WIN_H };
     const inside = screen.getAllDisplays().some((d) => {
       const a = d.workArea;
       return probe.x >= a.x && probe.y >= a.y
@@ -73,18 +79,18 @@ function createOrb(opts) {
     });
     if (inside) return { x: probe.x, y: probe.y };
     const a = screen.getDisplayMatching({
-      x: probe.x + Math.round(WIN / 2), y: probe.y + Math.round(WIN / 2), width: 1, height: 1,
+      x: probe.x + Math.round(WIN_W / 2), y: probe.y + Math.round(WIN_H / 2), width: 1, height: 1,
     }).workArea;
     return {
-      x: clamp(probe.x, a.x, Math.max(a.x, a.x + a.width - WIN)),
-      y: clamp(probe.y, a.y, Math.max(a.y, a.y + a.height - WIN)),
+      x: clamp(probe.x, a.x, Math.max(a.x, a.x + a.width - WIN_W)),
+      y: clamp(probe.y, a.y, Math.max(a.y, a.y + a.height - WIN_H)),
     };
   }
 
   function readPos() {
     try {
       const raw = JSON.parse(fs.readFileSync(posPath, 'utf8'));
-      if (Number.isFinite(raw && raw.x) && Number.isFinite(raw && raw.y)) return clampToDisplay(raw);
+      if (raw && raw.hud !== 2 && Number.isFinite(raw.x) && Number.isFinite(raw.y)) return clampToDisplay(raw);
     } catch { /* 首次运行 / 文件损坏都回默认位置 */ }
     return clampToDisplay(defaultPos());
   }
@@ -154,7 +160,7 @@ function createOrb(opts) {
     if (win && !win.isDestroyed()) return win;
     const pos = readPos();
     win = new BrowserWindow({
-      x: pos.x, y: pos.y, width: WIN, height: WIN,
+      x: pos.x, y: pos.y, width: WIN_W, height: WIN_H,
       frame: false, transparent: true, backgroundColor: '#00000000',
       resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
       hasShadow: false, roundedCorners: false, skipTaskbar: true, autoHideMenuBar: true,
@@ -247,6 +253,10 @@ function createOrb(opts) {
     return !!(win && !win.isDestroyed() && win.isVisible());
   }
 
+  function isFocused() {
+    return !!(win && !win.isDestroyed() && win.isFocused());
+  }
+
   function ownsWindow(w) {
     return !!(w && win && !win.isDestroyed() && w === win);
   }
@@ -277,7 +287,7 @@ function createOrb(opts) {
     win = null;
   }
 
-  return { show, hide, isVisible, ownsWindow, bounds, setStatus, destroy, BALL, WIN };
+  return { show, hide, isVisible, isFocused, ownsWindow, bounds, setStatus, destroy, BALL, WIN, WIN_W, WIN_H, PILL_H };
 }
 
-module.exports = { createOrb, BALL, WIN };
+module.exports = { createOrb, BALL, WIN, WIN_W, WIN_H, PILL_H };

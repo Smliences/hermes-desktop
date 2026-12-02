@@ -232,6 +232,9 @@ function publishOrbContext() {
         role: i.kind === 'user' ? 'user' : 'assistant',
         text: String(i.text).slice(0, 4000),
         done: i.done !== false,
+        ts: Number(i.ts) || 0,
+        tokens: Number(i.tokens) || 0,
+        turnMs: Number(i.turnMs) || 0,
       }));
     try {
       api.orbContext({
