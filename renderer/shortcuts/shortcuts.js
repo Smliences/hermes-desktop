@@ -310,6 +310,18 @@ window.addEventListener('keydown', (e) => {
     if (api && typeof api.enterOrb === 'function') api.enterOrb();
     return;
   }
+  // 长对话内按 Option+↑ / Option+↓ 快速跳上/下一条用户提问
+  if (e.altKey && !e.shiftKey && !e.metaKey && !e.ctrlKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    const nav = $('#prompt-nav');
+    const modalOpen = ['#palette', '#settings-page', '#help-modal', '#kb-modal', '#attach-lightbox']
+      .some((sel) => { const n = $(sel); return n && !n.hidden; });
+    const subOpen = [...document.querySelectorAll('.subpage')].some((p) => !p.hidden);
+    if (nav && !nav.hidden && !modalOpen && !subOpen && typeof jumpPrompt === 'function') {
+      e.preventDefault();
+      jumpPrompt(e.key === 'ArrowUp' ? -1 : 1);
+      return;
+    }
+  }
   const combo = comboFromEvent(e);
   if (!combo) return;
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')
@@ -325,6 +337,10 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     // 严格单层命中即 return 栈：最上层优先，每次 Esc 只关最顶层一个
     if (KbDrag.on || KbDrag.armed) { kbDragReset(); return; }
+    const lb = $('#attach-lightbox');
+    if (lb && !lb.hidden && typeof closeAttachLightbox === 'function') { closeAttachLightbox(); return; }
+    const pnavList = $('#pnav-list');
+    if (pnavList && !pnavList.hidden && typeof closePromptList === 'function') { closePromptList(); return; }
     if (closeAllOverlays()) return;
     const kbMoreMenu = $('#kb-more-menu');
     if (kbMoreMenu && !kbMoreMenu.hidden) { kbMoreToggle(false); return; }

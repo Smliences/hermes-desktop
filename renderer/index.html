@@ -164,6 +164,29 @@
         <div id="a11y-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
       </div>
 
+      <!-- 长对话提问快速跳转（≥ 2 条用户消息时显示，支持 Option+↑/↓ 与大纲直达） -->
+      <div id="prompt-nav" class="prompt-nav" hidden aria-label="提问导航">
+        <button type="button" id="pnav-prev" class="pnav-btn" title="上一条提问 (⌥↑)" aria-label="上一条提问">
+          <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12.2V3.8M4.6 7.2 8 3.8l3.4 3.4"/></svg>
+        </button>
+        <button type="button" id="pnav-count" class="pnav-count" title="展开提问大纲" aria-haspopup="menu" aria-expanded="false">1/1</button>
+        <button type="button" id="pnav-next" class="pnav-btn" title="下一条提问 (⌥↓)" aria-label="下一条提问">
+          <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.8v8.4M4.6 8.8 8 12.2l3.4-3.4"/></svg>
+        </button>
+        <div id="pnav-list" class="pnav-list" role="menu" hidden></div>
+      </div>
+
+      <!-- 附件图片灯箱预览 -->
+      <div id="attach-lightbox" class="attach-lightbox" hidden role="dialog" aria-modal="true" aria-label="图片预览">
+        <div class="alb-box">
+          <img id="alb-img" alt="" />
+          <div class="alb-foot">
+            <span id="alb-name" class="alb-name"></span>
+            <button type="button" id="alb-close" class="alb-close" aria-label="关闭预览">关闭</button>
+          </div>
+        </div>
+      </div>
+
       <!-- ══════════ Composer（dsh 大圆角白卡） ══════════ -->
       <div id="composer-wrap">
         <button type="button" id="scroll-bottom-btn" class="scroll-bottom-pill" hidden title="回到底部并恢复自动跟随">

@@ -130,6 +130,10 @@ function sessionItemEl(s, { query = '', snippet = '' } = {}) {
     }
   };
   li.onclick = activate;
+  li.oncontextmenu = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    openSessionMenu(s, li, { x: e.clientX, y: e.clientY });
+  };
   li.onkeydown = (e) => {
     if (e.target !== li) return; // 让 ⋯ 自己处理，避免冒泡后重复触发
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(); }
@@ -614,11 +618,16 @@ function openMoveToProjectMenu(s, onBack) {
     toast(`已移到「${p.label || p.id}」`, 2200);
   };
 }
-function openSessionMenu(s, anchor) {
+function openSessionMenu(s, anchor, coords) {
   const m = $('#session-menu'); if (!m) return;
-  const r = anchor.getBoundingClientRect();
-  m.style.left = Math.max(8, Math.min(r.right - 156, window.innerWidth - 180)) + 'px';
-  m.style.top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - 300)) + 'px';
+  if (coords && typeof coords.x === 'number' && typeof coords.y === 'number') {
+    m.style.left = Math.max(8, Math.min(coords.x, window.innerWidth - 184)) + 'px';
+    m.style.top = Math.max(8, Math.min(coords.y, window.innerHeight - 300)) + 'px';
+  } else {
+    const r = anchor.getBoundingClientRect();
+    m.style.left = Math.max(8, Math.min(r.right - 156, window.innerWidth - 180)) + 'px';
+    m.style.top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - 300)) + 'px';
+  }
   m.innerHTML = `<button data-act="rename">${menuRow('rename', '重命名')}</button>
     <button data-act="pin">${menuRow(s.pinned ? 'unpin' : 'pin', s.pinned ? '取消置顶' : '置顶会话')}</button>
     <button data-act="move">⇢ 移到项目…</button>

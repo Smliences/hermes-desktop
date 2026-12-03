@@ -215,32 +215,167 @@ async function runSlashCommand(row, argText, typedName) {
   else { renderTabs(); }
 }
 
+let paletteProfiles = [];
+function paletteFuzzyMatch(hay, q) {
+  if (!q) return true;
+  const h = String(hay || '').toLowerCase();
+  const n = q.toLowerCase();
+  if (h.includes(n)) return true;
+  let hi = 0;
+  for (let ni = 0; ni < n.length; ni++) {
+    const ch = n[ni];
+    if (ch === ' ') continue;
+    const at = h.indexOf(ch, hi);
+    if (at < 0) return false;
+    hi = at + 1;
+  }
+  return true;
+}
+function paletteCatalog() {
+  const out = [];
+  // 1. 导航页面
+  const pages = [
+    { group: '导航页面', cmd: '群聊房间', desc: '多 Agent 协作群聊', tag: '页面', kw: 'groups 群聊 房间', run: () => { if (typeof showGroups === 'function') showGroups(); } },
+    { group: '导航页面', cmd: '任务看板', desc: '管理进度与派发 Agent', tag: '页面', kw: 'kanban 看板 任务', run: () => { if (typeof showKanban === 'function') showKanban(true); } },
+    { group: '导航页面', cmd: '消息平台接入', desc: 'Telegram / 微信 / 飞书 Gateway', tag: '页面', kw: 'gateway 消息 平台', run: () => { if (typeof showGateway === 'function') showGateway(); } },
+    { group: '导航页面', cmd: '插件管理', desc: '查看与启停已安装插件', tag: '页面', kw: 'plugins 插件', run: () => { if (typeof togglePage === 'function') togglePage($('#plugins-page')); } },
+    { group: '导航页面', cmd: '技能管理', desc: '查看与启停已安装技能', tag: '页面', kw: 'skills 技能', run: () => { if (typeof togglePage === 'function') togglePage($('#skills-page')); } },
+    { group: '导航页面', cmd: '应用设置', desc: '主题、字号、模型与快捷键', tag: '页面', kw: 'settings 设置 偏好', run: () => { if (typeof toggleSettings === 'function') toggleSettings(true); } },
+  ];
+  out.push(...pages);
+  // 2. 最近会话
+  const sessions = Array.isArray(state.sessions) ? state.sessions.slice(0, 12) : [];
+  for (const s of sessions) {
+    if (!s || !s.id) continue;
+    const title = typeof sessionLabel === 'function' ? sessionLabel(s) : (s.title || s.preview || s.id.slice(0, 8));
+    out.push({
+      group: '最近会话',
+      cmd: title,
+      desc: s.preview && s.preview !== title ? String(s.preview).slice(0, 48) : (s.cwd ? String(s.cwd).split('/').filter(Boolean).pop() : s.id.slice(0, 8)),
+      tag: '会话',
+      kw: `${title} ${s.preview || ''} ${s.id}`,
+      run: () => { if (typeof openSession === 'function') openSession(s.id); },
+    });
+  }
+  // 3. 切换模型
+  const models = typeof modelRows === 'function' ? modelRows() : [];
+  for (const m of models.slice(0, 12)) {
+    if (!m || !m.key) continue;
+    const isCur = m.key === (state.config && state.config.model);
+    out.push({
+      group: '切换模型',
+      cmd: m.name || m.key,
+      desc: isCur ? '当前使用中' : (m.tag || '设为默认模型'),
+      tag: isCur ? '当前' : '模型',
+      kw: `model 模型 ${m.key} ${m.name || ''} ${m.tag || ''}`,
+      run: () => { if (typeof setModel === 'function') setModel(m.key); },
+    });
+  }
+  // 4. 切换 Profile
+  for (const pf of paletteProfiles) {
+    if (!pf || !pf.name) continue;
+    out.push({
+      group: '切换 Profile',
+      cmd: pf.name,
+      desc: pf.current ? '当前 Profile' : '切换并重载到该 Profile',
+      tag: pf.current ? '当前' : 'Profile',
+      kw: `profile 环境 切换 ${pf.name}`,
+      run: () => { if (!pf.current && typeof doSwitchProfile === 'function') doSwitchProfile(pf.name); },
+    });
+  }
+  // 5. 快捷命令
+  for (const c of COMMANDS) {
+    out.push({
+      group: '快捷命令',
+      cmd: c.cmd,
+      desc: c.desc,
+      tag: '命令',
+      kw: `${c.cmd} ${c.desc}`,
+      run: c.run,
+    });
+  }
+  return out;
+}
 function togglePalette(show) {
   $('#palette').hidden = !show;
   if (show) {
-    $('#palette-input').value = ''; $('#palette-input').placeholder = '输入命令…';
-    paletteFilter(''); setTimeout(() => $('#palette-input').focus(), 30);
+    $('#palette-input').value = '';
+    $('#palette-input').placeholder = '搜索会话、页面、模型、Profile 或命令…';
+    paletteFilter('');
+    setTimeout(() => $('#palette-input').focus(), 30);
+    if (api && typeof api.profileList === 'function') {
+      Promise.resolve(api.profileList()).then((r) => {
+        if (!r || !Array.isArray(r.profiles)) return;
+        paletteProfiles = r.profiles.map((p) => ({ name: p.name, current: p.name === r.current }));
+        if (!$('#palette').hidden) paletteFilter($('#palette-input').value.trim());
+      }).catch(() => {});
+    }
   }
 }
 function paletteFilter(q) {
-  paletteItems = COMMANDS.filter((c) => !q || c.cmd.includes(q) || c.desc.includes(q));
-  paletteSel = 0; renderPalette();
+  const query = String(q || '').trim();
+  const all = paletteCatalog();
+  if (!query) {
+    // 默认态展示最常用精简集合（命令 + 页面 + 最近 5 条会话 + Profile），避免首屏过长
+    const counts = {};
+    const limits = { '快捷命令': 8, '导航页面': 6, '最近会话': 5, '切换模型': 4, '切换 Profile': 4 };
+    paletteItems = all.filter((it) => {
+      counts[it.group] = (counts[it.group] || 0) + 1;
+      return counts[it.group] <= (limits[it.group] || 6);
+    });
+  } else {
+    paletteItems = all.filter((c) => paletteFuzzyMatch(`${c.cmd} ${c.desc} ${c.kw || ''} ${c.group}`, query));
+  }
+  paletteSel = 0;
+  renderPalette(query);
 }
-function renderPalette() {
+function renderPalette(query = '') {
   const ul = $('#palette-list'); ul.innerHTML = '';
+  if (!paletteItems.length) {
+    const empty = document.createElement('li');
+    empty.className = 'p-empty';
+    empty.textContent = '没有匹配的命令、会话或配置';
+    ul.appendChild(empty);
+    return;
+  }
+  let lastGroup = '';
+  let activeLi = null;
   paletteItems.forEach((c, i) => {
-    const li = document.createElement('li'); if (i === paletteSel) li.classList.add('sel');
-    li.innerHTML = `<span class="p-cmd">${esc(c.cmd)}</span><span class="p-desc">${esc(c.desc)}</span>`;
+    if (c.group && c.group !== lastGroup) {
+      lastGroup = c.group;
+      const gh = document.createElement('li');
+      gh.className = 'p-group';
+      gh.setAttribute('role', 'presentation');
+      gh.textContent = c.group;
+      ul.appendChild(gh);
+    }
+    const li = document.createElement('li');
+    if (i === paletteSel) { li.classList.add('sel'); activeLi = li; }
+    const cmdHtml = typeof hlMark === 'function' ? hlMark(c.cmd, query) : esc(c.cmd);
+    const descHtml = typeof hlMark === 'function' ? hlMark(c.desc || '', query) : esc(c.desc || '');
+    const tagHtml = c.tag ? `<span class="p-tag">${esc(c.tag)}</span>` : '';
+    li.innerHTML = `<span class="p-cmd">${cmdHtml}</span><span class="p-desc">${descHtml}</span>${tagHtml}`;
+    li.onmouseenter = () => { if (paletteSel !== i) { paletteSel = i; ul.querySelectorAll('li.sel').forEach((n) => n.classList.remove('sel')); li.classList.add('sel'); } };
     li.onclick = () => { togglePalette(false); c.run(); };
     ul.appendChild(li);
   });
+  if (activeLi && typeof activeLi.scrollIntoView === 'function') {
+    activeLi.scrollIntoView({ block: 'nearest' });
+  }
 }
 $('#palette-input').addEventListener('input', (e) => paletteFilter(e.target.value.trim()));
 $('#palette-input').addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowDown') { paletteSel = Math.min(paletteItems.length - 1, paletteSel + 1); renderPalette(); e.preventDefault(); }
-  else if (e.key === 'ArrowUp') { paletteSel = Math.max(0, paletteSel - 1); renderPalette(); e.preventDefault(); }
-  else if (e.key === 'Enter') { const c = paletteItems[paletteSel]; togglePalette(false); c && c.run(); }
-  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); togglePalette(false); }
+  if (e.key === 'ArrowDown') {
+    if (paletteItems.length) paletteSel = (paletteSel + 1) % paletteItems.length;
+    renderPalette($('#palette-input').value.trim()); e.preventDefault();
+  } else if (e.key === 'ArrowUp') {
+    if (paletteItems.length) paletteSel = (paletteSel - 1 + paletteItems.length) % paletteItems.length;
+    renderPalette($('#palette-input').value.trim()); e.preventDefault();
+  } else if (e.key === 'Enter') {
+    const c = paletteItems[paletteSel]; togglePalette(false); c && c.run();
+  } else if (e.key === 'Escape') {
+    e.preventDefault(); e.stopPropagation(); togglePalette(false);
+  }
 });
 $('#palette').addEventListener('click', (e) => { if (e.target.id === 'palette') togglePalette(false); });
 

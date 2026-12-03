@@ -603,13 +603,135 @@ body.dropping #composer { border-color: var(--accent); box-shadow: 0 0 0 2px col
 .compact .cat-card, .compact .mk-card, .compact .err-card { min-width: 0; }
 .compact .err-meta { flex-wrap: wrap; }
 
-/* ── 流式分块渲染与中途纠偏按钮（双主题 CSS token） ──────────────── */
+/* ── 流式分块渲染与中途纠偏 / 排队操作按钮（双主题 CSS token） ──────────────── */
 .md-committed:empty { display: none; }
-.qi-steer {
-  margin-left: auto; padding: 1px 7px; border: 1px solid var(--line-2); border-radius: var(--r-xs);
-  background: var(--canvas); color: var(--blue); font: 500 10.5px/1.4 var(--sans); cursor: pointer;
+.qi-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.qi-steer, .qi-btn {
+  padding: 2px 7px; border: 1px solid var(--line-2); border-radius: var(--r-xs);
+  background: var(--canvas); color: var(--text-2); font: 500 10.5px/1.35 var(--sans); cursor: pointer;
+  transition: background .12s var(--ease), border-color .12s var(--ease), color .12s var(--ease);
 }
+.qi-steer { color: var(--blue); }
 .qi-steer:hover { border-color: var(--accent); background: var(--blue-soft); }
+.qi-btn:hover { border-color: var(--line-2); background: var(--fill-2); color: var(--text); }
+.qi-btn:focus-visible, .qi-steer:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* ── 命令面板（⌘K）分组与高亮（双主题 CSS token） ── */
+#palette-list li.p-group {
+  padding: 7px 10px 3px; margin-top: 2px;
+  font-size: 10.5px; font-weight: 600; letter-spacing: .04em;
+  color: var(--caption); cursor: default; background: transparent !important;
+  pointer-events: none;
+}
+#palette-list li.p-empty {
+  padding: 18px 12px; text-align: center; font-size: 12.5px;
+  color: var(--caption); cursor: default; background: transparent !important;
+}
+#palette-list .p-tag {
+  flex: 0 0 auto; margin-left: auto; padding: 1px 6px; border-radius: var(--r-xs);
+  font: 500 10px/1.4 var(--mono); color: var(--text-3);
+  background: var(--fill-2); border: 1px solid var(--line);
+}
+#palette-list mark {
+  background: color-mix(in srgb, var(--blue) 18%, transparent);
+  color: var(--text); border-radius: 2px; padding: 0 1px;
+}
+
+/* ── 附件图片缩略图卡片与灯箱预览 ── */
+.attach-item.is-image {
+  position: relative; padding: 4px 22px 4px 4px; gap: 7px;
+  border-radius: var(--r-sm); background: var(--fill-2); border: 1px solid var(--line);
+}
+.ai-thumb-btn {
+  padding: 0; border: 0; background: none; border-radius: 6px; overflow: hidden;
+  display: inline-flex; flex-shrink: 0; cursor: zoom-in;
+  border: 1px solid var(--line);
+}
+.ai-thumb-btn:hover { border-color: var(--accent); }
+.ai-thumb-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.attach-item.is-image .ai-thumb {
+  width: 34px; height: 34px; object-fit: cover; display: block; border-radius: 5px;
+}
+.attach-lightbox {
+  position: fixed; inset: 0; z-index: 1200;
+  background: color-mix(in srgb, var(--n-1000) 58%, transparent);
+  display: grid; place-items: center; padding: 24px;
+  animation: ui-pop .14s var(--ease);
+}
+.alb-box {
+  max-width: min(88vw, 960px); max-height: 86vh;
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--canvas); border: 1px solid var(--line-2);
+  border-radius: var(--r-lg); box-shadow: var(--elev);
+}
+#alb-img {
+  max-width: 100%; max-height: calc(86vh - 44px); object-fit: contain; display: block;
+  background: var(--sidebar-fill);
+}
+.alb-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px 12px; border-top: 1px solid var(--line); background: var(--canvas);
+}
+.alb-name { font: 500 12px/1.3 var(--mono); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alb-close {
+  padding: 4px 10px; border-radius: var(--r-xs); font-size: 12px;
+  border: 1px solid var(--line-2); background: var(--canvas); color: var(--text);
+}
+.alb-close:hover { background: var(--fill-2); }
+
+/* ── 长对话提问快速跳转悬浮胶囊 + 大纲浮层 ── */
+.prompt-nav {
+  position: absolute; top: 54px; right: 18px; z-index: 18;
+  display: inline-flex; align-items: center; gap: 1px;
+  padding: 2px; border-radius: 999px;
+  background: color-mix(in srgb, var(--canvas) 92%, transparent);
+  border: 1px solid var(--line-2);
+  box-shadow: var(--elev-sm);
+  user-select: none;
+}
+.pnav-btn {
+  width: 24px; height: 24px; border-radius: 50%;
+  display: grid; place-items: center; color: var(--text-3);
+  transition: background .12s var(--ease), color .12s var(--ease);
+}
+.pnav-btn:hover:not(:disabled) { background: var(--fill-2); color: var(--text); }
+.pnav-btn:disabled { opacity: .35; cursor: default; }
+.pnav-count {
+  height: 24px; padding: 0 7px; border-radius: 999px;
+  font: 500 11px/24px var(--mono); font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+  transition: background .12s var(--ease), color .12s var(--ease);
+}
+.pnav-count:hover { background: var(--fill-2); color: var(--text); }
+.pnav-btn:focus-visible, .pnav-count:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pnav-list {
+  position: absolute; top: calc(100% + 6px); right: 0;
+  width: 268px; max-height: 280px; overflow-y: auto; padding: 4px;
+  background: var(--canvas); border: 1px solid var(--line-2);
+  border-radius: var(--r-md); box-shadow: var(--elev);
+  display: flex; flex-direction: column; gap: 1px;
+  animation: ui-pop .12s var(--ease);
+}
+.pnav-item {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 6px 8px; border-radius: var(--r-sm); text-align: left;
+  font-size: 12px; color: var(--text-2);
+  transition: background .12s var(--ease), color .12s var(--ease);
+}
+.pnav-item:hover { background: var(--fill-2); color: var(--text); }
+.pnav-item.active { background: var(--blue-soft); color: var(--text); font-weight: 500; }
+.pnav-idx {
+  flex: 0 0 auto; min-width: 18px; height: 18px; border-radius: 5px;
+  display: grid; place-items: center; font: 600 10px/1 var(--mono);
+  background: var(--fill-2); color: var(--text-3);
+}
+.pnav-item.active .pnav-idx { background: var(--blue); color: var(--on-blue); }
+.pnav-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bubble.prompt-flash {
+  box-shadow: 0 0 0 2px var(--accent), 0 4px 16px color-mix(in srgb, var(--blue) 18%, transparent);
+  transition: box-shadow .24s var(--ease);
+}
+.compact .prompt-nav { top: 48px; right: 10px; }
 
 /* ══════════ 12. 交互质感与动效微调（双主题 CSS token） ══════════ */
 @keyframes ui-enter {

@@ -218,6 +218,7 @@ function renderChat() {
   syncComposerState();
   syncCodeScrollHints();
   scrollBottom();
+  syncPromptNav();
   publishOrbContext();
 }
 
@@ -573,12 +574,108 @@ function syncScrollBottomBtn() {
     sc.addEventListener('scroll', () => {
       const atBottom = sc.scrollHeight - sc.scrollTop - sc.clientHeight <= 48;
       sc._userScrolledAway = !atBottom;
+      const tab = activeTab();
+      if (tab) {
+        tab._scrollTop = sc.scrollTop;
+        tab._scrolledAway = sc._userScrolledAway;
+      }
       syncScrollBottomBtn();
+      syncPromptNav();
     }, { passive: true });
   }
   const sbb = $('#scroll-bottom-btn');
   if (sbb) sbb.addEventListener('click', () => scrollBottom(true));
 }
+/* ---------- 长对话提问快速跳转（↑ / ↓ + 大纲直达） ---------- */
+function promptUserNodes() {
+  const chat = $('#chat');
+  return chat ? [...chat.querySelectorAll('.msg.msg-user')] : [];
+}
+function activePromptIndex(nodes) {
+  const sc = $('#chat-scroll');
+  if (!sc || !nodes.length) return -1;
+  const top = sc.scrollTop + 88;
+  let cur = 0;
+  for (let i = 0; i < nodes.length; i++) {
+    if (nodes[i].offsetTop <= top) cur = i;
+    else break;
+  }
+  return cur;
+}
+function closePromptList() {
+  const list = $('#pnav-list');
+  const cnt = $('#pnav-count');
+  if (list) list.hidden = true;
+  if (cnt) cnt.setAttribute('aria-expanded', 'false');
+}
+function syncPromptNav() {
+  const nav = $('#prompt-nav');
+  if (!nav) return;
+  const main = $('#main');
+  const nodes = promptUserNodes();
+  const show = nodes.length >= 2 && state.view === 'chat' && !(main && main.classList.contains('empty'));
+  nav.hidden = !show;
+  if (!show) { closePromptList(); return; }
+  const cur = activePromptIndex(nodes);
+  const cnt = $('#pnav-count');
+  if (cnt) cnt.textContent = `${cur + 1}/${nodes.length}`;
+  const prev = $('#pnav-prev'), next = $('#pnav-next');
+  if (prev) prev.disabled = cur <= 0;
+  if (next) next.disabled = cur >= nodes.length - 1;
+}
+function jumpPromptTo(index) {
+  const sc = $('#chat-scroll');
+  const nodes = promptUserNodes();
+  if (!sc || !nodes.length) return;
+  const idx = Math.max(0, Math.min(nodes.length - 1, index));
+  const target = nodes[idx];
+  const smooth = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  sc.scrollTo({ top: Math.max(0, target.offsetTop - 20), behavior: smooth ? 'smooth' : 'auto' });
+  const bubble = target.querySelector('.bubble') || target;
+  bubble.classList.remove('prompt-flash');
+  void bubble.offsetWidth;
+  bubble.classList.add('prompt-flash');
+  clearTimeout(bubble._flashTimer);
+  bubble._flashTimer = setTimeout(() => bubble.classList.remove('prompt-flash'), 950);
+  closePromptList();
+  setTimeout(syncPromptNav, 120);
+}
+function jumpPrompt(delta) {
+  const nodes = promptUserNodes();
+  if (nodes.length < 2) return;
+  const cur = activePromptIndex(nodes);
+  jumpPromptTo(cur + delta);
+}
+(() => {
+  const prev = $('#pnav-prev'), next = $('#pnav-next'), cnt = $('#pnav-count'), list = $('#pnav-list');
+  if (prev) prev.onclick = () => jumpPrompt(-1);
+  if (next) next.onclick = () => jumpPrompt(1);
+  if (cnt && list) {
+    cnt.onclick = (e) => {
+      e.stopPropagation();
+      const willOpen = list.hidden;
+      if (!willOpen) { closePromptList(); return; }
+      const nodes = promptUserNodes();
+      const cur = activePromptIndex(nodes);
+      list.textContent = '';
+      nodes.forEach((n, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pnav-item' + (i === cur ? ' active' : '');
+        btn.setAttribute('role', 'menuitem');
+        const txt = String((n._item && n._item.text) || n.textContent || '').replace(/\s+/g, ' ').trim();
+        btn.innerHTML = `<span class="pnav-idx">${i + 1}</span><span class="pnav-txt">${esc(txt.slice(0, 56) || '（空消息）')}</span>`;
+        btn.onclick = () => jumpPromptTo(i);
+        list.appendChild(btn);
+      });
+      list.hidden = false;
+      cnt.setAttribute('aria-expanded', 'true');
+    };
+    document.addEventListener('click', (e) => {
+      if (!list.hidden && !e.target.closest('#prompt-nav')) closePromptList();
+    });
+  }
+})();
 /** 只在用户本来就贴着底部时自动跟随；查看历史时保留当前锚点。 */
 function scrollBottom(force = false) {
   const sc = $('#chat-scroll');

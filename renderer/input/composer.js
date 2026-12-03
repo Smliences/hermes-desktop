@@ -319,6 +319,8 @@ function renderQueue() {
     lbl.className = 'qi-text';
     const attCount = Array.isArray(entry.attachments) ? entry.attachments.length : 0;
     lbl.textContent = '◷ 排队中：' + String(entry.text || '').replace(/\s+/g, ' ').slice(0, 80) + (attCount ? ` · 📎${attCount}` : '');
+    const acts = document.createElement('span');
+    acts.className = 'qi-actions';
     if (tab.running && api && typeof api.steer === 'function' && !attCount) {
       const steerBtn = document.createElement('button');
       steerBtn.type = 'button'; steerBtn.className = 'qi-steer'; steerBtn.textContent = '即刻插话';
@@ -328,19 +330,76 @@ function renderQueue() {
         renderQueue();
         if (item && item.text) steerTurn(tab, item.text);
       };
-      row.append(lbl, steerBtn);
-    } else {
-      row.append(lbl);
+      acts.appendChild(steerBtn);
     }
+    if (idx > 0) {
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button'; upBtn.className = 'qi-btn qi-up'; upBtn.textContent = '↑';
+      upBtn.title = '上移一位优先发送'; upBtn.setAttribute('aria-label', '上移排队消息');
+      upBtn.onclick = () => {
+        const tmp = q[idx - 1]; q[idx - 1] = q[idx]; q[idx] = tmp;
+        renderQueue();
+      };
+      acts.appendChild(upBtn);
+    }
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button'; editBtn.className = 'qi-btn qi-edit'; editBtn.textContent = '编辑';
+    editBtn.title = '移回输入框修改';
+    editBtn.onclick = () => {
+      const [item] = q.splice(idx, 1);
+      if (item) {
+        const inp = $('#input');
+        if (inp) {
+          const cur = inp.value.trim();
+          inp.value = cur ? (item.text + '\n' + cur) : item.text;
+          autoGrow(); updateCount(); inp.focus();
+        }
+        if (Array.isArray(item.attachments) && item.attachments.length) {
+          const curAtts = tabAttachments(tab);
+          for (const a of item.attachments) {
+            if (curAtts.length < ATTACH_MAX && !curAtts.some((x) => x.path === a.path)) curAtts.push(a);
+          }
+          renderAttach();
+        }
+      }
+      renderQueue();
+    };
+    acts.appendChild(editBtn);
     const rm = document.createElement('button');
     rm.type = 'button'; rm.className = 'qi-x'; rm.textContent = '×';
-    rm.title = '取消排队';
+    rm.title = '取消排队'; rm.setAttribute('aria-label', '取消排队');
     rm.onclick = () => { q.splice(idx, 1); renderQueue(); };
-    row.append(rm);
+    acts.appendChild(rm);
+    row.append(lbl, acts);
     bar.appendChild(row);
   });
 }
-/** 附件条：空列表整体隐藏，不占用输入框布局高度 */
+function openAttachLightbox(src, name) {
+  const lb = $('#attach-lightbox');
+  const img = $('#alb-img');
+  const nm = $('#alb-name');
+  if (!lb || !img) return;
+  img.src = src;
+  img.alt = name || '图片预览';
+  if (nm) nm.textContent = name || '';
+  lb.hidden = false;
+  const closeBtn = $('#alb-close');
+  if (closeBtn) closeBtn.focus();
+}
+function closeAttachLightbox() {
+  const lb = $('#attach-lightbox');
+  if (!lb || lb.hidden) return;
+  lb.hidden = true;
+  const img = $('#alb-img');
+  if (img) img.removeAttribute('src');
+}
+(() => {
+  const lb = $('#attach-lightbox');
+  const closeBtn = $('#alb-close');
+  if (closeBtn) closeBtn.onclick = closeAttachLightbox;
+  if (lb) lb.addEventListener('click', (e) => { if (e.target === lb) closeAttachLightbox(); });
+})();
+/** 附件条：空列表整体隐藏，不占用输入框布局高度；图片渲染缩略图卡支持点击放大 */
 function renderAttach() {
   const box = $('#attach-list');
   if (!box) return;
@@ -349,15 +408,24 @@ function renderAttach() {
   if (!list.length) { box.hidden = true; return; }
   box.hidden = false;
   for (const a of list) {
+    const isImg = a.kind === 'image' && (a.dataUrl || a.path);
     const item = document.createElement('span');
-    item.className = 'attach-item';
+    item.className = isImg ? 'attach-item is-image' : 'attach-item';
     item.setAttribute('role', 'listitem');
-    if (a.kind === 'image' && a.path) {
+    if (isImg) {
+      const src = a.dataUrl || ('file://' + encodeURI(a.path).replace(/#/g, '%23').replace(/\?/g, '%3F'));
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ai-thumb-btn';
+      btn.title = `${a.name}（点击预览大图）`;
+      btn.setAttribute('aria-label', `预览图片 ${a.name}`);
       const img = document.createElement('img');
       img.className = 'ai-thumb';
-      img.src = 'file://' + encodeURI(a.path).replace(/#/g, '%23').replace(/\?/g, '%3F');
+      img.src = src;
       img.alt = a.name;
-      item.appendChild(img);
+      btn.appendChild(img);
+      btn.onclick = () => openAttachLightbox(src, a.name);
+      item.appendChild(btn);
     } else {
       const ico = document.createElement('span');
       ico.className = 'ai-ico';
@@ -781,10 +849,14 @@ $('#input').addEventListener('paste', (e) => {
   e.preventDefault();
   const reader = new FileReader();
   reader.onload = async () => {
+    const dataUrl = String(reader.result || '');
     try {
-      const r = await api.saveClipboardImage(String(reader.result || ''));
-      if (r && r.ok && r.path) addAttachments([r.path]);
-      else toast((r && r.error) || '截图粘贴失败', 2000);
+      const r = await api.saveClipboardImage(dataUrl);
+      if (r && r.ok && r.path) {
+        addAttachments([r.path]);
+        const added = tabAttachments().find((a) => a.path === r.path);
+        if (added && dataUrl) { added.dataUrl = dataUrl; renderAttach(); }
+      } else toast((r && r.error) || '截图粘贴失败', 2000);
     } catch { toast('截图粘贴失败', 2000); }
   };
   reader.readAsDataURL(blob);

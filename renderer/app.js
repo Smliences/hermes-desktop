@@ -42,15 +42,26 @@ function setActiveTab(id, silent) {
   // 这里先取消，再由下面针对旧页签的显式 saveDraftFor(prev) 落地正确归属。
   const inp = $('#input');
   if (inp && inp._draftTimer) { clearTimeout(inp._draftTimer); inp._draftTimer = null; }
-  if (prev && prev.id !== id && typeof saveDraftFor === 'function') saveDraftFor(prev);
+  const _sc = $('#chat-scroll');
+  if (prev && prev.id !== id) {
+    if (typeof saveDraftFor === 'function') saveDraftFor(prev);
+    if (_sc) {
+      prev._scrollTop = _sc.scrollTop;
+      prev._scrolledAway = !!_sc._userScrolledAway;
+    }
+  }
   state.activeTabId = id; state.view = 'chat';
   const _cur = state.tabs.find((x) => x.id === id);
   if (_cur) _cur.unread = false;
-  const _sc = $('#chat-scroll');
-  if (_sc) _sc._userScrolledAway = false;
+  if (_sc) _sc._userScrolledAway = !!(_cur && _cur._scrolledAway);
   closeSubpages();
   document.querySelectorAll('.vt').forEach((b) => b.classList.toggle('active', b.dataset.view === 'chat'));
   renderTabs(); renderChat(); renderSessions(); updateStatus();
+  if (_sc && _cur && _cur._scrolledAway && typeof _cur._scrollTop === 'number') {
+    _sc.scrollTop = _cur._scrollTop;
+    if (typeof syncScrollBottomBtn === 'function') syncScrollBottomBtn();
+    if (typeof syncPromptNav === 'function') syncPromptNav();
+  }
   if (typeof renderAttach === 'function') renderAttach();
   if (typeof renderQueue === 'function') renderQueue();
   syncComposerProject(); // 项目下拉按当前页签的 cwd 回填
@@ -516,7 +527,17 @@ $('#chat').addEventListener('click', (e) => {
     const item = (msg && msg._item) || (row && row._item);
     if (!item) return;
     if (act.dataset.msgAct === 'copy') {
-      copyText(item.text || item.output || '').then(() => toast('已复制该消息', 1200)).catch(() => toast('复制失败'));
+      copyText(item.text || item.output || '').then(() => {
+        toast('已复制该消息', 1200);
+        if (!act._origHtml) act._origHtml = act.innerHTML;
+        act.classList.add('copied');
+        act.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 8.4 6.4 11.6 12.8 4.8"/></svg>';
+        clearTimeout(act._copyTimer);
+        act._copyTimer = setTimeout(() => {
+          act.classList.remove('copied');
+          if (act._origHtml) act.innerHTML = act._origHtml;
+        }, 1400);
+      }).catch(() => toast('复制失败'));
     } else if (act.dataset.msgAct === 'retry') retryFrom(item);
     else if (act.dataset.msgAct === 'to-task' && typeof kbModalOpen === 'function') {
       const tab = activeTab();

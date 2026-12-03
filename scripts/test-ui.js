@@ -1246,6 +1246,78 @@ let CHROME_BIN = null;
     s22.rosterText.includes('deepseek-flash') && s22.closed,
     JSON.stringify(s22));
 
+  /* S23 主界面高频交互升级：右键菜单 / ⌘K 分组命令面板 / 排队编辑与上移 / 提问跳转 / 图片缩略图灯箱 */
+  console.log('\nS23 主界面交互升级（右键菜单 / ⌘K / 排队编辑 / 提问跳转 / 图片预览）');
+  const s23 = await cdp.ev(`(async () => {
+    setSidebar(true);
+    await new Promise((r) => setTimeout(r, 80));
+    // 1. 侧栏会话右键菜单
+    const row = document.querySelector('#session-list li[role="option"]');
+    let ctxOpen = false;
+    if (row) {
+      row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 280 }));
+      const m = document.querySelector('#session-menu');
+      ctxOpen = !!(m && !m.hidden);
+      closeSessionMenu();
+    }
+    // 2. ⌘K 分组模糊搜索面板
+    togglePalette(true);
+    await new Promise((r) => setTimeout(r, 80));
+    const groups = document.querySelectorAll('#palette-list li.p-group').length;
+    const pInp = document.querySelector('#palette-input');
+    pInp.value = '群聊';
+    pInp.dispatchEvent(new Event('input', { bubbles: true }));
+    const groupHit = [...document.querySelectorAll('#palette-list li:not(.p-group)')].some((li) => li.textContent.includes('群聊房间'));
+    togglePalette(false);
+
+    // 3. 排队消息上移与回填编辑
+    const tab = activeTab();
+    tab.running = true;
+    tab.queued = [{ text: '第一条排队', attachments: [] }, { text: '第二条排队', attachments: [] }];
+    renderQueue();
+    const upBtn = document.querySelector('#queue-bar .qi-up');
+    if (upBtn) upBtn.click();
+    const reorderedFirst = tab.queued[0] && tab.queued[0].text === '第二条排队';
+    const editBtn = document.querySelector('#queue-bar .qi-edit');
+    if (editBtn) editBtn.click();
+    const editedToInput = document.querySelector('#input').value.includes('第二条排队') && tab.queued.length === 1;
+    tab.running = false; tab.queued = []; renderQueue();
+    document.querySelector('#input').value = ''; autoGrow();
+
+    // 4. 图片附件缩略图与灯箱预览
+    tab.attachments = [{ path: '/tmp/demo.png', name: 'demo.png', kind: 'image', dataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' }];
+    renderAttach();
+    const thumbBtn = document.querySelector('#attach-list .ai-thumb-btn');
+    let lbOpened = false, lbClosed = false;
+    if (thumbBtn) {
+      thumbBtn.click();
+      lbOpened = !document.querySelector('#attach-lightbox').hidden;
+      document.querySelector('#alb-close').click();
+      lbClosed = document.querySelector('#attach-lightbox').hidden;
+    }
+    tab.attachments = []; renderAttach();
+
+    // 5. 长对话提问导航与大纲
+    tab.items = [
+      { kind: 'user', text: '第一个问题：检查侧栏高度', ts: Date.now() - 20000 },
+      { kind: 'assistant', text: '回复一', ts: Date.now() - 18000, done: true },
+      { kind: 'user', text: '第二个问题：测试提问大纲跳转', ts: Date.now() - 10000 },
+      { kind: 'assistant', text: '回复二', ts: Date.now() - 8000, done: true },
+    ];
+    renderChat();
+    const pnavVisible = !document.querySelector('#prompt-nav').hidden;
+    document.querySelector('#pnav-count').click();
+    const pnavItems = document.querySelectorAll('#pnav-list .pnav-item').length;
+    document.querySelector('#pnav-list .pnav-item').click();
+    const pnavClosedAfterJump = document.querySelector('#pnav-list').hidden;
+
+    return { ctxOpen, groups, groupHit, reorderedFirst, editedToInput, lbOpened, lbClosed, pnavVisible, pnavItems, pnavClosedAfterJump };
+  })()`);
+  ok('右键会话菜单 / ⌘K 分组搜索 / 排队上移与编辑 / 图片缩略图灯箱 / 提问跳转大纲全部通过',
+    s23.ctxOpen && s23.groups >= 3 && s23.groupHit && s23.reorderedFirst && s23.editedToInput &&
+    s23.lbOpened && s23.lbClosed && s23.pnavVisible && s23.pnavItems === 2 && s23.pnavClosedAfterJump,
+    JSON.stringify(s23));
+
   cdp.close(); srv.close();
   const fails = results.filter((r) => !r.pass);
   console.log(`\nUI 冒烟：${results.length - fails.length} 通过 / ${fails.length} 失败${fails.length ? '（截图在 /tmp/hermes-ui-*.png）' : ''}`);
