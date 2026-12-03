@@ -238,6 +238,11 @@ function shortcutsSave(patch) {
   _shortcutCache = null; // 失效缓存，下一次按键立即用新映射
   return ok;
 }
+const CODE_KEY_MAP = Object.freeze({
+  Slash: '/', Backquote: '`', Comma: ',', Period: '.', Semicolon: ';',
+  Quote: "'", BracketLeft: '[', BracketRight: ']', Backslash: '\\',
+  Equal: '=', Minus: '-', Enter: 'enter', Space: 'space',
+});
 function comboFromEvent(e) {
   const parts = [];
   if (e.metaKey || e.ctrlKey) parts.push('mod');
@@ -246,6 +251,13 @@ function comboFromEvent(e) {
   let k = (e.key || '').toLowerCase();
   if (k === ' ') k = 'space';
   if (['control', 'meta', 'alt', 'shift', 'dead'].includes(k)) return '';
+  // 中文输入法激活时按下 ⌘K / ⌘B / ⌘/ 可能上报 Process 或全角符号，带修饰键时回落到物理键位 e.code
+  if ((e.metaKey || e.ctrlKey) && (!k || k === 'process' || !/^[a-z0-9`\/,.;'[\]\\=-]$/.test(k) && k !== 'enter' && k !== 'space')) {
+    const code = String(e.code || '');
+    if (/^Key[A-Z]$/.test(code)) k = code.slice(3).toLowerCase();
+    else if (/^Digit[0-9]$/.test(code)) k = code.slice(5);
+    else if (CODE_KEY_MAP[code]) k = CODE_KEY_MAP[code];
+  }
   // '?' 是 shift+/ 的产物，作为固定别名直接归一化，避免记成 shift+?
   if (k === '?') return '?';
   parts.push(k);

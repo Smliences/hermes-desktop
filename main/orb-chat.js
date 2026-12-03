@@ -12,7 +12,7 @@
  * 窗口参数的坑与球一致（见 orb.js）：不加 panel 类型、acceptFirstMouse、
  * 透明 + 无边框，圆角由 CSS 裁。
  */
-const { BrowserWindow, ipcMain, screen, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, shell } = require('electron');
 const path = require('path');
 const { WIN_W: ORB_WIN_W, WIN_H: ORB_WIN_H, PILL_H: ORB_PILL_H } = require('./orb');
 
@@ -237,6 +237,13 @@ function createOrbChat(opts) {
       },
     });
     win.setMenu(null);
+    win.webContents.on('before-input-event', (event, input) => {
+      if (input.type === 'keyDown' && input.alt && input.shift && !input.meta && !input.control
+        && (input.code === 'KeyJ' || (typeof input.key === 'string' && input.key.toLowerCase() === 'j'))) {
+        event.preventDefault();
+        if (typeof opts.onExpand === 'function') opts.onExpand();
+      }
+    });
     win.webContents.setWindowOpenHandler(({ url }) => {
       if (safeExternal(url)) shell.openExternal(url);
       else log.warn('orbchat', 'blocked window.open', { url: String(url || '').slice(0, 120) });
@@ -469,6 +476,9 @@ function createOrbChat(opts) {
     if (w.isMinimized()) w.restore();
     // 已加载过时先下发 opening 状态再 show()，避免窗口亮起首帧闪现旧态
     if (loaded) push('orbchat:state', { dir, attachSide, closing: false, opening: true, drawerCollapsed: false });
+    // macOS：从其它应用按全局快捷键唤起时，必须先激活 Electron 应用本身，
+    // 否则悬浮条只浮在顶层却拿不到键盘焦点（输入与 ⌥⇧J / Esc 全部打进背后应用）。
+    try { app.focus({ steal: true }); } catch { /* 非 macOS / 无权限 */ }
     w.show();
     w.focus();
     // 面板刚亮出来就把光标放进输入框：点球 / 按 ⌥⇧H 之后可以直接打字，
