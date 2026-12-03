@@ -191,21 +191,33 @@ body[data-attach="left"] .hud-topbar-track {
   100% { width: 44px; height: 44px; left: 0; }
 }
 
-@keyframes hud-orb-spin-in-right {
-  0%   { transform: rotate(180deg); }
-  100% { transform: rotate(0deg); }
+/* 俏皮微倾弹跳：Logo 人物始终正向不倒立 */
+@keyframes hud-orb-tilt-in-right {
+  0%   { transform: rotate(0deg) scale(1); }
+  36%  { transform: rotate(-14deg) scale(0.94); }
+  72%  { transform: rotate(4deg) scale(1.03); }
+  100% { transform: rotate(0deg) scale(1); }
 }
-@keyframes hud-orb-spin-in-left {
-  0%   { transform: rotate(-180deg); }
-  100% { transform: rotate(0deg); }
+@keyframes hud-orb-tilt-in-left {
+  0%   { transform: rotate(0deg) scale(1); }
+  36%  { transform: rotate(14deg) scale(0.94); }
+  72%  { transform: rotate(-4deg) scale(1.03); }
+  100% { transform: rotate(0deg) scale(1); }
 }
-@keyframes hud-orb-spin-out-right {
-  0%   { transform: rotate(0deg); }
-  100% { transform: rotate(-180deg); }
+@keyframes hud-orb-tilt-out-right {
+  0%   { transform: rotate(0deg) scale(1); }
+  45%  { transform: rotate(10deg) scale(1.03); }
+  100% { transform: rotate(0deg) scale(1); }
 }
-@keyframes hud-orb-spin-out-left {
-  0%   { transform: rotate(0deg); }
-  100% { transform: rotate(180deg); }
+@keyframes hud-orb-tilt-out-left {
+  0%   { transform: rotate(0deg) scale(1); }
+  45%  { transform: rotate(-10deg) scale(1.03); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+@keyframes hud-orb-ring-sweep {
+  0%   { opacity: 0; transform: rotate(0deg); }
+  38%  { opacity: 0.85; }
+  100% { opacity: 0; transform: rotate(220deg); }
 }
 @keyframes hud-orb-busy-spin {
   to { transform: rotate(360deg); }
@@ -285,10 +297,13 @@ body[data-attach="left"].is-opening:not([data-closing="true"]) .hud-orb {
   animation: hud-orb-in-left 0.31s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 body.is-opening:not([data-closing="true"]) .hud-orb-face {
-  animation: hud-orb-spin-in-right 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: hud-orb-tilt-in-right 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 body[data-attach="left"].is-opening:not([data-closing="true"]) .hud-orb-face {
-  animation: hud-orb-spin-in-left 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: hud-orb-tilt-in-left 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+body.is-opening:not([data-closing="true"]):not([data-running="true"]) .hud-orb-ring {
+  animation: hud-orb-ring-sweep 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* 融合胶囊反向平滑缩回小球 */
@@ -307,10 +322,10 @@ body[data-attach="left"][data-closing="true"] .hud-orb {
   animation: hud-orb-out-left 0.21s cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 body[data-closing="true"] .hud-orb-face {
-  animation: hud-orb-spin-out-right 0.21s cubic-bezier(0.4, 0, 0.2, 1) both;
+  animation: hud-orb-tilt-out-right 0.21s cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 body[data-attach="left"][data-closing="true"] .hud-orb-face {
-  animation: hud-orb-spin-out-left 0.21s cubic-bezier(0.4, 0, 0.2, 1) both;
+  animation: hud-orb-tilt-out-left 0.21s cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
 /* 融合端头小球：36px 精致内嵌在 44px 胶囊内侧（4px 呼吸白边），单击收起、按住拖动整条 */
@@ -359,24 +374,34 @@ body[data-running="true"] .hud-orb-ring {
   transition: transform 0.15s ease, filter 0.15s ease;
 }
 .hud-orb:hover .hud-orb-face {
-  filter: brightness(1.09);
+  filter: drop-shadow(0 3px 7px rgba(15, 23, 42, 0.18));
   transform: scale(1.03);
 }
 .hud-orb:active .hud-orb-face {
   transform: scale(0.95);
 }
 
-.hud-orb-letter {
+.hud-orb-logo {
   position: relative;
   z-index: 2;
-  font-family: var(--serif);
-  font-weight: 600;
-  font-size: 16px;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  color: #f4f5f7;
-  user-select: none;
+  width: 76%;
+  height: 76%;
+  object-fit: contain;
+  display: block;
   pointer-events: none;
+  user-select: none;
+  transform: translateY(1px);
+}
+
+.oc-mark-logo {
+  position: relative;
+  z-index: 2;
+  width: 76%;
+  height: 76%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  user-select: none;
 }
 
 /* 独立拖拽手柄：透明窗口上把 app-region: drag 放在按钮父容器会吞掉 click，
@@ -523,37 +548,45 @@ body[data-dir="up"][data-drawer-collapsed="true"] .oc-drawer-toggle svg {
   color: var(--text);
 }
 
-/* 融合球面与桌面球保持同一套深石墨立体球面：圆形 + 左上镜面光 + 底部内暗 */
+/* 融合球面与桌面球保持同一套釉白瓷感 3D 徽章：圆形 + 顶部镜面高光 + 底部冷蓝反光 */
 .oc-glyph {
   flex: 0 0 auto;
   display: grid;
   place-items: center;
+  overflow: hidden;
   border-radius: 50%;
+  border: 1px solid rgba(17, 24, 39, 0.10);
   background:
-    radial-gradient(92% 72% at 28% 12%, rgba(255, 255, 255, 0.16), transparent 62%),
-    radial-gradient(125% 125% at 32% 20%, #3a3a42 0%, #27272e 50%, #18181c 100%);
-  color: #f4f5f7;
-  font-family: var(--serif);
-  line-height: 1;
+    radial-gradient(92% 72% at 28% 12%, rgba(255, 255, 255, 0.92), transparent 62%),
+    radial-gradient(120% 120% at 30% 18%, #ffffff 0%, #f8faff 62%, #eceff7 100%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    inset 0 -5px 9px rgba(0, 0, 0, 0.36);
+    inset 0 1px 1px rgba(255, 255, 255, 0.96),
+    inset 0 -5px 8px rgba(77, 107, 254, 0.09);
+  filter: drop-shadow(0 2px 5px rgba(15, 23, 42, 0.14));
 }
 .oc-glyph::before {
   content: '';
   position: absolute;
-  inset: 2px;
-  border-radius: 50%;
-  background: radial-gradient(64% 38% at 50% 6%, rgba(255, 255, 255, 0.26), transparent 68%);
+  top: 2px;
+  left: 4px;
+  right: 4px;
+  height: 11px;
+  border-radius: 50% 50% 44% 44% / 100% 100% 34% 34%;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.85), transparent);
   pointer-events: none;
+  z-index: 1;
 }
 .oc-glyph::after {
   content: '';
   position: absolute;
-  inset: 1px;
-  border-radius: 50%;
-  background: radial-gradient(56% 24% at 52% 96%, rgba(190, 204, 255, 0.18), transparent 64%);
+  bottom: 1px;
+  left: 6px;
+  right: 6px;
+  height: 7px;
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+  background: linear-gradient(to top, rgba(77, 107, 254, 0.14), transparent);
   pointer-events: none;
+  z-index: 1;
 }
 
 .oc-title {
@@ -752,19 +785,22 @@ body[data-running="true"][data-side="bottom"] .oc-rail {
   color: var(--drawer-muted);
 }
 .oc-empty-mark {
+  position: relative;
   width: 30px;
   height: 30px;
   margin: 0 auto 8px;
   display: grid;
   place-items: center;
+  overflow: hidden;
   border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.55);
   background:
-    radial-gradient(96% 76% at 30% 10%, rgba(255, 246, 226, 0.16), transparent 62%),
-    radial-gradient(125% 125% at 32% 20%, #3b342c, #262019 52%, #17130f);
-  color: #f2ebdf;
-  font-family: var(--serif);
-  font-size: 15px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -4px 9px rgba(0, 0, 0, 0.32);
+    radial-gradient(92% 72% at 28% 12%, rgba(255, 255, 255, 0.92), transparent 62%),
+    radial-gradient(120% 120% at 30% 18%, #ffffff 0%, #f8faff 62%, #eceff7 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.96),
+    inset 0 -4px 7px rgba(77, 107, 254, 0.10),
+    0 3px 10px rgba(0, 0, 0, 0.28);
 }
 .oc-empty-title { font-size: 12.5px; color: var(--drawer-text); font-weight: 600; }
 .oc-empty-hint { font-size: 11.5px; margin-top: 2px; line-height: 1.5; }
@@ -1036,18 +1072,22 @@ body[data-dir="up"] .oc-model-popover {
   padding: 6px 8px;
 }
 .oc-pop-av {
+  position: relative;
   flex: 0 0 auto;
   width: 28px;
   height: 28px;
   display: grid;
   place-items: center;
+  overflow: hidden;
   border-radius: 50%;
+  border: 1px solid rgba(17, 24, 39, 0.10);
   background:
-    radial-gradient(96% 76% at 30% 10%, rgba(255, 246, 226, 0.16), transparent 62%),
-    radial-gradient(125% 125% at 32% 20%, #3b342c, #262019 52%, #17130f);
-  color: #f2ebdf;
-  font-family: var(--serif);
-  font-size: 13px;
+    radial-gradient(92% 72% at 28% 12%, rgba(255, 255, 255, 0.92), transparent 62%),
+    radial-gradient(120% 120% at 30% 18%, #ffffff 0%, #f8faff 62%, #eceff7 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.96),
+    inset 0 -4px 7px rgba(77, 107, 254, 0.09),
+    0 1px 3px rgba(15, 23, 42, 0.08);
 }
 .oc-pop-info { flex: 1 1 auto; min-width: 0; }
 .oc-pop-name {
@@ -1244,6 +1284,7 @@ body[data-dir="up"] .oc-model-popover {
   body.is-opening .hud-bar-inner,
   body.is-opening .hud-orb,
   body.is-opening .hud-orb-face,
+  body.is-opening .hud-orb-ring,
   body[data-closing="true"] .oc-composer.hud-topbar,
   body[data-closing="true"] .hud-orb,
   body[data-closing="true"] .hud-orb-face,
