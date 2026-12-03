@@ -370,13 +370,14 @@ function createOrbChat(opts) {
     const anchorMoved = !placedAnchor || placedAnchor.x !== anchor.x || placedAnchor.y !== anchor.y;
     if (anchorMoved) place(); else clampIntoView();
     if (w.isMinimized()) w.restore();
+    // 已加载过时先下发 opening 状态再 show()，避免窗口亮起首帧闪现旧态
+    if (loaded) push('orbchat:state', { dir, closing: false, opening: true, drawerCollapsed: false });
     w.show();
     w.focus();
     // 面板刚亮出来就把光标放进输入框：点球 / 按 ⌥⇧H 之后可以直接打字，
     // 不用再用鼠标点一下（2026-11-11 要求）。窗口 focus 不等于 DOM 焦点，
     // 所以这里显式再推一条给渲染层；首次加载时 push 会失败，did-finish-load 里补。
     push('orbchat:focus', {});
-    push('orbchat:state', { dir, closing: false, opening: true, drawerCollapsed: false });
     if (loaded) push('orbchat:sync', context());
     log.info('orbchat', 'opened');
     if (opts.onVisibilityChange) opts.onVisibilityChange();
@@ -397,7 +398,7 @@ function createOrbChat(opts) {
       if (win && !win.isDestroyed() && win.isVisible()) win.hide();
       log.info('orbchat', 'closed');
       if (opts.onVisibilityChange) opts.onVisibilityChange();
-    }, 170);
+    }, 200);
     return true;
   }
 

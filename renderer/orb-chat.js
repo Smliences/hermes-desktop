@@ -960,7 +960,9 @@ api.onApprovalResolved((p) => {
 function triggerEnterAnim() {
   document.body.dataset.closing = 'false';
   document.body.dataset.entering = 'true';
-  void document.body.offsetHeight;
+  document.body.classList.remove('is-opening');
+  void document.body.offsetWidth;
+  document.body.classList.add('is-opening');
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
       document.body.dataset.entering = 'false';
