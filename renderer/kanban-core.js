@@ -443,6 +443,7 @@ function showKanban(force) {
   document.querySelectorAll('.subpage').forEach((pg) => {
     if (pg === page) return;
     if (pg.id === 'gateway-page') { try { closeGatewayPage(); } catch {} }
+    else if (pg.id === 'groups-page') { try { closeGroupsPage(); } catch {} }
     else pg.hidden = true;
   });
   try { toggleSettings(false); } catch {}

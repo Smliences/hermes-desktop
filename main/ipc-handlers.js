@@ -23,6 +23,7 @@ const hermesMarket = require('./services/hermes-market');
 const hermesCommands = require('./services/hermes-commands');
 const diagnostics = require('./services/hermes-diagnostics');
 const { createKanbanMode } = require('./services/hermes-kanban-mode');
+const { createGroupsService } = require('./services/hermes-groups');
 
 /**
  * 集中注册渲染层（主窗口）所有 IPC 处理通道、危险操作审批流与回合调度。
@@ -623,6 +624,30 @@ function registerIpcHandlers(deps) {
   orbCtl.registerContextIpc();
   // 小球模式：命令面板 / 菜单之外的第三个入口（渲染层主动收起）
   handle('orb:enter', () => orbCtl.enterOrb());
+
+  // ---------------- 群聊（Hosted Rooms，官方 groups.* JSON-RPC） ----------------
+  const groupsService = createGroupsService({
+    logger: log,
+    rpc: async (method, params, timeoutMs) => {
+      await chat._ensureGateway();
+      const gw = chat.gateway;
+      if (!gw) throw new Error('gateway 连接已重置，请重试');
+      return gw.rpc(method, params, timeoutMs);
+    },
+  });
+  handle('groups:capabilities', () => groupsService.capabilities());
+  handle('groups:list', (_e, opts) => groupsService.list(opts));
+  handle('groups:create', (_e, input) => groupsService.create(input));
+  handle('groups:state', (_e, input) => groupsService.state(input));
+  handle('groups:log', (_e, input) => groupsService.log(input));
+  handle('groups:send', (_e, input) => groupsService.send(input));
+  handle('groups:rename', (_e, input) => groupsService.rename(input));
+  handle('groups:context', (_e, input) => groupsService.context(input));
+  handle('groups:disband', (_e, input) => groupsService.disband(input));
+  handle('groups:stop', (_e, input) => groupsService.stop(input));
+  handle('groups:continue', (_e, input) => groupsService.continue(input));
+  handle('groups:retry', (_e, input) => groupsService.retry(input));
+  handle('groups:approve', (_e, input) => groupsService.approve(input));
 
   return {
     submitTurn,

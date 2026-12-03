@@ -200,10 +200,15 @@ function subpageDefs(page) {
 function toggleSubpage(page, show) {
   if (page.id === 'gateway-page') return; // 消息平台页有自己的开关与数据加载
   if (page.id === 'kanban-page') return;  // 看板有自己的开关、轮询与代次守卫
+  if (page.id === 'groups-page') return;  // 群聊有自己的开关、自适应轮询与状态
   page.hidden = !show;
   if (show) {
-    // 插件 / 技能 / 消息平台三个整页互斥（position:absolute 会互相叠加）
-    document.querySelectorAll('.subpage').forEach((pg) => { if (pg !== page) pg.hidden = true; });
+    // 插件 / 技能 / 消息平台 / 看板 / 群聊整页互斥（position:absolute 会互相叠加）
+    document.querySelectorAll('.subpage').forEach((pg) => {
+      if (pg === page) return;
+      if (pg.id === 'groups-page') { try { closeGroupsPage(); } catch {} }
+      else pg.hidden = true;
+    });
     showSubpageList(page);
     const kind = page.id === 'skills-page' ? 'skills' : 'plugins';
     // 打开即取：主进程命中缓存是毫秒级，命中过期缓存会顺带在后台重拉一次。

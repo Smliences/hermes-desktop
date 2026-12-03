@@ -1166,6 +1166,70 @@ let CHROME_BIN = null;
     s21.hasBtn && s21.steered && s21.steered.msg === '先停下，改为只修测试' && s21.bubbleHit && s21.qLen === 0,
     JSON.stringify(s21));
 
+  /* S22 群聊（Hosted Rooms）：入口打开、房间流、@补全、新建群聊、发消息与设定抽屉 */
+  console.log('\nS22 群聊（Hosted Rooms）核心交互闭环');
+  const s22 = await cdp.ev(`(async () => {
+    const btn = document.querySelector('#btn-groups');
+    if (!btn) return { hasBtn: false };
+    btn.click();
+    await new Promise((r) => setTimeout(r, 140));
+    const page = document.querySelector('#groups-page');
+    const pageOpen = !!page && !page.hidden;
+    const initialRooms = document.querySelectorAll('#grp-room-list .grp-room-item').length;
+    const initialMsgs = document.querySelectorAll('#grp-stream-inner .grp-msg-user, #grp-stream-inner .grp-msg-member').length;
+
+    // 测试 @mention 自动补全
+    const inp = document.querySelector('#grp-input');
+    inp.value = '请 @';
+    inp.selectionStart = inp.selectionEnd = inp.value.length;
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    const popVisible = !document.querySelector('#grp-mention-pop').hidden;
+    const popCount = document.querySelectorAll('#grp-mention-pop .grp-mention-item').length;
+    document.querySelector('#grp-mention-pop .grp-mention-item')?.click();
+    const afterMention = inp.value;
+
+    // 发送消息并校验流更新
+    inp.value = '@ui 检查一下双主题样式';
+    document.querySelector('#grp-send-btn')?.click();
+    await new Promise((r) => setTimeout(r, 160));
+    const msgsAfterSend = document.querySelectorAll('#grp-stream-inner .grp-msg-user, #grp-stream-inner .grp-msg-member').length;
+
+    // 新建群聊弹窗并创建房间
+    document.querySelector('#grp-new-btn')?.click();
+    await new Promise((r) => setTimeout(r, 60));
+    const modalOpen = !document.querySelector('#grp-create-modal').hidden;
+    const nameInp = document.querySelector('#grp-create-name');
+    nameInp.value = '前端评审群';
+    document.querySelector('#grp-create-submit')?.click();
+    await new Promise((r) => setTimeout(r, 160));
+    const roomsAfterCreate = document.querySelectorAll('#grp-room-list .grp-room-item').length;
+    const activeTitle = (document.querySelector('#grp-stage-title') || {}).textContent || '';
+
+    // 打开设定抽屉并切换路由模式保存
+    document.querySelector('#grp-settings-btn')?.click();
+    const drawerOpen = !document.querySelector('#grp-drawer').hidden;
+    document.querySelector('#grp-drawer [data-grp-routing="auto"]')?.click();
+    document.querySelector('#grp-save-ctx-btn')?.click();
+    await new Promise((r) => setTimeout(r, 120));
+    const modeBadge = (document.querySelector('#grp-mode-badge') || {}).textContent || '';
+
+    // 关闭群聊页
+    document.querySelector('#grp-close-btn')?.click();
+    const closed = !!page && page.hidden;
+    return {
+      hasBtn: true, pageOpen, initialRooms, initialMsgs, popVisible, popCount,
+      afterMention, msgsAfterSend, modalOpen, roomsAfterCreate, activeTitle,
+      drawerOpen, modeBadge, closed,
+    };
+  })()`);
+  ok('群聊页面打开 / @补全 / 发消息回显 / 新建群聊 / 自动路由设定 / 关闭收口全部通过',
+    s22.hasBtn && s22.pageOpen && s22.initialRooms >= 1 && s22.initialMsgs >= 2 &&
+    s22.popVisible && s22.popCount >= 3 && s22.afterMention.includes('@all') &&
+    s22.msgsAfterSend >= s22.initialMsgs + 2 && s22.modalOpen &&
+    s22.roomsAfterCreate === s22.initialRooms + 1 && s22.activeTitle === '前端评审群' &&
+    s22.drawerOpen && s22.modeBadge === '自动路由' && s22.closed,
+    JSON.stringify(s22));
+
   cdp.close(); srv.close();
   const fails = results.filter((r) => !r.pass);
   console.log(`\nUI 冒烟：${results.length - fails.length} 通过 / ${fails.length} 失败${fails.length ? '（截图在 /tmp/hermes-ui-*.png）' : ''}`);

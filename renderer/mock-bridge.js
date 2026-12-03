@@ -46,6 +46,34 @@
     return DEMO_PREVIEW_FILES.find((f) => raw === f.path || name === f.label) || null;
   };
 
+  const demoTs = Math.floor(Date.now() / 1000);
+  const DEMO_GROUPS = [
+    {
+      room: {
+        roomId: 'grp_demo_arch',
+        name: '架构与 UI 联调组',
+        members: [
+          { memberId: 'default', profile: 'default', handle: 'default', displayName: 'Architect', target: { kind: 'local', profile: 'default' } },
+          { memberId: 'ui', profile: 'ui', handle: 'ui', displayName: 'UI Stylist', target: { kind: 'local', profile: 'ui' } },
+        ],
+        authorityGatewayId: 'install:demo',
+        authorityEpoch: 1,
+        latestSeq: 3,
+        revision: 1,
+        createdAt: demoTs - 1800,
+        updatedAt: demoTs - 120,
+        disbandedAt: null,
+      },
+      context: { purpose: '评审群聊协议与双主题界面细节', notes: '遵守 Electron sandbox 安全边界', routing: 'everyone', leadMemberId: '' },
+      driverStatus: { running: true, working: false, blocked: false, counts: {}, memberActivity: [], pendingActions: [], lastError: '', maxRounds: 3, maxContinues: 5, routingModes: ['everyone', 'lead', 'auto'] },
+      events: [
+        { roomId: 'grp_demo_arch', seq: 1, eventId: 'evt_demo_1', kind: 'room.created', actor: { kind: 'system', id: 'system', profile: '', displayName: '' }, authorityEpoch: 1, payload: { name: '架构与 UI 联调组' }, createdAt: demoTs - 1800 },
+        { roomId: 'grp_demo_arch', seq: 2, eventId: 'evt_demo_2', kind: 'message.user', actor: { kind: 'user', id: 'user', profile: '', displayName: '你' }, authorityEpoch: 1, payload: { thread_id: 'main', text: '@all 请同步一下群聊界面的核心设计要点' }, createdAt: demoTs - 300 },
+        { roomId: 'grp_demo_arch', seq: 3, eventId: 'evt_demo_3', kind: 'message.member', actor: { kind: 'member', id: 'default', profile: 'default', displayName: 'Architect' }, authorityEpoch: 1, payload: { thread_id: 'main', round_index: 0, text: '主进程侧统一通过 `groups.*` 闭合白名单调用官方 Hosted Rooms 协议，保持幂等键与自适应增量轮询。' }, createdAt: demoTs - 120 },
+      ],
+    },
+  ];
+
   window.__mockAPI = {
     async env() {
       return { hermesBin: '/demo/hermes', hermesFound: false, version: 'demo', dbOk: true, dbPath: '~/.hermes/state.db', pty: false, config: { model: '', reasoning: 'default', yolo: false } };
@@ -58,6 +86,134 @@
     async getPath(name) { return name === 'home' ? '/Users/demo' : '/'; },
     async tabState() { return null; },
     async enterOrb() { return { ok: false, error: 'Demo 模式没有小球窗口' }; },
+
+    /* 群聊（Hosted Rooms）Demo 模拟数据，供 UI 冒烟与浏览器预览 */
+    async groupsCapabilities() {
+      return {
+        ok: true,
+        protocolVersion: 2,
+        driver: true,
+        persistentProcess: true,
+        authorityGatewayId: 'install:demo',
+        maxLogLimit: 500,
+        methods: ['groups.capabilities', 'groups.list', 'groups.create', 'groups.state', 'groups.log', 'groups.send', 'groups.rename', 'groups.context', 'groups.disband', 'groups.stop', 'groups.continue', 'groups.retry', 'groups.approve'],
+        features: ['room_identity', 'monotonic_log', 'replayable_disband'],
+        seatableProfiles: ['default', 'worker', 'ui', 'reviewer'],
+      };
+    },
+    async groupsList() {
+      return { ok: true, rooms: DEMO_GROUPS.map((g) => ({ ...g.room })), nextOffset: null };
+    },
+    async groupsCreate(input = {}) {
+      const name = String(input.name || '').trim();
+      const rawMembers = Array.isArray(input.members) ? input.members : [];
+      if (!name) return { ok: false, error: '群聊名称不能为空' };
+      if (rawMembers.length < 2 || rawMembers.length > 6) return { ok: false, error: '群聊成员需为 2 至 6 个 Profile' };
+      const ts = Math.floor(Date.now() / 1000);
+      const roomId = input.roomId || ('grp_demo_' + Math.random().toString(36).slice(2, 8));
+      const members = rawMembers.map((m) => ({
+        memberId: m.memberId || m.profile,
+        profile: m.profile,
+        handle: m.handle || m.profile,
+        displayName: m.displayName || m.profile,
+        target: { kind: 'local', profile: m.profile },
+      }));
+      const room = { roomId, name, members, authorityGatewayId: 'install:demo', authorityEpoch: 1, latestSeq: 1, revision: 1, createdAt: ts, updatedAt: ts, disbandedAt: null };
+      const entry = {
+        room,
+        context: { purpose: '', notes: '', routing: 'everyone', leadMemberId: '' },
+        driverStatus: { running: true, working: false, blocked: false, counts: {}, memberActivity: [], pendingActions: [], lastError: '', maxRounds: 3, maxContinues: 5, routingModes: ['everyone', 'lead', 'auto'] },
+        events: [{ roomId, seq: 1, eventId: 'evt_create_' + roomId, kind: 'room.created', actor: { kind: 'system', id: 'system', profile: '', displayName: '' }, authorityEpoch: 1, payload: { name }, createdAt: ts }],
+      };
+      DEMO_GROUPS.unshift(entry);
+      return { ok: true, room: { ...room } };
+    },
+    async groupsState(input = {}) {
+      const rid = typeof input === 'string' ? input : (input.roomId || '');
+      const entry = DEMO_GROUPS.find((g) => g.room.roomId === rid);
+      if (!entry) return { ok: false, error: '群聊不存在或已被解散' };
+      return { ok: true, room: { ...entry.room }, context: { ...entry.context }, driverStatus: { ...entry.driverStatus } };
+    },
+    async groupsLog(input = {}) {
+      const entry = DEMO_GROUPS.find((g) => g.room.roomId === input.roomId);
+      if (!entry) return { ok: false, error: '群聊不存在或已被解散' };
+      const since = Number(input.sinceSeq || 0);
+      const events = entry.events.filter((e) => e.seq > since);
+      const cursor = entry.events.length ? entry.events[entry.events.length - 1].seq : since;
+      return { ok: true, roomId: entry.room.roomId, events, cursor, hasMore: false };
+    },
+    async groupsSend(input = {}) {
+      const entry = DEMO_GROUPS.find((g) => g.room.roomId === input.roomId);
+      if (!entry) return { ok: false, error: '群聊不存在或已被解散' };
+      const text = String(input.text || '').trim();
+      if (!text) return { ok: false, error: '消息内容不能为空' };
+      const ts = Math.floor(Date.now() / 1000);
+      const seq = entry.room.latestSeq + 1;
+      const ev = { roomId: entry.room.roomId, seq, eventId: input.eventId || ('evt_' + seq), kind: 'message.user', actor: { kind: 'user', id: 'user', profile: '', displayName: '你' }, authorityEpoch: 1, payload: { thread_id: input.threadId || 'main', text }, createdAt: ts };
+      entry.events.push(ev);
+      // Demo 同步追加首位成员一条演示回复，便于验证多成员渲染
+      const responder = entry.room.members[0];
+      if (responder) {
+        const rSeq = seq + 1;
+        entry.events.push({
+          roomId: entry.room.roomId,
+          seq: rSeq,
+          eventId: 'evt_reply_' + rSeq,
+          kind: 'message.member',
+          actor: { kind: 'member', id: responder.memberId, profile: responder.profile, displayName: responder.displayName || responder.handle },
+          authorityEpoch: 1,
+          payload: { thread_id: input.threadId || 'main', round_index: 0, text: `收到！我是 **@${responder.handle}**，已开始分析：「${text.slice(0, 60)}」。` },
+          createdAt: ts + 1,
+        });
+        entry.room.latestSeq = rSeq;
+      } else {
+        entry.room.latestSeq = seq;
+      }
+      entry.room.updatedAt = ts + 1;
+      return { ok: true, event: ev, clientEventId: ev.eventId, accepted: true, driverStarted: true };
+    },
+    async groupsRename(input = {}) {
+      const entry = DEMO_GROUPS.find((g) => g.room.roomId === input.roomId);
+      if (!entry) return { ok: false, error: '群聊不存在或已被解散' };
+      const name = String(input.name || '').trim();
+      if (!name) return { ok: false, error: '群聊名称不能为空' };
+      entry.room.name = name;
+      entry.room.latestSeq += 1;
+      entry.events.push({ roomId: entry.room.roomId, seq: entry.room.latestSeq, eventId: 'ren_' + entry.room.latestSeq, kind: 'room.renamed', actor: { kind: 'system', id: 'system', profile: '', displayName: '' }, authorityEpoch: 1, payload: { name }, createdAt: Math.floor(Date.now() / 1000) });
+      return { ok: true, room: { ...entry.room } };
+    },
+    async groupsContext(input = {}) {
+      const entry = DEMO_GROUPS.find((g) => g.room.roomId === input.roomId);
+      if (!entry) return { ok: false, error: '群聊不存在或已被解散' };
+      entry.context = {
+        purpose: String(input.purpose ?? entry.context.purpose),
+        notes: String(input.notes ?? entry.context.notes),
+        routing: input.routing || entry.context.routing || 'everyone',
+        leadMemberId: input.routing === 'lead' ? String(input.leadMemberId || '') : '',
+      };
+      entry.room.latestSeq += 1;
+      const ev = { roomId: entry.room.roomId, seq: entry.room.latestSeq, eventId: 'ctx_' + entry.room.latestSeq, kind: 'room.context_set', actor: { kind: 'system', id: 'system', profile: '', displayName: '' }, authorityEpoch: 1, payload: { ...entry.context }, createdAt: Math.floor(Date.now() / 1000) };
+      entry.events.push(ev);
+      return { ok: true, context: { ...entry.context }, event: ev };
+    },
+    async groupsDisband(input = {}) {
+      const rid = typeof input === 'string' ? input : (input.roomId || '');
+      const idx = DEMO_GROUPS.findIndex((g) => g.room.roomId === rid);
+      if (idx < 0) return { ok: false, error: '群聊不存在或已被解散' };
+      DEMO_GROUPS.splice(idx, 1);
+      return { ok: true, tombstone: { room_id: rid } };
+    },
+    async groupsStop() { return { ok: true, cancelled: 0 }; },
+    async groupsContinue(input = {}) {
+      const entry = DEMO_GROUPS.find((g) => g.room.roomId === input.roomId);
+      if (!entry) return { ok: false, error: '群聊不存在或已被解散' };
+      entry.room.latestSeq += 1;
+      const ev = { roomId: entry.room.roomId, seq: entry.room.latestSeq, eventId: 'cont_' + entry.room.latestSeq, kind: 'room.continued', actor: { kind: 'gateway', id: 'install:demo', profile: '', displayName: '' }, authorityEpoch: 1, payload: { discussion_event_id: input.discussionEventId || '', grant: 1 }, createdAt: Math.floor(Date.now() / 1000) };
+      entry.events.push(ev);
+      return { ok: true, continued: true, event: ev };
+    },
+    async groupsRetry() { return { ok: true, retried: true, task: {} }; },
+    async groupsApprove() { return { ok: true, approved: true, result: {} }; },
     // Demo 模式没有迷你聊天窗：上下文照收不误（不存在的桥不接事件即可）
     orbContext() {},
     onOrbUserMessage() { return () => {}; },

@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="styles/claude-theme.css" />
   <link rel="stylesheet" href="styles/enhancements.css" />
   <link rel="stylesheet" href="styles/kanban.css" />
+  <link rel="stylesheet" href="styles/groups.css" />
   <link rel="stylesheet" href="styles/settings-ops.css" />
 </head>
 <body>
@@ -32,6 +33,9 @@
       </button>
       <button class="ir-btn ir-mitem" id="btn-kanban-ir" type="button" title="看板" aria-label="看板">
         <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><rect x="2" y="3" width="3.4" height="10" rx="1"/><rect x="6.3" y="3" width="3.4" height="7" rx="1"/><rect x="10.6" y="3" width="3.4" height="9" rx="1"/></svg>
+      </button>
+      <button class="ir-btn ir-mitem" id="btn-groups-ir" type="button" title="群聊" aria-label="群聊">
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5.8" r="2.2"/><path d="M2.2 12.6c.4-2 1.9-3.1 3.8-3.1s3.4 1.1 3.8 3.1"/><circle cx="11.2" cy="6.4" r="1.7"/><path d="M10.4 9.7c1.5.2 2.7 1.1 3.1 2.9"/></svg>
       </button>
       <button class="ir-btn ir-mitem" id="btn-sessions" type="button" title="搜索会话" aria-label="搜索会话">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="7.2" cy="7.2" r="4.2"/><path d="M10.4 10.4 13.5 13.5"/></svg>
@@ -73,6 +77,7 @@
         <button class="sb-item" id="btn-plugins2"><span class="sb-ico"><svg class="plg-ico" viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M10 3a2 2 0 0 1 2 2v1h2a1 1 0 0 1 1 1v2h1a2 2 0 1 1 0 4h-1v2a1 1 0 0 1-1 1h-2v1a2 2 0 1 1-4 0v-1H6a1 1 0 0 1-1-1v-2H4a2 2 0 1 1 0-4h1V7a1 1 0 0 1 1-1h2V5a2 2 0 0 1 2-2Z"/></svg></span> 插件</button>
         <button class="sb-item" id="btn-skills2"><span class="sb-ico"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.6l1.4 4 4 1.4-4 1.4-1.4 4-1.4-4-4-1.4 4-1.4z"/></svg></span> 技能</button>
         <button class="sb-item" id="btn-kanban"><span class="sb-ico"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><rect x="2" y="3" width="3.4" height="10" rx="1"/><rect x="6.3" y="3" width="3.4" height="7" rx="1"/><rect x="10.6" y="3" width="3.4" height="9" rx="1"/></svg></span> 看板</button>
+        <button class="sb-item" id="btn-groups"><span class="sb-ico"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5.8" r="2.2"/><path d="M2.2 12.6c.4-2 1.9-3.1 3.8-3.1s3.4 1.1 3.8 3.1"/><circle cx="11.2" cy="6.4" r="1.7"/><path d="M10.4 9.7c1.5.2 2.7 1.1 3.1 2.9"/></svg></span> 群聊</button>
       </div>
       <div class="sb-search">
         <input id="session-search" type="text" placeholder="搜索会话名称或内容…" spellcheck="false" aria-label="搜索会话名称或内容" />
@@ -592,6 +597,175 @@
           <div class="kb-drawer-body" id="kb-drawer-body"></div>
         </aside>
       </section>
+
+      <!-- ══════════ 群聊整页（官方 Hosted Rooms 多 Profile 协作讨论） ══════════ -->
+      <section id="groups-page" class="subpage grp-page" hidden aria-label="群聊">
+        <div class="grp-shell">
+          <aside class="grp-rail" aria-label="群聊列表">
+            <div class="grp-rail-head">
+              <div class="grp-rail-title">
+                <span>群聊</span>
+                <span id="grp-cap-pill" class="grp-cap-pill">…</span>
+              </div>
+              <button type="button" id="grp-refresh-btn" class="grp-icon-btn" title="刷新群聊" aria-label="刷新群聊">↻</button>
+              <button type="button" id="grp-close-btn" class="grp-icon-btn" title="返回对话" aria-label="关闭群聊">✕</button>
+            </div>
+            <div class="grp-rail-cta">
+              <button type="button" id="grp-new-btn" class="grp-new-btn">＋ 新建群聊</button>
+            </div>
+            <div class="grp-rail-search">
+              <input id="grp-search" type="text" placeholder="搜索群聊或成员…" spellcheck="false" aria-label="搜索群聊或成员" />
+            </div>
+            <div id="grp-room-list" class="grp-room-list" role="listbox" aria-label="群聊房间"></div>
+          </aside>
+
+          <div class="grp-stage">
+            <div id="grp-empty-stage" class="grp-welcome">
+              <div class="grp-welcome-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 18.5c.7-3 2.8-4.5 5.5-4.5s4.8 1.5 5.5 4.5"/><circle cx="16.8" cy="9.5" r="2.5"/><path d="M15.8 14.3c2.1.3 3.9 1.6 4.5 4.2"/></svg>
+              </div>
+              <h2>多 Agent 协作群聊</h2>
+              <p>在一个房间里拉起 2–6 个本地 Hermes Profile 共同讨论、分工评审或自动路由协作。每条记录持久化保存在官方 shared-state.db 中。</p>
+              <div id="grp-welcome-warn" class="grp-welcome-warn" hidden></div>
+              <button type="button" id="grp-welcome-new-btn" class="grp-btn primary">＋ 创建第一个群聊</button>
+            </div>
+
+            <div id="grp-active-stage" class="grp-stage" hidden>
+              <header class="grp-head">
+                <div class="grp-head-info">
+                  <div class="grp-head-row">
+                    <span id="grp-stage-title" class="grp-stage-title">群聊</span>
+                    <span id="grp-mode-badge" class="grp-mode-badge">全员讨论</span>
+                  </div>
+                  <div id="grp-member-bar" class="grp-member-bar"></div>
+                </div>
+                <div class="grp-head-actions">
+                  <button type="button" id="grp-stop-btn" class="grp-stop-btn" hidden>■ 停止讨论</button>
+                  <button type="button" id="grp-settings-btn" class="grp-icon-btn" title="群聊设定" aria-label="群聊设定" aria-expanded="false">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+                  </button>
+                </div>
+              </header>
+
+              <div id="grp-actions-bar" class="grp-actions-bar" hidden></div>
+
+              <div id="grp-stream" class="grp-stream">
+                <div id="grp-stream-inner" class="grp-stream-inner"></div>
+              </div>
+
+              <div class="grp-composer-wrap">
+                <div class="grp-composer">
+                  <div id="grp-mention-pop" class="grp-mention-pop" role="listbox" aria-label="选择提及成员" hidden></div>
+                  <div id="grp-quick-mentions" class="grp-quick-mentions"></div>
+                  <div class="grp-composer-row">
+                    <textarea id="grp-input" class="grp-input" rows="1" placeholder="输入消息发送到群聊，输入 @ 指定成员（Enter 发送，Shift+Enter 换行）"></textarea>
+                    <button type="button" id="grp-send-btn" class="grp-send-btn">发送</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <aside id="grp-drawer" class="grp-drawer" hidden aria-label="群聊设定">
+            <div class="grp-drawer-head">
+              <span>群聊设定</span>
+              <button type="button" id="grp-drawer-close" class="grp-icon-btn" title="关闭设定" aria-label="关闭设定">✕</button>
+            </div>
+            <div class="grp-drawer-body">
+              <div class="grp-field">
+                <label class="grp-label" for="grp-set-name">群聊名称</label>
+                <div class="grp-row-inline">
+                  <input id="grp-set-name" class="grp-text-input" type="text" maxlength="200" />
+                  <button type="button" id="grp-save-name-btn" class="grp-btn">保存</button>
+                </div>
+              </div>
+
+              <div class="grp-field">
+                <span class="grp-label">消息路由模式</span>
+                <div class="grp-seg" role="radiogroup" aria-label="消息路由模式">
+                  <button type="button" class="grp-seg-btn" data-grp-routing="everyone">全员</button>
+                  <button type="button" class="grp-seg-btn" data-grp-routing="lead">主控</button>
+                  <button type="button" class="grp-seg-btn" data-grp-routing="auto">自动</button>
+                </div>
+                <span class="grp-hint">全员：依次讨论 · 主控：由指定 Lead 先协调 · 自动：路由模型自动挑人（显式 @mention 永远优先）</span>
+              </div>
+
+              <div id="grp-lead-wrap" class="grp-field" hidden>
+                <label class="grp-label" for="grp-set-lead">主控成员 (Lead)</label>
+                <hm-select id="grp-set-lead" class="grp-select" placeholder="选择主控成员"></hm-select>
+              </div>
+
+              <div class="grp-field">
+                <label class="grp-label" for="grp-set-purpose">群聊目标 (Purpose)</label>
+                <textarea id="grp-set-purpose" class="grp-textarea" rows="3" placeholder="说明本群聊要解决的主题或背景…"></textarea>
+              </div>
+
+              <div class="grp-field">
+                <label class="grp-label" for="grp-set-notes">共享备忘 (Notes)</label>
+                <textarea id="grp-set-notes" class="grp-textarea" rows="4" placeholder="所有成员共同遵循的约束、结论或约定…"></textarea>
+              </div>
+
+              <button type="button" id="grp-save-ctx-btn" class="grp-btn primary">保存路由与设定</button>
+
+              <div class="grp-field">
+                <span class="grp-label">群成员（创建后固定）</span>
+                <div id="grp-roster-list" class="grp-roster-list"></div>
+              </div>
+
+              <div class="grp-danger-zone">
+                <button type="button" id="grp-disband-btn" class="grp-btn danger">解散群聊…</button>
+                <div id="grp-disband-confirm" class="grp-confirm-box" hidden>
+                  <span>解散后该群聊将永久归档，无法继续发言。确认解散吗？</span>
+                  <div class="grp-row-inline">
+                    <button type="button" id="grp-disband-ok" class="grp-btn danger">确认解散</button>
+                    <button type="button" id="grp-disband-cancel" class="grp-btn">取消</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <!-- 新建群聊弹窗 -->
+        <div id="grp-create-modal" class="grp-modal-mask" hidden role="dialog" aria-modal="true" aria-label="新建群聊">
+          <div class="grp-modal">
+            <div class="grp-modal-head">
+              <h3>新建群聊</h3>
+              <button type="button" id="grp-create-close" class="grp-icon-btn" title="关闭" aria-label="关闭新建群聊">✕</button>
+            </div>
+            <div class="grp-modal-body">
+              <div class="grp-field">
+                <label class="grp-label" for="grp-create-name">群聊名称</label>
+                <input id="grp-create-name" class="grp-text-input" type="text" maxlength="200" placeholder="例如：架构评审组 / 前端与后端联调" />
+              </div>
+              <div class="grp-field">
+                <div class="grp-row-inline" style="justify-content:space-between">
+                  <span class="grp-label">选择成员 Profile</span>
+                  <span id="grp-create-count" class="grp-hint">已选 0 / 6</span>
+                </div>
+                <div id="grp-create-profiles" class="grp-profile-grid"></div>
+              </div>
+              <div class="grp-field">
+                <span class="grp-label">默认路由模式</span>
+                <div class="grp-seg">
+                  <button type="button" class="grp-seg-btn active" data-grp-create-routing="everyone">全员</button>
+                  <button type="button" class="grp-seg-btn" data-grp-create-routing="lead">主控</button>
+                  <button type="button" class="grp-seg-btn" data-grp-create-routing="auto">自动</button>
+                </div>
+              </div>
+              <div class="grp-field">
+                <label class="grp-label" for="grp-create-purpose">群聊目标（可选）</label>
+                <textarea id="grp-create-purpose" class="grp-textarea" rows="2" placeholder="可选：描述希望成员协作完成的主题"></textarea>
+              </div>
+            </div>
+            <div class="grp-modal-foot">
+              <span id="grp-create-error" class="grp-modal-error"></span>
+              <button type="button" id="grp-create-cancel" class="grp-btn">取消</button>
+              <button type="button" id="grp-create-submit" class="grp-btn primary">创建群聊</button>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
 
     <!-- ══════════ 右侧 rail：预览 | 看板 ══════════ -->
@@ -883,6 +1057,7 @@
   <script src="kanban-dispatch.js"></script>
   <script src="kanban-modal.js"></script>
   <script src="kanban.js"></script>
+  <script src="groups/groups.js"></script>
   <!-- 右侧面板宽度增强层：独立、零依赖，只操作 --rail-w 与手柄 aria -->
   <script src="rail-resize.js"></script>
 </body>

@@ -431,4 +431,38 @@ module.exports = function runSuite(ctx) {
     assert.ok(!/#[0-9a-f]{6}/i.test(seg), '健康检查样式引入硬编码颜色');
   });
 
+  section('3i. 群聊（Hosted Rooms）：闭合白名单、三端通道、整页互斥');
+  const groupsSvcSrc = read('main/services/hermes-groups.js');
+  t('群聊 13 个 IPC 通道三端齐备，且 RPC 方法名白名单冻结在服务层', () => {
+    const ops = [
+      ['groups:capabilities', 'groupsCapabilities'],
+      ['groups:list', 'groupsList'],
+      ['groups:create', 'groupsCreate'],
+      ['groups:state', 'groupsState'],
+      ['groups:log', 'groupsLog'],
+      ['groups:send', 'groupsSend'],
+      ['groups:rename', 'groupsRename'],
+      ['groups:context', 'groupsContext'],
+      ['groups:disband', 'groupsDisband'],
+      ['groups:stop', 'groupsStop'],
+      ['groups:continue', 'groupsContinue'],
+      ['groups:retry', 'groupsRetry'],
+      ['groups:approve', 'groupsApprove'],
+    ];
+    for (const [ch, key] of ops) {
+      assert.ok(mainSrc.includes(`handle('${ch}'`), `缺少主进程 handler: ${ch}`);
+      assert.ok(preloadSrc.includes(`invoke('${ch}'`) && preloadSrc.includes(`${key}:`), `preload 未暴露: ${key}`);
+      assert.ok(appSrc.includes(`api.${key}`), `渲染层未调用: api.${key}`);
+    }
+    assert.ok(groupsSvcSrc.includes('const GROUPS_RPC = Object.freeze('), 'RPC 白名单应冻结在服务层');
+    assert.ok(groupsSvcSrc.includes('MIN_MEMBERS = 2') && groupsSvcSrc.includes('MAX_MEMBERS = 6'), '缺少 2-6 成员边界校验');
+  });
+  t('群聊侧栏入口、整页 DOM 与子页互斥收口齐备', () => {
+    for (const id of ['btn-groups', 'btn-groups-ir', 'groups-page', 'grp-room-list', 'grp-stream', 'grp-input', 'grp-send-btn', 'grp-drawer', 'grp-create-modal']) {
+      assert.ok(htmlIds.includes(id), `index.html 缺少群聊 DOM 节点 #${id}`);
+    }
+    assert.ok(appSrc.includes('closeGroupsPage()'), '子页关闭链未调用 closeGroupsPage()');
+    assert.ok(appSrc.includes("page.id === 'groups-page'"), 'toggleSubpage 未避让群聊专有生命周期');
+  });
+
 };

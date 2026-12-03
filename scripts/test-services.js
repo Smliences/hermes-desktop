@@ -2929,6 +2929,112 @@ async function run() {
     }
   });
 
+  // ── 群聊服务（hermes-groups.js）：白名单校验、成员规则、幂等参数、错误翻译 ──
+  await t('hermes-groups：成员校验、13 个 groups.* 协议适配与中文错误归一化', async () => {
+    const {
+      GROUPS_RPC,
+      cleanMembers,
+      translateGroupError,
+      createGroupsService,
+    } = require('../main/services/hermes-groups');
+
+    assert.strictEqual(Object.isFrozen(GROUPS_RPC), true, 'GROUPS_RPC 必须冻结');
+
+    // cleanMembers 边界
+    assert.throws(() => cleanMembers([{ profile: 'a' }]), /2 至 6/, '少于 2 人应拒绝');
+    assert.throws(() => cleanMembers([1, 2, 3, 4, 5, 6, 7].map((i) => ({ profile: `p${i}` }))), /2 至 6/, '超过 6 人应拒绝');
+    assert.throws(() => cleanMembers([{ profile: 'a' }, { profile: 'a' }]), /重复/, '重复 profile 应拒绝');
+    assert.throws(() => cleanMembers([{ profile: 'a', handle: 'all' }, { profile: 'b' }]), /保留词/, '保留 handle @all 应拒绝');
+    const normM = cleanMembers([
+      { profile: 'default', handle: '@arch', displayName: 'Architect' },
+      { profile: 'ui', displayName: 'UI' },
+    ]);
+    assert.deepStrictEqual(normM, [
+      { member_id: 'default', profile: 'default', handle: 'arch', display_name: 'Architect', target: { kind: 'local', profile: 'default' } },
+      { member_id: 'ui', profile: 'ui', handle: 'ui', display_name: 'UI', target: { kind: 'local', profile: 'ui' } },
+    ]);
+
+    // 模拟 RPC
+    const calls = [];
+    const svc = createGroupsService({
+      rpc: async (method, params) => {
+        calls.push({ method, params });
+        if (method === 'groups.capabilities') {
+          return { protocol_version: 2, driver: true, persistent_process: true, authority_gateway_id: 'inst:1', max_log_limit: 500, seatable_profiles: ['default', 'ui'], methods: Object.values(GROUPS_RPC) };
+        }
+        if (method === 'groups.list') {
+          return { rooms: [{ room_id: 'r1', name: 'Old', members: normM, updated_at: 10 }, { room_id: 'r2', name: 'New', members: normM, updated_at: 20 }], next_offset: null };
+        }
+        if (method === 'groups.create') {
+          return { room: { room_id: params.room_id, name: params.name, members: params.members, latest_seq: 1 } };
+        }
+        if (method === 'groups.state') {
+          return {
+            room: { room_id: params.room_id, name: 'Test', members: normM, latest_seq: 3 },
+            context: { purpose: 'p', notes: 'n', routing: 'lead', lead_member_id: 'default' },
+            driver_status: { running: true, working: true, blocked: false, member_activity: [{ member_id: 'default', profile: 'default', handle: 'arch', status: 'running', tool: 'terminal' }], pending_actions: [] },
+          };
+        }
+        if (method === 'groups.log') {
+          return { events: [{ room_id: params.room_id, seq: 2, event_id: 'e2', kind: 'message.user', actor: { kind: 'user', id: 'u' }, payload: { text: 'hi' }, created_at: 100 }], cursor: 2, has_more: false };
+        }
+        if (method === 'groups.send') {
+          return { event: { room_id: params.room_id, seq: 3, event_id: 'user:hash', kind: 'message.user', actor: { kind: 'user', id: 'u' }, payload: params.payload, created_at: 101 }, client_event_id: params.event_id, accepted: true, driver_started: true };
+        }
+        if (method === 'groups.rename') return { room: { room_id: params.room_id, name: params.name, members: normM } };
+        if (method === 'groups.context') return { context: { purpose: params.purpose, notes: params.notes, routing: params.routing, lead_member_id: params.lead_member_id }, event: { seq: 4, kind: 'room.context_set' } };
+        if (method === 'groups.stop') return { cancelled: 2 };
+        if (method === 'groups.continue') return { continued: true, event: { seq: 5, kind: 'room.continued' } };
+        if (method === 'groups.retry') return { retried: true, task: { task_id: params.task_id, status: 'queued' } };
+        if (method === 'groups.approve') return { approved: true, result: { choice: params.choice } };
+        if (method === 'groups.disband') return { tombstone: { room_id: params.room_id } };
+        throw new Error('unexpected ' + method);
+      },
+    });
+
+    const caps = await svc.capabilities();
+    assert.strictEqual(caps.driver, true);
+    assert.deepStrictEqual(caps.seatableProfiles, ['default', 'ui']);
+
+    const list = await svc.list();
+    assert.strictEqual(list.rooms[0].roomId, 'r2', '列表应按 updatedAt 降序排列');
+
+    const created = await svc.create({ name: '评审群', members: [{ profile: 'default' }, { profile: 'ui' }] });
+    assert.ok(created.room.roomId.startsWith('grp_'), '应自动生成幂等 room_id');
+
+    const st = await svc.state({ roomId: created.room.roomId });
+    assert.strictEqual(st.context.routing, 'lead');
+    assert.strictEqual(st.driverStatus.memberActivity[0].tool, 'terminal');
+
+    const logRes = await svc.log({ roomId: created.room.roomId, sinceSeq: 1, limit: 9999 });
+    assert.strictEqual(calls[calls.length - 1].params.limit, 500, 'limit 必须夹在 500 内');
+    assert.strictEqual(logRes.cursor, 2);
+
+    const sent = await svc.send({ roomId: created.room.roomId, text: '@ui 看一下' });
+    assert.strictEqual(sent.accepted, true);
+    assert.strictEqual(calls[calls.length - 1].params.payload.thread_id, 'main');
+
+    await svc.rename({ roomId: created.room.roomId, name: '新群名' });
+    await svc.context({ roomId: created.room.roomId, purpose: '目标', notes: '备注', routing: 'auto' });
+    assert.strictEqual(calls[calls.length - 1].params.lead_member_id, '', '非 lead 模式应清空 lead_member_id');
+
+    await assert.rejects(() => svc.context({ roomId: created.room.roomId, routing: 'invalid' }), /路由模式无效/);
+    await assert.rejects(() => svc.approve({ roomId: created.room.roomId, memberId: 'ui', taskId: 't1', requestId: 'req1', executionGeneration: 1, choice: 'always' }), /仅支持 once \/ deny/);
+
+    const appOk = await svc.approve({ roomId: created.room.roomId, memberId: 'ui', taskId: 't1', requestId: 'req1', executionGeneration: 1, choice: 'once' });
+    assert.strictEqual(appOk.approved, true);
+
+    assert.strictEqual((await svc.stop({ roomId: created.room.roomId })).cancelled, 2);
+    assert.strictEqual((await svc.continue({ roomId: created.room.roomId, discussionEventId: 'evt_1' })).continued, true);
+    assert.strictEqual((await svc.retry({ roomId: created.room.roomId, taskId: 'dtask:1' })).retried, true);
+    assert.strictEqual((await svc.disband({ roomId: created.room.roomId })).tombstone.room_id, created.room.roomId);
+
+    // 错误翻译
+    assert.ok(translateGroupError(new Error('Method not found (-32601)')).includes('升级 hermes-agent'));
+    assert.ok(translateGroupError(new Error('room is disbanded')).includes('已解散'));
+    assert.ok(translateGroupError(new Error('This discussion is not paused.')).includes('未处于暂停'));
+  });
+
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
 
   console.log('\n' + '─'.repeat(56));

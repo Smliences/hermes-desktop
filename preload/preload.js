@@ -142,6 +142,21 @@ contextBridge.exposeInMainWorld('hermesAPI', {
   onPrompt: (fn) => { const h = (_e, p) => fn(p); ipcRenderer.on('hermes:prompt', h); return () => ipcRenderer.removeListener('hermes:prompt', h); },
   onPromptClear: (fn) => { const h = (_e, p) => fn(p); ipcRenderer.on('hermes:prompt-clear', h); return () => ipcRenderer.removeListener('hermes:prompt-clear', h); },
 
+  // 群聊（官方 Hosted Rooms，groups.* 闭合白名单）
+  groupsCapabilities: () => ipcRenderer.invoke('groups:capabilities'),
+  groupsList: (opts) => ipcRenderer.invoke('groups:list', opts || {}),
+  groupsCreate: (input) => ipcRenderer.invoke('groups:create', input || {}),
+  groupsState: (input) => ipcRenderer.invoke('groups:state', input || {}),
+  groupsLog: (input) => ipcRenderer.invoke('groups:log', input || {}),
+  groupsSend: (input) => ipcRenderer.invoke('groups:send', input || {}),
+  groupsRename: (input) => ipcRenderer.invoke('groups:rename', input || {}),
+  groupsContext: (input) => ipcRenderer.invoke('groups:context', input || {}),
+  groupsDisband: (input) => ipcRenderer.invoke('groups:disband', input || {}),
+  groupsStop: (input) => ipcRenderer.invoke('groups:stop', input || {}),
+  groupsContinue: (input) => ipcRenderer.invoke('groups:continue', input || {}),
+  groupsRetry: (input) => ipcRenderer.invoke('groups:retry', input || {}),
+  groupsApprove: (input) => ipcRenderer.invoke('groups:approve', input || {}),
+
   // 小球模式：把窗口收成桌面上的小圆球（主窗口只 hide，不改几何）
   enterOrb: () => ipcRenderer.invoke('orb:enter'),
   // 迷你聊天窗要跟着「当前会话」走：渲染层把 tabId / 标题 / 最近消息 / 主题推给主进程，

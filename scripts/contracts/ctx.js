@@ -51,7 +51,7 @@ const KB_APP_FILES = [
   'renderer/kanban-modal.js',
   'renderer/kanban.js',
 ];
-const RENDERER_SUBDIRS = ['core', 'sidebar', 'chat', 'gateway', 'preview', 'input', 'shortcuts', 'settings'];
+const RENDERER_SUBDIRS = ['core', 'sidebar', 'chat', 'gateway', 'preview', 'input', 'shortcuts', 'settings', 'groups'];
 const CSS_FILES = [
   'renderer/styles.css',
   'renderer/styles/chat.css',
@@ -60,6 +60,7 @@ const CSS_FILES = [
   'renderer/styles/claude-theme.css',
   'renderer/styles/enhancements.css',
   'renderer/styles/kanban.css',
+  'renderer/styles/groups.css',
   'renderer/styles/settings-ops.css',
 ];
 

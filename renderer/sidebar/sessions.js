@@ -747,6 +747,7 @@ function closeSubpages() {
   try { toggleSubpage($('#plugins-page'), false); } catch {}
   try { toggleSubpage($('#skills-page'), false); } catch {}
   try { closeKanbanPage(); } catch {}
+  if ($('#groups-page')) { try { closeGroupsPage(); } catch {} }
   // 消息平台页：toggleSubpage 对它直接 return（有自己的开关与数据加载），必须走专用关闭
   try { closeGatewayPage(); } catch {}
   try { toggleSettings(false); } catch {}

@@ -17,6 +17,7 @@ function showGateway() {
   if (!page.hidden) { page.hidden = true; return; }
   ['#plugins-page', '#skills-page', '#market-page'].forEach((s) => { const p = $(s); if (p) p.hidden = true; });
   try { closeKanbanPage(); } catch {}
+  try { closeGroupsPage(); } catch {}
   page.hidden = false;
   loadGatewayOverview();
 }
