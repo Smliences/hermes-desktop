@@ -40,7 +40,7 @@
 .md h1 { font-size: 1.5em; margin: 22px 0 12px; }
 .md h2 { font-size: 1.375em; margin: 20px 0 10px; }
 .md h3 { font-size: 1.125em; margin: 16px 0 8px; }
-.md code { background: var(--fill-2); border-radius: var(--r-xs); padding: 1px 5px; font-size: 0.875em; font-family: var(--mono); }
+.md code { background: var(--fill-2); border-radius: 6px; padding: 2px 7px; font-size: 0.875em; font-family: var(--mono); }
 .md pre {
   background: var(--fill-2); border: none; border-radius: var(--r-sm);
   padding: 12px 14px; overflow-x: auto; margin: 0 0 16px;
@@ -319,13 +319,18 @@
    WB 的 task-compact 树形：父行与工具行同几何，外层收敛成轻量卡片，
    展开后子项缩进 12px + 2px 竖线，子项字号比父行小一号（0.93 派生）。 */
 .step-group {
-  min-width: 0; margin-bottom: 12px;
-  border: 1px solid var(--line); border-radius: var(--r-md);
-  background: color-mix(in srgb, var(--fill-2) 48%, var(--canvas));
-  padding: 4px 6px;
-  transition: border-color .15s, background-color .15s;
+  min-width: 0; margin-bottom: 10px;
+  border: 1px solid transparent; border-radius: var(--r-md);
+  background: transparent;
+  padding: 2px 4px; margin-left: -4px; margin-right: -4px;
+  transition: border-color .15s var(--ease), background-color .15s var(--ease);
 }
-.step-group:hover { border-color: var(--line-2); }
+.step-group:hover { background: color-mix(in srgb, var(--fill-2) 55%, transparent); }
+.step-group.open {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--fill-2) 55%, var(--canvas));
+  padding: 5px 6px 8px;
+}
 .step-group.running {
   border-color: color-mix(in srgb, var(--yellow) 36%, var(--line));
   background: color-mix(in srgb, var(--yellow) 4%, var(--canvas));
@@ -405,20 +410,20 @@
 .spin { display: inline-block; animation: spin 1.2s linear infinite; color: var(--blue); }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ══════════ Composer（精致悬浮输入卡：r16 + 轻量发丝描边 + 克制蓝焦点环） ══════════ */
+/* ══════════ Composer（DSH 哑光浮起大圆角输入卡：r18 + 圆形 + 键 + 无多余分割线） ══════════ */
 /* 左右 24px 与 #chat 的 24px gutter 对齐，窄屏下也不会贴边 */
 #composer-wrap { padding: 6px 24px 6px; }
 #composer {
   max-width: 720px; margin: 0 auto;
   border: 1px solid var(--line-2); border-radius: var(--r-xl);
-  background: var(--canvas); padding: 11px 12px 8px;
+  background: var(--canvas); padding: 12px 14px 10px;
   box-shadow: var(--elev-sm);
   transition: border-color .16s var(--ease), box-shadow .18s var(--ease);
 }
 #composer:focus-within {
-  border-color: color-mix(in srgb, var(--blue) 52%, var(--line-2));
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--n-1000) 6%, transparent),
-              0 0 0 3px color-mix(in srgb, var(--blue) 12%, transparent);
+  border-color: color-mix(in srgb, var(--blue) 45%, var(--line-2));
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--n-1000) 8%, transparent),
+              0 0 0 2px color-mix(in srgb, var(--blue) 12%, transparent);
 }
 .composer-foot {
   max-width: 720px; margin: 6px auto 0; text-align: center;
@@ -428,13 +433,12 @@
   width: 100%; background: none; border: none; outline: none; resize: none;
   color: var(--text);
   font-family: var(--sans); font-size: var(--ui-fs); font-weight: 400; line-height: 1.58;
-  min-height: 46px; max-height: 208px; padding: 2px 4px 8px;
+  min-height: 44px; max-height: 208px; padding: 2px 2px 8px;
 }
 #input::placeholder { color: var(--caption); }
 #composer-row {
-  display: flex; align-items: center; gap: 4px;
-  padding-top: 4px;
-  border-top: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  display: flex; align-items: center; gap: 6px;
+  padding-top: 2px;
 }
 /* chip 按钮：dsh cchip 规格（28px、r8、12.5px） */
 .cr-btn {
@@ -445,17 +449,17 @@
 }
 .cr-btn:hover { background: var(--hover); color: var(--text); }
 .cr-model { color: var(--text-2); }
-/* 附件按钮：无边框统一为 28px 轻按钮（与模型选择同规格） */
+/* 附件按钮：DSH 圆形浅底 + 键 */
 .cr-icon {
-  flex: 0 0 auto; width: 28px; height: 28px; padding: 0;
+  flex: 0 0 auto; width: 30px; height: 30px; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
-  border: none; border-radius: var(--r-sm);
-  background: transparent; color: var(--text-2);
+  border: none; border-radius: 50%;
+  background: var(--fill-3); color: var(--text-2);
   font: 400 17px/1 var(--sans);
-  transition: background .12s, color .12s;
+  transition: background .12s var(--ease), color .12s var(--ease);
 }
-.cr-icon svg { width: 15px; height: 15px; display: block; }
-.cr-icon:hover { background: var(--fill-2); color: var(--text); }
+.cr-icon svg { width: 14px; height: 14px; display: block; }
+.cr-icon:hover { background: color-mix(in srgb, var(--text) 14%, var(--fill-2)); color: var(--text); }
 .cr-icon:active { transform: scale(.94); }
 /* 审批模式按钮：去边框统一为 28px 轻按钮，仅开启态带柔底提示 */
 .cr-pill {

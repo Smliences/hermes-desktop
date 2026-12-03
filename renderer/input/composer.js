@@ -574,15 +574,40 @@ $('#btn-settings-ir').onclick = () => toggleSettings(true);
 $('#chip-model').onclick = () => openModelPicker();
 // 去抖 180ms：每敲一个字都发两次 IPC（列表 + FTS）会造成输入卡顿与结果闪回
 let searchDebounce = null;
+const sbSearchBox = $('#sb-search-box');
+const syncSearchBox = () => {
+  const v = $('#session-search') ? $('#session-search').value : '';
+  if (sbSearchBox) sbSearchBox.classList.toggle('has-value', !!v);
+};
+const sbSearchToggle = $('#sb-search-toggle');
+if (sbSearchToggle) {
+  sbSearchToggle.onclick = () => {
+    const inp = $('#session-search');
+    if (!inp) return;
+    if (sbSearchBox && sbSearchBox.classList.contains('open') && !inp.value) {
+      sbSearchBox.classList.remove('open');
+      inp.blur();
+    } else {
+      if (sbSearchBox) sbSearchBox.classList.add('open');
+      inp.focus();
+    }
+  };
+}
+$('#session-search').addEventListener('blur', () => {
+  if (sbSearchBox && !$('#session-search').value) sbSearchBox.classList.remove('open');
+});
 $('#session-search').addEventListener('input', (e) => {
   $('#search-clear').hidden = !e.target.value;
+  syncSearchBox();
   const v = e.target.value.trim();
   clearTimeout(searchDebounce);
   searchDebounce = setTimeout(() => refreshSessions(v), 180);
 });
 $('#search-clear').onclick = () => {
   clearTimeout(searchDebounce);
-  $('#session-search').value = ''; $('#search-clear').hidden = true; refreshSessions('');
+  $('#session-search').value = ''; $('#search-clear').hidden = true;
+  syncSearchBox();
+  refreshSessions('');
 };
 document.querySelectorAll('.quick-actions button').forEach((b) => { b.onclick = () => send(b.dataset.q); });
 

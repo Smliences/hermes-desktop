@@ -568,9 +568,10 @@ body.dropping #composer { border-color: var(--accent); box-shadow: 0 0 0 2px col
    触发条件：窗口可缩到 940px、侧栏可拖到 520px，叠加后主区仅约 370px。
    只由 app.js 依据 #main 实际宽度切 .compact，主区 >600px 时以下规则全部不生效，
    因此不触碰用户定版的间距/字号/坐标。目标只有一个：关键控件不被裁到可视区外。 */
-.compact #chat-head { gap: 8px; padding: 0 12px; }
-.compact #view-tabs { gap: 2px; }
-.compact .vt { flex-shrink: 0; padding: 0 8px; }
+.compact #chat-head { padding: 0 12px; }
+.compact .head-top { gap: 8px; }
+.compact #view-tabs { gap: 16px; }
+.compact .vt { flex-shrink: 0; }
 .compact .chat-proj-badge { display: none; }
 .compact .chat-title { max-width: 140px; }
 .compact .msg-user .bubble { max-width: 88%; }
@@ -679,13 +680,13 @@ body.dropping #composer { border-color: var(--accent); box-shadow: 0 0 0 2px col
 }
 .alb-close:hover { background: var(--fill-2); }
 
-/* ── 长对话提问快速跳转悬浮胶囊 + 大纲浮层 ── */
+/* ── 长对话提问快速跳转悬浮胶囊 + 大纲浮层（避开双行顶栏） ── */
 .prompt-nav {
-  position: absolute; top: 54px; right: 18px; z-index: 18;
+  position: absolute; top: 82px; right: 16px; z-index: 18;
   display: inline-flex; align-items: center; gap: 1px;
   padding: 2px; border-radius: 999px;
-  background: color-mix(in srgb, var(--canvas) 92%, transparent);
-  border: 1px solid var(--line-2);
+  background: color-mix(in srgb, var(--fill-2) 86%, transparent);
+  border: 1px solid var(--line);
   box-shadow: var(--elev-sm);
   user-select: none;
 }

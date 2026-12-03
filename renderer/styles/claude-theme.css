@@ -37,32 +37,30 @@ button:active:not(:disabled) { filter: brightness(.96); }
 .main-ibtn.on { background: var(--blue-soft); color: var(--blue); }
 .sb-item.active, .sb-item.on {
   background: var(--nav-active); color: var(--text);
-  border-color: color-mix(in srgb, var(--blue) 22%, transparent);
+  border-color: transparent;
   font-weight: 500;
 }
 .new-session-btn {
-  background: var(--canvas); color: var(--text);
-  border: 1px solid var(--line);
+  background: var(--fill-3); color: var(--text);
+  border: 1px solid transparent;
   font-weight: 500;
 }
 .new-session-btn:hover {
-  background: var(--nav-hover);
-  border-color: var(--line-2);
+  background: color-mix(in srgb, var(--text) 13%, var(--sidebar-fill));
 }
 [data-theme="dark"] .new-session-btn {
-  background: var(--fill-2); color: var(--text);
-  border-color: var(--line-2);
+  background: var(--fill-3); color: var(--text);
+  border-color: transparent;
 }
 [data-theme="dark"] .new-session-btn:hover {
-  background: var(--fill-3);
-  border-color: color-mix(in srgb, var(--accent) 34%, var(--line-2));
+  background: color-mix(in srgb, var(--text) 14%, var(--sidebar-fill));
 }
-.sb-pill { color: var(--text-3); font-family: var(--mono); }
+.sb-pill { background: var(--text); color: var(--canvas); font-family: var(--mono); }
 #session-search { background: var(--fill-2); color: var(--text); }
 #session-search:focus { background: var(--canvas); box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 12%, transparent); }
 #session-list li.active {
   background: var(--nav-active); color: var(--text);
-  box-shadow: inset 2.5px 0 0 var(--accent);
+  box-shadow: none;
 }
 #session-list li.active .s-title { font-weight: 500; }
 #session-list mark { background: color-mix(in srgb, var(--yellow) 34%, transparent); }
@@ -117,11 +115,11 @@ button:active:not(:disabled) { filter: brightness(.96); }
 .wb-menu-check, .set-menu button.active { color: var(--blue); }
 .wb-menu-tag { background: var(--fill-3); color: var(--text-3); }
 
-/* ── 4. 消息流 / Markdown：克制浅蓝气泡、发丝描边代码块、紧凑工具调用层 ── */
+/* ── 4. 消息流 / Markdown：DSH 中性哑光气泡、圆角行内代码胶囊、极简工具行 ── */
 .msg-user .bubble {
   background: var(--bubble);
-  border: 1px solid color-mix(in srgb, var(--blue) 10%, transparent);
-  border-radius: var(--r-xl); color: var(--text);
+  border: none;
+  border-radius: var(--r-lg); color: var(--text);
 }
 .turn-head { opacity: .88; }
 .turn-name { font-family: var(--sans); font-size: 13px; font-weight: 600; letter-spacing: -.01em; }
@@ -158,28 +156,31 @@ button:active:not(:disabled) { filter: brightness(.96); }
 .error-card .e-dot { background: var(--red); }
 .error-card .e-badge { color: var(--red); background: var(--red-soft); }
 
-/* ── 5. Composer / 状态条 ── */
+/* ── 5. Composer / 状态条（DSH 哑光高浮感输入卡 + 柔和蓝发送圆钮） ── */
 #composer {
   border-color: var(--line-2); border-radius: var(--r-xl);
   background: var(--canvas);
 }
 [data-theme="dark"] #composer {
-  background: color-mix(in srgb, var(--fill-2) 72%, var(--canvas));
+  background: var(--fill-2);
+  border-color: var(--line-2);
 }
 #composer:focus-within {
-  border-color: color-mix(in srgb, var(--blue) 52%, var(--line-2));
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--n-1000) 6%, transparent),
-              0 0 0 3px color-mix(in srgb, var(--blue) 12%, transparent);
+  border-color: color-mix(in srgb, var(--blue) 45%, var(--line-2));
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--n-1000) 8%, transparent),
+              0 0 0 2px color-mix(in srgb, var(--blue) 12%, transparent);
 }
 .cr-btn { color: var(--text-2); font-size: 12.5px; }
-.cr-btn:hover { background: var(--fill-2); color: var(--text); }
+.cr-btn:hover { background: var(--fill-3); color: var(--text); }
 .cr-pill { font-size: 12.5px; }
+.cr-pill:hover { background: var(--fill-3); color: var(--text); }
 .cr-project .us-trigger { font-size: 12.5px; }
+.cr-project .us-trigger:hover { background: var(--fill-3); color: var(--text); }
 #chip-yolo.on { color: var(--yellow); }
 .chip { background: var(--fill-2); color: var(--text-2); }
-/* 空输入=浅灰软键，有内容=品牌蓝实心圆钮 */
-.send-btn { background: var(--fill-2); color: var(--text-3); }
-.send-btn:hover { background: var(--fill-3); color: var(--text-2); }
+/* 空输入=柔蓝灰圆键（DSH 风格），有内容=品牌蓝实心圆钮 */
+.send-btn { background: color-mix(in srgb, var(--blue) 28%, var(--fill-3)); color: color-mix(in srgb, var(--on-blue) 78%, var(--text-3)); }
+.send-btn:hover { background: color-mix(in srgb, var(--blue) 42%, var(--fill-3)); color: var(--on-blue); }
 .send-btn.ready { background: var(--blue); color: var(--on-blue); }
 .send-btn.ready:hover { background: color-mix(in srgb, var(--blue) 86%, var(--text)); color: var(--on-blue); }
 .stop-btn { background: var(--fill-3); color: var(--text-2); }
