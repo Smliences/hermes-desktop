@@ -113,7 +113,17 @@ body[data-dir="up"] .oc-shell {
   border: 1px solid var(--line-2);
   border-radius: 14px;
   box-shadow: var(--shell-shadow);
-  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+  transform-origin: center center;
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1.08, 0.36, 1),
+    opacity 0.20s cubic-bezier(0.16, 1, 0.3, 1),
+    border-radius 0.26s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+
+.oc-composer.hud-topbar > * {
+  transition: opacity 0.18s ease 0.05s, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1) 0.04s;
 }
 
 /* 契约要求：focus 不得使用 --accent，边框颜色保持 --line-2，只给品牌色 --blue 柔光 */
@@ -123,8 +133,35 @@ body[data-dir="up"] .oc-shell {
     0 6px 20px rgba(0, 0, 0, 0.18);
 }
 
+/* 小球 → 输入框丝滑变形展开态 */
+body[data-entering="true"] .oc-composer.hud-topbar {
+  opacity: 0;
+  transform: scaleX(0.24) scaleY(0.72) translateY(2px);
+  border-radius: 999px;
+}
+body[data-dir="up"][data-entering="true"] .oc-composer.hud-topbar {
+  transform: scaleX(0.24) scaleY(0.72) translateY(-2px);
+}
+body[data-entering="true"] .oc-composer.hud-topbar > * {
+  opacity: 0;
+  transform: scale(0.94);
+  transition-delay: 0s;
+}
+
+/* 输入框 → 缩回小球态（配合主进程 170ms 关闭窗口） */
 body[data-closing="true"] .oc-composer.hud-topbar {
+  opacity: 0;
+  transform: scaleX(0.26) scaleY(0.76);
+  border-radius: 999px;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+  pointer-events: none;
+  transition-duration: 0.16s, 0.14s, 0.16s, 0.14s, 0.14s;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.8, 1);
+}
+body[data-closing="true"] .oc-composer.hud-topbar > * {
+  opacity: 0;
+  transform: scale(0.95);
+  transition: opacity 0.10s ease, transform 0.14s ease;
 }
 
 /* 独立拖拽手柄：透明窗口上把 app-region: drag 放在按钮父容器会吞掉 click，
@@ -971,6 +1008,11 @@ body[data-dir="up"] .oc-model-popover {
 
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+  body[data-entering="true"] .oc-composer.hud-topbar,
+  body[data-dir="up"][data-entering="true"] .oc-composer.hud-topbar,
+  body[data-entering="true"] .oc-composer.hud-topbar > * {
+    transform: none !important;
+  }
   body[data-running="true"] .oc-rail {
     animation: none !important;
     opacity: 1;
