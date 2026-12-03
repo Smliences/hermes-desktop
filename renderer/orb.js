@@ -107,6 +107,13 @@ orb.onStatus((status) => {
 
   document.body.dataset.state = state;
   document.body.dataset.open = open ? 'true' : 'false';
+  if (s.launching) {
+    document.body.classList.remove('is-launching');
+    void document.body.offsetWidth;
+    document.body.classList.add('is-launching');
+  } else if (!open) {
+    document.body.classList.remove('is-launching');
+  }
 
   if (state === 'approval' && count > 0) {
     badge.textContent = count > 9 ? '9+' : String(count);

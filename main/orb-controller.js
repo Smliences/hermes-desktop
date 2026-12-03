@@ -44,6 +44,7 @@ function createOrbController(deps) {
   let orbCtx = null;
   let hudPinnedNew = false;
   let recentLookupBusy = false;
+  let launchTimer = null;
 
   function ensureRecentHudSession() {
     if (hudPinnedNew || recentLookupBusy) return;
@@ -271,6 +272,7 @@ function createOrbController(deps) {
   /** 只隐球，不恢复主窗口：always 模式下用户也能把桌面清干净，
    *  全局快捷键随时把球 + 小窗一起叫回来。 */
   function hideOrbBall() {
+    if (launchTimer) { clearTimeout(launchTimer); launchTimer = null; }
     if (orbChat) orbChat.close();
     if (orb) orb.hide();
     syncOrb();
@@ -450,19 +452,28 @@ function createOrbController(deps) {
     return orbChat;
   }
 
-  /** 点球 / 全局快捷键：开着就收起，没开就弹出来（不恢复主窗口）。
+  /** 点球 / 全局快捷键：开着就收起，没开就先让球旋转蓄力再延伸出输入框。
    *  hotkey 模式下球平时隐着，唤起小窗前先把它亮出来。 */
   function toggleOrbChat() {
     const oc = ensureOrbChat();
-    if (oc.isOpen()) return oc.close();
+    if (oc.isOpen()) {
+      if (launchTimer) { clearTimeout(launchTimer); launchTimer = null; }
+      return oc.close();
+    }
+    if (launchTimer) return true;
     ensureRecentHudSession();
     revealBallForChat();
-    const ok = oc.open();
-    if (!ok) syncOrb();   // 主窗口还没上报 tab：别把球孤零零留在桌面上
-    return ok;
+    if (orb) orb.setStatus({ ...orbSnapshot(), launching: true });
+    launchTimer = setTimeout(() => {
+      launchTimer = null;
+      const ok = oc.open();
+      if (!ok) syncOrb();   // 主窗口还没上报 tab：别把球孤零零留在桌面上
+    }, 145);
+    return true;
   }
 
   function leaveOrb() {
+    if (launchTimer) { clearTimeout(launchTimer); launchTimer = null; }
     if (orbTimer) { clearTimeout(orbTimer); orbTimer = null; }
     orbActive = false;
     hudPinnedNew = false;

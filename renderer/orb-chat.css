@@ -102,12 +102,12 @@ body[data-dir="up"] .oc-shell {
 @keyframes hud-morph-in {
   0% {
     opacity: 0;
-    transform: scaleX(0.14) scaleY(0.76);
+    transform: scaleX(0.09) scaleY(1);
     border-radius: 999px;
   }
   65% {
     opacity: 1;
-    transform: scaleX(1.015) scaleY(1.01);
+    transform: scaleX(1.015) scaleY(1);
     border-radius: 15px;
   }
   100% {
@@ -136,7 +136,7 @@ body[data-dir="up"] .oc-shell {
   }
   100% {
     opacity: 0;
-    transform: scaleX(0.14) scaleY(0.76);
+    transform: scaleX(0.09) scaleY(1);
     border-radius: 999px;
   }
 }

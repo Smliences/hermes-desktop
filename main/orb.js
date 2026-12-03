@@ -19,7 +19,7 @@ const { BrowserWindow, Menu, ipcMain, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
-const BALL = 52;   // 可见球直径
+const BALL = 44;   // 可见球直径（与 HUD 输入条高度 44px 1:1 等高，展开零纵向跳变）
 const WIN = 84;    // 窗口边长：四周各留 16px，避免投影与呼吸光晕被透明窗口边界裁成方形底座
 const WIN_W = WIN;
 const WIN_H = WIN;

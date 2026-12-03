@@ -46,8 +46,8 @@ body {
 
 .orb-ball {
   position: relative;
-  width: 52px;
-  height: 52px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -66,10 +66,10 @@ body {
 .orb-ball::before {
   content: "";
   position: absolute;
-  top: 3px;
-  left: 6px;
-  right: 6px;
-  height: 17px;
+  top: 2px;
+  left: 5px;
+  right: 5px;
+  height: 14px;
   border-radius: 50% 50% 44% 44% / 100% 100% 34% 34%;
   background: linear-gradient(to bottom, var(--orb-specular), transparent);
   pointer-events: none;
@@ -78,10 +78,10 @@ body {
 .orb-ball::after {
   content: "";
   position: absolute;
-  bottom: 3px;
-  left: 9px;
-  right: 9px;
-  height: 10px;
+  bottom: 2px;
+  left: 8px;
+  right: 8px;
+  height: 8px;
   border-radius: 0 0 50% 50% / 0 0 100% 100%;
   background: linear-gradient(to top, var(--orb-bounce), transparent);
   pointer-events: none;
@@ -105,12 +105,22 @@ body {
 }
 
 .orb-letter {
-  font: 400 20px/1 var(--orb-serif);
+  font: 400 17px/1 var(--orb-serif);
   color: var(--orb-ink);
   letter-spacing: 0.01em;
-  transform: translateY(-1px);
+  transform: translateY(-0.5px);
   pointer-events: none;
   transition: color 0.18s ease;
+}
+
+@keyframes orb-spin-launch {
+  0%   { transform: rotate(0deg) scale(1); }
+  60%  { transform: rotate(220deg) scale(1.08); filter: drop-shadow(0 3px 8px rgba(77, 107, 254, 0.42)); }
+  100% { transform: rotate(360deg) scale(0.92); opacity: 0.92; }
+}
+
+body.is-launching .orb-ball {
+  animation: orb-spin-launch 0.16s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .orb-ready {
@@ -250,6 +260,7 @@ body[data-state="offline"] .orb-dot {
   .orb-dot,
   .orb-letter,
   .orb-caret { animation: none !important; transition: none !important; }
+  body.is-launching .orb-ball { animation: none !important; }
   .orb-ball:hover,
   .orb-ball:active,
   .orb-ball.is-dragging { transform: none; }
