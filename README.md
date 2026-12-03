@@ -1,7 +1,9 @@
 # Hermes Desktop Client
 
 连接本机 **hermes CLI**（Nous Research Hermes Agent）的 Electron 桌面客户端。  
-采用**暖纸色系 + 极简墨黑 / 石墨灰**双主题设计，提供常驻后端流式对话、工具调用可视化、会话与项目管理、多 Profile 切换、插件/技能市场、右侧「预览 / 看板」双页签，以及桌面悬浮球与迷你聊天小窗。
+> **缘起**：Hermes 官方桌面客户端太丑了，于是仿照 DeepSeek（DeepSeek Harness）桌面端风格写了这个壳子。
+
+采用 **DeepSeek 极简暗色 / 明亮双主题**设计，提供常驻后端流式对话、工具调用可视化、会话与项目管理、多 Profile 切换、Hosted Rooms 群聊、插件/技能市场、右侧「预览 / 看板」双页签，以及桌面悬浮球与迷你聊天小窗。
 
 ---
 
