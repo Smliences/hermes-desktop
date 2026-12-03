@@ -159,7 +159,7 @@ module.exports = function runSuite(ctx) {
   t('小窗 preload 只开聊天与开关窗动作，通道全在 orbchat: 前缀', () => {
     const keys = uniq(collect(ocPreSrc, /^\s{2}([A-Za-z_$][\w$]*)\s*:/gm));
     assert.deepStrictEqual(keys, [
-      'abort', 'approve', 'bootstrap', 'close', 'draft', 'expand', 'listModels', 'listSessions',
+      'abort', 'approve', 'bootstrap', 'close', 'draft', 'drag', 'dragEnd', 'expand', 'listModels', 'listSessions',
       'onApproval', 'onApprovalResolved', 'onEvent', 'onFocus', 'onState', 'onSync',
       'selectSession', 'send', 'setModel',
     ], '暴露面变化：' + keys.join(', '));

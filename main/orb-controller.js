@@ -105,12 +105,14 @@ function createOrbController(deps) {
     }
     const chatOpen = !!(orbChat && orbChat.isOpen());
     const hotkeyOnly = !!(orbAccess && orbAccess.prefs().mode === 'hotkey');
-    // 输入条从球身左侧或右侧伸出：展开期间小球始终留在原地作为锚点，
-    // 收起后：常驻球模式保留小球，hotkey / 主窗还在前台时隐去。
+    // 小球已融合进输入框内部：展开期间隐藏桌面独立球，避免与融合球重叠；
+    // 收起后：常驻球模式在融合球新坐标无缝恢复桌面球，hotkey / 主窗还在前台时保持隐藏。
     if (orb) {
-      if (!chatOpen && (hotkeyOnly || !orbActive)) {
+      if (chatOpen) {
         if (orb.isVisible()) orb.hide();
-      } else if ((chatOpen || (orbActive && !hotkeyOnly)) && !orb.isVisible()) {
+      } else if (!chatOpen && (hotkeyOnly || !orbActive)) {
+        if (orb.isVisible()) orb.hide();
+      } else if (orbActive && !hotkeyOnly && !orb.isVisible()) {
         orb.show(orbSnapshot());
       }
     }
@@ -387,6 +389,7 @@ function createOrbController(deps) {
       initialSize: initialOrbSize,
       onSizeChange: (sz) => { try { fs.writeFileSync(orbSizeFile, JSON.stringify(sz), 'utf8'); } catch {} },
       getAnchor: () => (orb ? orb.bounds() : null),
+      onSyncAnchor: (pos, persist) => { if (orb && pos) orb.moveTo(pos.x, pos.y, !!persist); },
       isAnchorFocused: () => !!(orb && orb.isFocused && orb.isFocused()),
       getContext: () => ({
         tabId: orbCtx ? orbCtx.tabId : '',
@@ -450,25 +453,20 @@ function createOrbController(deps) {
     return orbChat;
   }
 
-  /** 点球 / 全局快捷键：开着就收起，没开就先让球旋转蓄力再延伸出输入框。
-   *  hotkey 模式下球平时隐着，唤起小窗前先把它亮出来。 */
+  /** 点球 / 全局快捷键：开着就收起，没开就立即原地同步展开融合输入框（零两段停顿）。
+   *  hotkey 模式下球平时隐着，唤起小窗前先确保锚点就绪。 */
   function toggleOrbChat() {
     const oc = ensureOrbChat();
     if (oc.isOpen()) {
       if (launchTimer) { clearTimeout(launchTimer); launchTimer = null; }
       return oc.close();
     }
-    if (launchTimer) return true;
+    if (launchTimer) { clearTimeout(launchTimer); launchTimer = null; }
     ensureRecentHudSession();
     revealBallForChat();
-    if (orb) orb.setStatus({ ...orbSnapshot(), launching: true });
-    launchTimer = setTimeout(() => {
-      launchTimer = null;
-      revealBallForChat();
-      const ok = oc.open();
-      if (!ok) syncOrb();   // 主窗口还没上报 tab：别把球孤零零留在桌面上
-    }, 145);
-    return true;
+    const ok = oc.open();
+    if (!ok) syncOrb();   // 主窗口还没上报 tab：别把球孤零零留在桌面上
+    return ok;
   }
 
   function leaveOrb() {

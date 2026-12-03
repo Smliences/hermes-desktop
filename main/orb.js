@@ -272,6 +272,19 @@ function createOrb(opts) {
     push();
   }
 
+  /** 融合输入框被拖动时，把后台悬浮球同步到融合球的新屏幕坐标，确保收起时零跳变。 */
+  function moveTo(x, y, persist) {
+    const nx = Number(x);
+    const ny = Number(y);
+    if (!Number.isFinite(nx) || !Number.isFinite(ny)) return null;
+    const target = clampToDisplay({ x: nx, y: ny });
+    if (win && !win.isDestroyed()) {
+      win.setPosition(Math.round(target.x), Math.round(target.y));
+      if (persist) savePos();
+    }
+    return target;
+  }
+
   function destroy() {
     dragging = false;
     try {
@@ -287,7 +300,7 @@ function createOrb(opts) {
     win = null;
   }
 
-  return { show, hide, isVisible, isFocused, ownsWindow, bounds, setStatus, destroy, BALL, WIN, WIN_W, WIN_H, PILL_H };
+  return { show, hide, isVisible, isFocused, ownsWindow, bounds, setStatus, moveTo, destroy, BALL, WIN, WIN_W, WIN_H, PILL_H };
 }
 
 module.exports = { createOrb, BALL, WIN, WIN_W, WIN_H, PILL_H };

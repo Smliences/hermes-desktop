@@ -88,6 +88,7 @@ button { font-family: var(--sans); cursor: pointer; border: none; background: no
 .oc-shell {
   position: relative;
   height: 100%;
+  padding: 7px 10px;
   display: flex;
   flex-direction: column;
   background: transparent;
@@ -97,133 +98,285 @@ body[data-dir="up"] .oc-shell {
   flex-direction: column-reverse;
 }
 
-/* ---------------- 顶部单行命令条 ---------------- */
+/* ---------------- 顶部融合胶囊命令条 ---------------- */
 
-@keyframes hud-morph-in-right {
+.hud-topbar-track {
+  position: relative;
+  z-index: 6;
+  flex: 0 0 auto;
+  width: 100%;
+  display: flex;
+  justify-content: flex-end;
+}
+body[data-attach="left"] .hud-topbar-track {
+  justify-content: flex-start;
+}
+
+@keyframes hud-capsule-in {
   0% {
-    opacity: 0;
-    transform: scaleX(0.06) translateX(14px);
-    border-radius: 22px;
+    width: 44px;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
   }
-  70% {
-    opacity: 1;
-    transform: scaleX(1.01) translateX(-1px);
-    border-radius: 15px;
+  18% {
+    background: var(--canvas);
+    border-color: var(--line-2);
+    box-shadow: var(--shell-shadow);
   }
   100% {
-    opacity: 1;
-    transform: scaleX(1) translateX(0);
-    border-radius: 14px;
+    width: 100%;
+    border-color: var(--line-2);
+    background: var(--canvas);
+    box-shadow: var(--shell-shadow);
   }
 }
 
-@keyframes hud-morph-in-left {
+@keyframes hud-capsule-out {
   0% {
-    opacity: 0;
-    transform: scaleX(0.06) translateX(-14px);
-    border-radius: 22px;
+    width: 100%;
+    border-color: var(--line-2);
+    background: var(--canvas);
+    box-shadow: var(--shell-shadow);
   }
-  70% {
-    opacity: 1;
-    transform: scaleX(1.01) translateX(1px);
-    border-radius: 15px;
+  78% {
+    background: var(--canvas);
+    border-color: var(--line-2);
+    box-shadow: 0 2px 8px rgba(9, 9, 11, 0.14);
   }
   100% {
-    opacity: 1;
-    transform: scaleX(1) translateX(0);
-    border-radius: 14px;
+    width: 44px;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
   }
 }
 
-@keyframes hud-content-in {
-  0%, 35% {
+@keyframes hud-inner-in-right {
+  0%, 16% {
     opacity: 0;
-    transform: scale(0.95);
+    transform: translateX(18px);
   }
   100% {
     opacity: 1;
-    transform: none;
+    transform: translateX(0);
   }
 }
 
-@keyframes hud-morph-out-right {
-  0% {
-    opacity: 1;
-    transform: scaleX(1) translateX(0);
-    border-radius: 14px;
+@keyframes hud-inner-in-left {
+  0%, 16% {
+    opacity: 0;
+    transform: translateX(-18px);
   }
   100% {
-    opacity: 0;
-    transform: scaleX(0.06) translateX(14px);
-    border-radius: 22px;
+    opacity: 1;
+    transform: translateX(0);
   }
 }
 
-@keyframes hud-morph-out-left {
-  0% {
-    opacity: 1;
-    transform: scaleX(1) translateX(0);
-    border-radius: 14px;
-  }
-  100% {
-    opacity: 0;
-    transform: scaleX(0.06) translateX(-14px);
-    border-radius: 22px;
-  }
+@keyframes hud-orb-in-right {
+  0%   { width: 44px; height: 44px; right: 0; }
+  100% { width: 36px; height: 36px; right: 4px; }
+}
+@keyframes hud-orb-in-left {
+  0%   { width: 44px; height: 44px; left: 0; }
+  100% { width: 36px; height: 36px; left: 4px; }
+}
+@keyframes hud-orb-out-right {
+  0%   { width: 36px; height: 36px; right: 4px; }
+  100% { width: 44px; height: 44px; right: 0; }
+}
+@keyframes hud-orb-out-left {
+  0%   { width: 36px; height: 36px; left: 4px; }
+  100% { width: 44px; height: 44px; left: 0; }
+}
+
+@keyframes hud-orb-spin-in-right {
+  0%   { transform: rotate(180deg); }
+  100% { transform: rotate(0deg); }
+}
+@keyframes hud-orb-spin-in-left {
+  0%   { transform: rotate(-180deg); }
+  100% { transform: rotate(0deg); }
+}
+@keyframes hud-orb-spin-out-right {
+  0%   { transform: rotate(0deg); }
+  100% { transform: rotate(-180deg); }
+}
+@keyframes hud-orb-spin-out-left {
+  0%   { transform: rotate(0deg); }
+  100% { transform: rotate(180deg); }
+}
+@keyframes hud-orb-busy-spin {
+  to { transform: rotate(360deg); }
 }
 
 .oc-composer.hud-topbar {
   position: relative;
   z-index: 6;
   flex: 0 0 auto;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 6px 10px 6px 10px;
+  justify-content: flex-end;
   background: var(--canvas);
   border: 1px solid var(--line-2);
-  border-radius: 14px;
+  border-radius: 22px;
   box-shadow: var(--shell-shadow);
-  transform-origin: right center;
+  overflow: hidden;
   transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
 body[data-attach="left"] .oc-composer.hud-topbar {
-  transform-origin: left center;
+  justify-content: flex-start;
+}
+
+.hud-bar-inner {
+  flex: 1 0 auto;
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 46px 5px 12px;
+}
+
+body[data-attach="left"] .hud-bar-inner {
+  padding: 5px 12px 5px 46px;
+}
+
+/* 展开与收起动画期间锁住内层排布宽度，避免输入框伸缩时按钮换行或文字抖动 */
+body.is-opening .hud-bar-inner,
+body[data-closing="true"] .hud-bar-inner {
+  width: var(--hud-w, 580px);
+  min-width: var(--hud-w, 580px);
 }
 
 /* 契约要求：focus 不得使用 --accent，边框颜色保持 --line-2，只给品牌色 --blue 柔光 */
 .oc-composer:focus-within {
   border-color: var(--line-2);
   box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--blue) 78%, transparent),
-    0 6px 20px rgba(0, 0, 0, 0.18);
+    0 6px 20px rgba(0, 0, 0, 0.16);
 }
 
-/* 小球 → 从右侧或左侧球身无缝伸出输入框 */
+/* 首次加载 bootstrap 完成前隐藏壳体，防止首帧先闪全宽再缩成球 */
+body[data-entering="true"]:not(.is-opening) .oc-composer.hud-topbar {
+  opacity: 0;
+}
+
+/* 小球原地同步展开为融合胶囊输入框 */
 body.is-opening:not([data-closing="true"]) .oc-composer.hud-topbar {
-  animation: hud-morph-in-right 0.30s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: hud-capsule-in 0.31s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-body[data-attach="left"].is-opening:not([data-closing="true"]) .oc-composer.hud-topbar {
-  animation: hud-morph-in-left 0.30s cubic-bezier(0.22, 1, 0.36, 1) both;
+body.is-opening:not([data-closing="true"]) .hud-bar-inner {
+  animation: hud-inner-in-right 0.30s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-body.is-opening:not([data-closing="true"]) .oc-composer.hud-topbar > * {
-  animation: hud-content-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+body[data-attach="left"].is-opening:not([data-closing="true"]) .hud-bar-inner {
+  animation: hud-inner-in-left 0.30s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+body.is-opening:not([data-closing="true"]) .hud-orb {
+  animation: hud-orb-in-right 0.31s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+body[data-attach="left"].is-opening:not([data-closing="true"]) .hud-orb {
+  animation: hud-orb-in-left 0.31s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+body.is-opening:not([data-closing="true"]) .hud-orb-face {
+  animation: hud-orb-spin-in-right 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+body[data-attach="left"].is-opening:not([data-closing="true"]) .hud-orb-face {
+  animation: hud-orb-spin-in-left 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* 输入框 → 顺着原方向缩回小球内 */
+/* 融合胶囊反向平滑缩回小球 */
 body[data-closing="true"] .oc-composer.hud-topbar {
-  animation: hud-morph-out-right 0.19s cubic-bezier(0.4, 0, 0.8, 1) both;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+  animation: hud-capsule-out 0.21s cubic-bezier(0.4, 0, 0.2, 1) both;
   pointer-events: none;
 }
-body[data-attach="left"][data-closing="true"] .oc-composer.hud-topbar {
-  animation: hud-morph-out-left 0.19s cubic-bezier(0.4, 0, 0.8, 1) both;
-}
-body[data-closing="true"] .oc-composer.hud-topbar > * {
+body[data-closing="true"] .hud-bar-inner {
   opacity: 0;
   transition: opacity 0.08s ease;
+}
+body[data-closing="true"] .hud-orb {
+  animation: hud-orb-out-right 0.21s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+body[data-attach="left"][data-closing="true"] .hud-orb {
+  animation: hud-orb-out-left 0.21s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+body[data-closing="true"] .hud-orb-face {
+  animation: hud-orb-spin-out-right 0.21s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+body[data-attach="left"][data-closing="true"] .hud-orb-face {
+  animation: hud-orb-spin-out-left 0.21s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+/* 融合端头小球：36px 精致内嵌在 44px 胶囊内侧（4px 呼吸白边），单击收起、按住拖动整条 */
+.hud-orb {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  width: 36px;
+  height: 36px;
+  transform: translateY(-50%);
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  z-index: 8;
+  cursor: grab;
+  -webkit-app-region: no-drag;
+  touch-action: none;
+}
+.hud-orb:active { cursor: grabbing; }
+body[data-attach="left"] .hud-orb {
+  right: auto;
+  left: 4px;
+}
+
+.hud-orb-ring {
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 1.5px solid transparent;
+  border-top-color: var(--blue);
+  border-right-color: color-mix(in srgb, var(--blue) 45%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+body[data-running="true"] .hud-orb-ring {
+  opacity: 1;
+  animation: hud-orb-busy-spin 1.15s linear infinite;
+}
+
+.hud-orb-face {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+.hud-orb:hover .hud-orb-face {
+  filter: brightness(1.09);
+  transform: scale(1.03);
+}
+.hud-orb:active .hud-orb-face {
+  transform: scale(0.95);
+}
+
+.hud-orb-letter {
+  position: relative;
+  z-index: 2;
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: #f4f5f7;
+  user-select: none;
+  pointer-events: none;
 }
 
 /* 独立拖拽手柄：透明窗口上把 app-region: drag 放在按钮父容器会吞掉 click，
@@ -356,43 +509,59 @@ body[data-dir="up"][data-drawer-collapsed="true"] .oc-drawer-toggle svg {
 
 .oc-pill {
   height: 28px;
-  padding: 0 4px 0 2px;
+  padding: 0 7px;
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  border-radius: 999px;
-  color: var(--text);
-  transition: background 0.14s ease;
+  border-radius: 7px;
+  color: var(--text-2);
+  transition: background 0.14s ease, color 0.14s ease;
 }
 .oc-pill:hover,
 .oc-pill[aria-expanded="true"] {
   background: var(--hover);
+  color: var(--text);
 }
 
-/* 圆标与桌面上的球保持同一套球面：圆形 + 左上镜面光 + 底部内暗 */
+/* 融合球面与桌面球保持同一套深石墨立体球面：圆形 + 左上镜面光 + 底部内暗 */
 .oc-glyph {
   flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
   display: grid;
   place-items: center;
   border-radius: 50%;
   background:
-    radial-gradient(96% 76% at 30% 10%, rgba(255, 246, 226, 0.16), transparent 62%),
-    radial-gradient(125% 125% at 32% 20%, #3b342c, #262019 52%, #17130f);
-  color: #f2ebdf;
+    radial-gradient(92% 72% at 28% 12%, rgba(255, 255, 255, 0.16), transparent 62%),
+    radial-gradient(125% 125% at 32% 20%, #3a3a42 0%, #27272e 50%, #18181c 100%);
+  color: #f4f5f7;
   font-family: var(--serif);
-  font-size: 12px;
   line-height: 1;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -3px 6px rgba(0, 0, 0, 0.3);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -5px 9px rgba(0, 0, 0, 0.36);
+}
+.oc-glyph::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: radial-gradient(64% 38% at 50% 6%, rgba(255, 255, 255, 0.26), transparent 68%);
+  pointer-events: none;
+}
+.oc-glyph::after {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  border-radius: 50%;
+  background: radial-gradient(56% 24% at 52% 96%, rgba(190, 204, 255, 0.18), transparent 64%);
+  pointer-events: none;
 }
 
 .oc-title {
   min-width: 0;
-  max-width: 96px;
-  font-size: 12px;
+  max-width: 78px;
+  font-size: 12.5px;
   font-weight: 500;
-  color: var(--text);
+  color: var(--text-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -458,14 +627,14 @@ body[data-closing="true"] .oc-drawer-wrap {
 .oc-drawer {
   position: relative;
   min-height: 0;
-  margin: -4px 8px 0;
+  margin: -4px 12px 0;
   padding-top: 4px;
   display: flex;
   flex-direction: column;
   background: var(--drawer-bg);
   border: 1px solid var(--drawer-border);
   border-top: none;
-  border-radius: 0 0 12px 12px;
+  border-radius: 0 0 14px 14px;
   color: var(--drawer-text);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
   overflow: hidden;
@@ -481,12 +650,12 @@ body[data-dir="up"][data-closing="true"] .oc-drawer-wrap {
   transform: translateY(6px);
 }
 body[data-dir="up"] .oc-drawer {
-  margin: 0 8px -4px;
+  margin: 0 12px -4px;
   padding-top: 0;
   padding-bottom: 4px;
   border: 1px solid var(--drawer-border);
   border-bottom: none;
-  border-radius: 12px 12px 0 0;
+  border-radius: 14px 14px 0 0;
 }
 
 /* 连接轨：支持四向，默认贴抽屉顶部呈现忙碌呼吸光 */
@@ -823,9 +992,9 @@ body[data-running="true"][data-side="bottom"] .oc-rail {
 .oc-popover,
 .oc-model-popover {
   position: absolute;
-  top: 50px;
-  right: 12px;
-  width: min(300px, calc(100% - 24px));
+  top: 56px;
+  right: 18px;
+  width: min(300px, calc(100% - 36px));
   z-index: 30;
   background: rgba(255, 255, 255, 0.98);
   color: #1f2328;
@@ -842,7 +1011,7 @@ body[data-running="true"][data-side="bottom"] .oc-rail {
 body[data-dir="up"] .oc-popover,
 body[data-dir="up"] .oc-model-popover {
   top: auto;
-  bottom: 52px;
+  bottom: 56px;
   animation-name: oc-pop-in-up;
 }
 @keyframes oc-pop-in-up {
@@ -1062,6 +1231,7 @@ body[data-dir="up"] .oc-model-popover {
 .oc-stop:focus-visible,
 .oc-pill:focus-visible,
 .oc-drawer-toggle:focus-visible,
+.hud-orb:focus-visible,
 .oc-pop-item:focus-visible,
 .oc-pop-action:focus-visible {
   outline: 2px solid var(--accent);
@@ -1071,8 +1241,13 @@ body[data-dir="up"] .oc-model-popover {
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
   body.is-opening .oc-composer.hud-topbar,
-  body.is-opening .oc-composer.hud-topbar > *,
-  body[data-closing="true"] .oc-composer.hud-topbar {
+  body.is-opening .hud-bar-inner,
+  body.is-opening .hud-orb,
+  body.is-opening .hud-orb-face,
+  body[data-closing="true"] .oc-composer.hud-topbar,
+  body[data-closing="true"] .hud-orb,
+  body[data-closing="true"] .hud-orb-face,
+  body[data-running="true"] .hud-orb-ring {
     animation: none !important;
     transform: none !important;
   }

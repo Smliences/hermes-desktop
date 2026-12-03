@@ -50,8 +50,11 @@ function createOrbChat(opts) {
   let closing = false;
   let programmaticResize = false;
   let dir = 'down';
-  let attachSide = 'right';   // 小球相对于输入条的位置：'right'（输入条向左伸出）| 'left'（向右伸出） // 'down' | 'up'：输入条在上半屏向下拉，在下半屏向上拉
+  let attachSide = 'right';   // 融合球在胶囊的哪一端：'right'（输入条向左伸出）| 'left'（输入条向右伸出）
   const BAR_H = 58;
+  const WIN_PAD_X = 10;       // 与 CSS .oc-shell 左右 padding 严格一致
+  const WIN_PAD_Y = 7;        // 与 CSS .oc-shell 上下 padding 严格一致（7 + 44 + 7 = BAR_H）
+  const BALL_SIZE = ORB_PILL_H || 44;
 
   function dirForBarY(barY, area) {
     return (barY + BAR_H / 2 > area.y + area.height / 2) ? 'up' : 'down';
@@ -102,17 +105,35 @@ function createOrbChat(opts) {
     };
   }
 
-  /** 球与输入条融合：根据小球在屏幕左右半区，紧贴球身左侧或右侧伸出输入条 */
+  /** 把后台悬浮球同步到融合球当前的精确屏幕坐标，收起时零跳变 */
+  function syncOrbToBar(persist) {
+    if (!win || win.isDestroyed() || typeof opts.onSyncAnchor !== 'function') return null;
+    const b = win.getBounds();
+    const barTop = currentBarY(b);
+    const ballTop = barTop + WIN_PAD_Y;
+    const ballLeft = attachSide === 'left'
+      ? (b.x + WIN_PAD_X)
+      : (b.x + b.width - WIN_PAD_X - BALL_SIZE);
+    const orbMarginX = Math.round((ORB_WIN_W - BALL_SIZE) / 2);
+    const orbMarginY = Math.round((ORB_WIN_H - BALL_SIZE) / 2);
+    const pos = { x: Math.round(ballLeft - orbMarginX), y: Math.round(ballTop - orbMarginY) };
+    opts.onSyncAnchor(pos, !!persist);
+    return pos;
+  }
+
+  /** 球与输入条一体融合：把胶囊端头的 44×44 融合球精准叠在桌面小球原坐标上，
+   *  根据小球所在屏幕半区自适应向左或向右伸出整条输入框。 */
   function place() {
     if (!win || win.isDestroyed()) return;
     const anchor = opts.getAnchor() || defaultAnchor();
     const [w, h] = win.getSize();
     const anchorW = anchor.width || ORB_WIN_W;
     const anchorH = anchor.height || ORB_WIN_H;
-    const ballW = ORB_PILL_H || 44;
-    const ballMarginX = Math.round((anchorW - ballW) / 2);
+    const ballMarginX = Math.round((anchorW - BALL_SIZE) / 2);
+    const ballMarginY = Math.round((anchorH - BALL_SIZE) / 2);
     const ballLeft = anchor.x + ballMarginX;
-    const ballRight = ballLeft + ballW;
+    const ballTop = anchor.y + ballMarginY;
+    const ballRight = ballLeft + BALL_SIZE;
     const anchorCx = anchor.x + Math.round(anchorW / 2);
     const area = screen.getDisplayMatching({
       x: anchorCx,
@@ -121,26 +142,26 @@ function createOrbChat(opts) {
       height: 1,
     }).workArea;
 
-    const anchorCy = anchor.y + Math.round(anchorH / 2);
     const wantBarY = clamp(
-      anchorCy - Math.round(BAR_H / 2),
+      ballTop - WIN_PAD_Y,
       area.y + EDGE,
       Math.max(area.y + EDGE, area.y + area.height - BAR_H - EDGE)
     );
     dir = dirForBarY(wantBarY, area);
 
-    const ATTACH_GAP = 6;
     const preferRight = anchorCx >= area.x + area.width / 2;
-    const canFitLeftOfBall = ballLeft - ATTACH_GAP - w >= area.x + EDGE;
-    const canFitRightOfBall = ballRight + ATTACH_GAP + w <= area.x + area.width - EDGE;
+    const xIfRight = ballRight + WIN_PAD_X - w;
+    const xIfLeft = ballLeft - WIN_PAD_X;
+    const canFitLeftExtend = xIfRight >= area.x + EDGE;
+    const canFitRightExtend = xIfLeft + w <= area.x + area.width - EDGE;
 
     let x;
-    if ((preferRight && canFitLeftOfBall) || !canFitRightOfBall) {
+    if ((preferRight && canFitLeftExtend) || !canFitRightExtend) {
       attachSide = 'right';
-      x = ballLeft - ATTACH_GAP - w;
+      x = xIfRight;
     } else {
       attachSide = 'left';
-      x = ballRight + ATTACH_GAP;
+      x = xIfLeft;
     }
     let y = dir === 'up' ? (wantBarY + BAR_H - h) : wantBarY;
 
@@ -235,9 +256,16 @@ function createOrbChat(opts) {
       if (!win || win.isDestroyed() || programmaticResize) return;
       const b = win.getBounds();
       const area = screen.getDisplayMatching(b).workArea;
+      syncOrbToBar(false);
       if (b.height <= BAR_H + 10) {
         dir = dirForBarY(b.y, area);
         push('orbchat:state', { dir, side: sideOfBall() });
+        if (moveSettleTimer) clearTimeout(moveSettleTimer);
+        moveSettleTimer = setTimeout(() => {
+          moveSettleTimer = null;
+          if (!win || win.isDestroyed() || closing) return;
+          syncOrbToBar(true);
+        }, 220);
         return;
       }
       push('orbchat:state', { side: sideOfBall() });
@@ -257,6 +285,7 @@ function createOrbChat(opts) {
           try { win.setPosition(b2.x, Math.round(nextY)); } finally { programmaticResize = false; }
           push('orbchat:state', { dir, side: sideOfBall() });
         }
+        syncOrbToBar(true);
       }, 220);
     });
     win.on('resized', () => {
@@ -367,6 +396,56 @@ function createOrbChat(opts) {
 
   ipcMain.on('orbchat:close', (event) => { if (own(event)) close(); });
   ipcMain.on('orbchat:expand', (event) => { if (own(event)) opts.onExpand(); });
+  ipcMain.on('orbchat:drag', (event, p) => {
+    if (!own(event) || !p || !win || win.isDestroyed()) return;
+    const nx = Number(p.x);
+    const ny = Number(p.y);
+    if (!Number.isFinite(nx) || !Number.isFinite(ny)) return;
+    const b = win.getBounds();
+    const probe = { x: Math.round(nx), y: Math.round(ny), width: b.width, height: b.height };
+    const inside = screen.getAllDisplays().some((d) => {
+      const a = d.workArea;
+      return probe.x >= a.x && probe.y >= a.y
+        && probe.x + probe.width <= a.x + a.width
+        && probe.y + probe.height <= a.y + a.height;
+    });
+    let tx = probe.x;
+    let ty = probe.y;
+    if (!inside) {
+      const a = screen.getDisplayMatching({
+        x: probe.x + Math.round(b.width / 2), y: probe.y + Math.round(b.height / 2), width: 1, height: 1,
+      }).workArea;
+      tx = clamp(probe.x, a.x, Math.max(a.x, a.x + a.width - b.width));
+      ty = clamp(probe.y, a.y, Math.max(a.y, a.y + a.height - b.height));
+    }
+    programmaticResize = true;
+    try { win.setPosition(Math.round(tx), Math.round(ty)); } finally { programmaticResize = false; }
+    syncOrbToBar(false);
+    if (b.height <= BAR_H + 10) {
+      const a = screen.getDisplayMatching({ x: tx + Math.round(b.width / 2), y: ty + Math.round(BAR_H / 2), width: 1, height: 1 }).workArea;
+      const nextDir = dirForBarY(ty, a);
+      if (nextDir !== dir) {
+        dir = nextDir;
+        push('orbchat:state', { dir, side: sideOfBall() });
+      }
+    }
+  });
+  ipcMain.on('orbchat:dragend', (event) => {
+    if (!own(event) || !win || win.isDestroyed() || closing) return;
+    const b = win.getBounds();
+    const area = screen.getDisplayMatching(b).workArea;
+    const barY = currentBarY(b);
+    const nextDir = dirForBarY(barY, area);
+    if (nextDir !== dir && b.height > BAR_H + 10) {
+      dir = nextDir;
+      let nextY = dir === 'up' ? (barY + BAR_H - b.height) : barY;
+      nextY = clamp(nextY, area.y + EDGE, Math.max(area.y + EDGE, area.y + area.height - b.height - EDGE));
+      programmaticResize = true;
+      try { win.setPosition(b.x, Math.round(nextY)); } finally { programmaticResize = false; }
+      push('orbchat:state', { dir, side: sideOfBall() });
+    }
+    syncOrbToBar(true);
+  });
   ipcMain.on('orbchat:draft', (event, text) => {
     if (!own(event)) return;
     draft = String(text == null ? '' : text).slice(0, DRAFT_MAX);
@@ -408,15 +487,17 @@ function createOrbChat(opts) {
     if (!win || win.isDestroyed()) return false;
     if (!win.isVisible() || closing) return false;
     closing = true;
+    syncOrbToBar(true);
     push('orbchat:state', { closing: true });
     if (closeTimer) clearTimeout(closeTimer);
     closeTimer = setTimeout(() => {
       closeTimer = null;
-      closing = false;
-      if (win && !win.isDestroyed() && win.isVisible()) win.hide();
-      log.info('orbchat', 'closed');
+      // 保持 closing=true 让 isOpen() 返回 false，先让桌面球在融合球原位亮出再隐藏输入窗，零闪烁无缝交接
       if (opts.onVisibilityChange) opts.onVisibilityChange();
-    }, 200);
+      if (win && !win.isDestroyed() && win.isVisible()) win.hide();
+      closing = false;
+      log.info('orbchat', 'closed');
+    }, 215);
     return true;
   }
 

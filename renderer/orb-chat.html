@@ -9,61 +9,65 @@
 </head>
 <body data-side="top" data-dir="down" data-running="false" data-has-messages="false" data-drawer-collapsed="false" data-entering="true" data-closing="false">
   <div class="oc-shell">
-    <!-- 顶部单行命令条：对齐官方 Hermes HUD（拖拽条 · + · 输入框 · 模型选择 · 状态球 ⌄ · 回主窗 · 收起） -->
-    <header class="oc-composer hud-topbar">
-      <span class="hud-grip" title="按住拖动 HUD" aria-hidden="true">⋮⋮</span>
-      <button id="oc-new-btn" class="oc-icon hud-new" type="button" title="新建会话" aria-label="新建会话">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
-          <path d="M8 3.2v9.6M3.2 8h9.6" />
-        </svg>
-      </button>
+    <!-- 顶部融合胶囊命令条：小球直接嵌在最左/最右端，点击原地旋转同步伸出整条输入框 -->
+    <div class="hud-topbar-track">
+      <header class="oc-composer hud-topbar">
+        <div class="hud-bar-inner">
+          <span class="hud-grip" title="按住拖动 HUD" aria-hidden="true">⋮⋮</span>
+          <button id="oc-new-btn" class="oc-icon hud-new" type="button" title="新建会话" aria-label="新建会话">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+              <path d="M8 3.2v9.6M3.2 8h9.6" />
+            </svg>
+          </button>
 
-      <textarea id="oc-input" class="oc-input" rows="1" placeholder="Give Hermes a task" aria-label="输入任务或消息" spellcheck="false"></textarea>
+          <textarea id="oc-input" class="oc-input" rows="1" placeholder="Give Hermes a task" aria-label="输入任务或消息" spellcheck="false"></textarea>
 
-      <div class="oc-composer-bar">
-        <button id="oc-bar-info" class="oc-bar-chip" type="button" title="切换模型">
-          <span id="oc-bar-label" class="oc-bar-label">对话</span>
-          <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M3 4.5L6 7.5l3-3" />
-          </svg>
-        </button>
+          <div class="oc-composer-bar">
+            <button id="oc-bar-info" class="oc-bar-chip" type="button" title="切换模型">
+              <span id="oc-bar-label" class="oc-bar-label">对话</span>
+              <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 4.5L6 7.5l3-3" />
+              </svg>
+            </button>
 
-        <button id="oc-send" class="oc-send" type="button" title="发送（↵）" aria-label="发送">
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M8 13V3.6" /><path d="M3.9 7.5L8 3.4l4.1 4.1" />
-          </svg>
-        </button>
-        <button id="oc-stop" class="oc-stop" type="button" title="停止本回合（Esc 或点此）" aria-label="停止" hidden>
-          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="6" height="6" rx="1.2" /></svg>
-        </button>
+            <button id="oc-send" class="oc-send" type="button" title="发送（↵）" aria-label="发送">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 13V3.6" /><path d="M3.9 7.5L8 3.4l4.1 4.1" />
+              </svg>
+            </button>
+            <button id="oc-stop" class="oc-stop" type="button" title="停止本回合（Esc 或点此）" aria-label="停止" hidden>
+              <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="6" height="6" rx="1.2" /></svg>
+            </button>
 
-        <button id="oc-pill" class="oc-pill" type="button" aria-expanded="false" aria-controls="oc-popover" title="切换会话与 Profile">
-          <span class="oc-glyph" aria-hidden="true">H</span>
-          <span id="oc-title" class="oc-title" hidden>新会话</span>
-          <svg class="oc-pill-chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M3 4.5L6 7.5l3-3" />
-          </svg>
-        </button>
+            <button id="oc-pill" class="oc-pill" type="button" aria-expanded="false" aria-controls="oc-popover" title="切换会话与 Profile">
+              <span id="oc-title" class="oc-title">新会话</span>
+              <svg class="oc-pill-chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 4.5L6 7.5l3-3" />
+              </svg>
+            </button>
 
-        <button id="oc-drawer-toggle" class="oc-icon oc-drawer-toggle" type="button" title="展开 / 收起聊天抽屉" aria-label="展开或收起聊天抽屉">
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4.2 9.6L8 5.8l3.8 3.8" />
-          </svg>
-        </button>
+            <button id="oc-drawer-toggle" class="oc-icon oc-drawer-toggle" type="button" title="展开 / 收起聊天抽屉" aria-label="展开或收起聊天抽屉">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4.2 9.6L8 5.8l3.8 3.8" />
+              </svg>
+            </button>
 
-        <button id="oc-expand" class="oc-icon" type="button" title="在 Hermes 主窗口中打开" aria-label="在主窗口中打开">
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M5.5 6.5L3 9l2.5 2.5" /><path d="M3 9h7a3 3 0 0 0 0-6H8.5" />
-          </svg>
-        </button>
+            <button id="oc-expand" class="oc-icon" type="button" title="在 Hermes 主窗口中打开" aria-label="在主窗口中打开">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5.5 6.5L3 9l2.5 2.5" /><path d="M3 9h7a3 3 0 0 0 0-6H8.5" />
+              </svg>
+            </button>
+          </div>
+        </div>
 
-        <button id="oc-close" class="oc-icon" type="button" title="收起为小球（Esc）" aria-label="收起为小球">
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M6.2 3.2v3h-3" /><path d="M9.8 12.8v-3h3" /><path d="M3.2 12.8v-3h3" /><path d="M12.8 3.2v3h-3" />
-          </svg>
+        <button id="oc-orb" class="hud-orb" type="button" title="单击收起为小球 · 按住拖动位置" aria-label="收起为小球或拖动位置">
+          <span class="hud-orb-ring" aria-hidden="true"></span>
+          <span class="hud-orb-face oc-glyph" aria-hidden="true">
+            <span class="hud-orb-letter">H</span>
+          </span>
         </button>
-      </div>
-    </header>
+      </header>
+    </div>
 
     <!-- 下方半透明自动隐藏对话抽屉：外层 grid 0fr->1fr 做丝滑展开收起动画 -->
     <div class="oc-drawer-wrap">

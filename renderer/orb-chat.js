@@ -14,6 +14,8 @@ const api = window.orbChat;
 
 const els = {
   shell: document.querySelector('.oc-shell'),
+  topbar: document.querySelector('.oc-composer.hud-topbar'),
+  orbBtn: document.getElementById('oc-orb'),
   newBtn: document.getElementById('oc-new-btn'),
   drawerToggle: document.getElementById('oc-drawer-toggle'),
   pill: document.getElementById('oc-pill'),
@@ -902,8 +904,79 @@ els.input.addEventListener('keydown', (event) => {
 
 els.send.addEventListener('click', send);
 els.stop.addEventListener('click', stop);
-document.getElementById('oc-close').addEventListener('click', (event) => { event.stopPropagation(); api.close(); });
+const closeBtn = document.getElementById('oc-close');
+if (closeBtn) closeBtn.addEventListener('click', (event) => { event.stopPropagation(); api.close(); });
 document.getElementById('oc-expand').addEventListener('click', (event) => { event.stopPropagation(); api.expand(); });
+
+/* 融合小球交互：单击收起回桌面悬浮球，按住拖动整条融合输入框并实时同步球位 */
+if (els.orbBtn) {
+  const ORB_DRAG_THRESHOLD = 4;
+  let dragState = null;
+  let dragRaf = 0;
+  let pendingPos = null;
+
+  const flushDrag = () => {
+    dragRaf = 0;
+    if (pendingPos && api.drag) {
+      api.drag(pendingPos.x, pendingPos.y);
+      pendingPos = null;
+    }
+  };
+
+  els.orbBtn.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    event.stopPropagation();
+    els.orbBtn.setPointerCapture(event.pointerId);
+    dragState = {
+      id: event.pointerId,
+      sx: event.screenX,
+      sy: event.screenY,
+      wx: window.screenX,
+      wy: window.screenY,
+      moved: false,
+    };
+  });
+
+  els.orbBtn.addEventListener('pointermove', (event) => {
+    if (!dragState || event.pointerId !== dragState.id) return;
+    const dx = event.screenX - dragState.sx;
+    const dy = event.screenY - dragState.sy;
+    if (!dragState.moved && Math.hypot(dx, dy) >= ORB_DRAG_THRESHOLD) {
+      dragState.moved = true;
+      closeAllPopovers();
+    }
+    if (dragState.moved) {
+      pendingPos = { x: dragState.wx + dx, y: dragState.wy + dy };
+      if (!dragRaf) dragRaf = requestAnimationFrame(flushDrag);
+    }
+  });
+
+  const finishOrbPointer = (event, cancelled) => {
+    if (!dragState || event.pointerId !== dragState.id) return;
+    const st = dragState;
+    dragState = null;
+    try { els.orbBtn.releasePointerCapture(event.pointerId); } catch {}
+    if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; }
+    if (st.moved) {
+      if (pendingPos && api.drag) {
+        api.drag(pendingPos.x, pendingPos.y);
+        pendingPos = null;
+      }
+      if (api.dragEnd) api.dragEnd();
+    } else if (!cancelled) {
+      api.close();
+    }
+  };
+
+  els.orbBtn.addEventListener('pointerup', (event) => finishOrbPointer(event, false));
+  els.orbBtn.addEventListener('pointercancel', (event) => finishOrbPointer(event, true));
+  els.orbBtn.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      api.close();
+    }
+  });
+}
 if (els.drawerToggle) els.drawerToggle.addEventListener('click', (event) => {
   event.stopPropagation();
   const next = !S.drawerCollapsed;
@@ -957,12 +1030,26 @@ api.onApprovalResolved((p) => {
   if (it && !it.choice) { it.choice = p.choice === 'deny' ? 'deny' : 'approve'; bump(); }
 });
 
+function syncHudWidth() {
+  const w = Math.max(320, (window.innerWidth || 600) - 20);
+  document.documentElement.style.setProperty('--hud-w', `${w}px`);
+}
+syncHudWidth();
+window.addEventListener('resize', syncHudWidth);
+
+let openAnimTimer = null;
 function triggerEnterAnim() {
+  syncHudWidth();
   document.body.dataset.closing = 'false';
   document.body.dataset.entering = 'true';
   document.body.classList.remove('is-opening');
+  if (openAnimTimer) { clearTimeout(openAnimTimer); openAnimTimer = null; }
   void document.body.offsetWidth;
   document.body.classList.add('is-opening');
+  openAnimTimer = setTimeout(() => {
+    openAnimTimer = null;
+    document.body.classList.remove('is-opening');
+  }, 360);
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
       document.body.dataset.entering = 'false';
@@ -977,8 +1064,13 @@ api.onState((p) => {
   if (p.attachSide) applyAttachSide(p.attachSide);
   if (p.fontSize) applyFontSize(p.fontSize);
   if (typeof p.closing === 'boolean') {
+    if (p.closing) {
+      syncHudWidth();
+      if (openAnimTimer) { clearTimeout(openAnimTimer); openAnimTimer = null; }
+      document.body.classList.remove('is-opening');
+      closeAllPopovers();
+    }
     document.body.dataset.closing = p.closing ? 'true' : 'false';
-    if (p.closing) closeAllPopovers();
   }
   if (typeof p.drawerCollapsed === 'boolean') {
     if (p.fromBlur) {

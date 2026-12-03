@@ -29,6 +29,8 @@ contextBridge.exposeInMainWorld('orbChat', {
   approve: (requestId, choice) => ipcRenderer.invoke('orbchat:approve', { requestId, choice }),
   expand: () => ipcRenderer.send('orbchat:expand'),
   close: () => ipcRenderer.send('orbchat:close'),
+  drag: (x, y) => ipcRenderer.send('orbchat:drag', { x: Number(x), y: Number(y) }),
+  dragEnd: () => ipcRenderer.send('orbchat:dragend'),
   /** 草稿只落在主进程内存里：收起再点开不会把人写了一半的话弄丢 */
   draft: (text) => ipcRenderer.send('orbchat:draft', String(text == null ? '' : text)),
   onEvent: (fn) => on('orbchat:event', fn),
