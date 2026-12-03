@@ -1,5 +1,7 @@
 # Hermes Desktop Client
 
+**中文** | [English](README.en.md)
+
 > Hermes 官方桌面客户端太丑了，于是仿照 DeepSeek 风格写了这个壳子。
 
 连接本机 `hermes` CLI（Nous Research Hermes Agent）的 Electron 桌面客户端。极简暗色 / 明亮双主题，聚焦流畅对话、悬浮球 HUD 速记与多任务工作流。
@@ -14,6 +16,16 @@
   <img src="docs/assets/preview-light-landing.png" alt="Light Mode Landing" width="100%" />
 </p>
 </details>
+
+### 悬浮球与 HUD 形态
+
+| 就绪（呼吸环） | 忙碌（旋转弧） | 待审批（角标） | 离线（红点） |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/assets/orb-idle.png" width="72" alt="Orb Idle" /> | <img src="docs/assets/orb-busy.png" width="72" alt="Orb Busy" /> | <img src="docs/assets/orb-approval.png" width="72" alt="Orb Approval" /> | <img src="docs/assets/orb-offline.png" width="72" alt="Orb Offline" /> |
+
+<p align="center">
+  <img src="docs/assets/preview-hud.png" alt="Hermes HUD" width="560" />
+</p>
 
 ---
 
