@@ -471,12 +471,12 @@
 }
 .cr-pill:hover { background: var(--fill-2); color: var(--text); }
 .cr-pill.on {
-  color: var(--yellow);
-  background: color-mix(in srgb, var(--yellow) 13%, transparent);
+  color: var(--text-2);
+  background: transparent;
 }
 .cr-pill.on:hover {
-  background: color-mix(in srgb, var(--yellow) 20%, transparent);
-  color: var(--yellow);
+  background: var(--fill-3);
+  color: var(--text);
 }
 /* 项目选择：与选模型一致的 28px 无边框自绘下拉按钮；颜色全走双主题 token，字号跟随 --ui-fs */
 .ui-select.cr-project {
@@ -581,7 +581,7 @@
 }
 .stop-btn:hover { background: var(--red-soft); color: var(--red); }
 .stop-btn svg { width: 12px; height: 12px; display: block; }
-#chip-yolo.on { color: var(--yellow); }
+#chip-yolo.on { color: var(--text-2); }
 
 /* 底部单行信息带：左侧快捷键与字数、中间用量与上下文圆环、右侧会话状态 */
 #status-strip {

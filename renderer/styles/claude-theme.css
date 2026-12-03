@@ -176,7 +176,8 @@ button:active:not(:disabled) { filter: brightness(.96); }
 .cr-pill:hover { background: var(--fill-3); color: var(--text); }
 .cr-project .us-trigger { font-size: 12.5px; }
 .cr-project .us-trigger:hover { background: var(--fill-3); color: var(--text); }
-#chip-yolo.on { color: var(--yellow); }
+#chip-yolo.on { color: var(--text-2); background: transparent; }
+#chip-yolo.on:hover { background: var(--fill-3); color: var(--text); }
 .chip { background: var(--fill-2); color: var(--text-2); }
 /* 空输入=柔蓝灰圆键（DSH 风格），有内容=品牌蓝实心圆钮 */
 .send-btn { background: color-mix(in srgb, var(--blue) 28%, var(--fill-3)); color: color-mix(in srgb, var(--on-blue) 78%, var(--text-3)); }
