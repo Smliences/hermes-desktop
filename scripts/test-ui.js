@@ -263,7 +263,7 @@ let CHROME_BIN = null;
   await cdp.ev(`(() => { document.documentElement.setAttribute('data-theme', 'light'); setView('chat'); newTab(); return 1; })()`);
   await sleep(500);
   const s9a = await cdp.ev(`(() => ({ greet: !!document.querySelector('#landing .landing-greet'), chips: document.querySelectorAll('#landing .landing-chip').length, empty: document.getElementById('main').classList.contains('empty') }))()`);
-  ok('落地页显示问候 + 4 个快捷 chip（#main.empty）', s9a.greet && s9a.chips === 4 && s9a.empty, JSON.stringify(s9a));
+  ok('落地页显示问候 + 5 个快捷 chip（含群聊，#main.empty）', s9a.greet && s9a.chips === 5 && s9a.empty, JSON.stringify(s9a));
   await cdp.ev(`document.querySelector('[data-landing="slash"]').click()`);
   await sleep(300);
   const s9b = await cdp.ev(`(() => ({ open: !document.querySelector('#chip-menu').hidden, rows: document.querySelectorAll('#chip-menu .wb-menu-row').length, val: document.getElementById('input').value }))()`);

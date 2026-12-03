@@ -49,62 +49,59 @@
    ② 每条助手消息底部固定预留 22px 空白带，消息间距忽大忽小。
    现在贴在本条消息底边下方，只占 hover 层，零布局影响。 */
 .msg { position: relative; }
-/* 消息底部信息行（dsh 版式）：正文下方 16px，整行常显。
-   dsh 实测：图标是 32×32 按钮（glyph 16px 居中，步进 40px = 32 + 8 gap），
-   图标组到用量 26px、用量到时间 18px；时间/用量 12px #82858c。
-   图标组的 glyph 左缘与正文左缘对齐 → 按钮盒往左顶 8px。 */
+/* 消息底部信息行：整行常显不跳动，操作按钮常态柔化、悬停清晰提亮 */
 .msg-foot-row {
-  display: flex; align-items: center; gap: 18px; margin-top: 6px;
+  display: flex; align-items: center; gap: 14px; margin-top: 6px;
   font-variant-numeric: tabular-nums; user-select: none;
 }
-/* 用户脚注靠右，且 dsh 是 `时间 [图标]`（图标贴气泡右缘）→ 用 row-reverse 一次解决，
-   DOM 顺序对两边保持一致，视觉顺序各自正确。 */
-.msg-user .msg-foot-row { flex-direction: row-reverse; justify-content: flex-start; margin-top: 3px; }
-/* 与 dsh 一致：整行常显（图标 + 用量 + 时间），不是悬停才出现；
-   悬停只把图标提亮，位置与宽度不变，所以不会左右跳 */
-.msg-actions { display: inline-flex; align-items: center; gap: 8px; margin-left: -8px; }
-.msg-user .msg-actions { margin-left: 0; }
+/* 用户脚注靠右，且为 `时间 [图标]`（图标贴气泡右缘）→ 用 row-reverse 一次解决 */
+.msg-user .msg-foot-row { flex-direction: row-reverse; justify-content: flex-start; margin-top: 4px; }
+/* 整行常显（图标 + 用量 + 时间），常态柔化降噪，悬停提亮，零布局跳动 */
+.msg-actions { display: inline-flex; align-items: center; gap: 4px; margin-left: -6px; }
+.msg-user .msg-actions { margin-left: 0; margin-right: -4px; }
 .msg-foot-row:hover .msg-act,
 .msg-foot-row:focus-within .msg-act,
 .msg-assistant:hover + .msg-foot-row .msg-act,
 .tool-stream:hover + .msg-foot-row .msg-act,
 .msg:hover .msg-act,
-.msg:focus-within .msg-act { color: var(--text-2); }
-/* 图标按钮：无边框，hover 才给底（点赞/倒赞按用户要求不做） */
+.msg:focus-within .msg-act { opacity: 1; color: var(--text-2); }
+/* 图标按钮：精致 28×28 轻按点，常态柔和不抢正文 */
 .msg-act {
-  width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
-  border: none; background: none; color: var(--meta-fg); border-radius: 8px;
-  padding: 0; cursor: pointer; transition: background .12s, color .12s;
+  width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center;
+  border: none; background: none; color: var(--meta-fg); opacity: .58; border-radius: var(--r-sm);
+  padding: 0; cursor: pointer; transition: background .14s var(--ease), color .14s var(--ease), opacity .14s var(--ease);
 }
-.msg-act svg { width: 16px; height: 16px; display: block; }
-.msg-act:hover { color: var(--text); background: var(--fill-2); }
-/* 用量：与 dsh 一致走「图标 + 文字」，不加胶囊边框（一堆描边会抢视线） */
+.msg-act svg { width: 15px; height: 15px; display: block; }
+.msg-act:hover { color: var(--text); background: var(--fill-2); opacity: 1; }
+.msg-act.copied { color: var(--green); opacity: 1; }
+/* 用量：简洁「图标 + 文字」，无多余描边 */
 .msg-usage {
-  display: inline-flex; align-items: center; gap: 6px; height: 16px;
+  display: inline-flex; align-items: center; gap: 5px; height: 16px;
   border: none; background: none; padding: 0;
-  font-size: var(--fs-xs); line-height: 1; color: var(--meta-fg); font-variant-numeric: tabular-nums;
+  font-size: var(--fs-xs); line-height: 1; color: var(--meta-fg); opacity: .78; font-variant-numeric: tabular-nums;
 }
 .msg-usage .mu-ico { display: inline-flex; align-items: center; color: var(--meta-fg); }
-.msg-usage .mu-ico svg { width: 16px; height: 16px; display: block; }
-.msg-ts { font-size: var(--fs-xs); line-height: 1; color: var(--meta-fg); font-variant-numeric: tabular-nums; }
+.msg-usage .mu-ico svg { width: 14px; height: 14px; display: block; }
+.msg-ts { font-size: var(--fs-xs); line-height: 1; color: var(--meta-fg); opacity: .78; font-variant-numeric: tabular-nums; }
 
-/* 思考轨道：默认折叠 */
+/* 思考轨道：默认折叠为精致紧凑小卡 */
 .msg-thinking { margin: 8px 0; }
 .think-box {
   border: 1px solid var(--line); border-radius: var(--r-md);
-  background: color-mix(in srgb, var(--fill-2) 55%, var(--canvas)); max-width: 100%;
+  background: color-mix(in srgb, var(--fill-2) 52%, var(--canvas)); max-width: 100%;
+  transition: border-color .14s var(--ease);
 }
-/* 折叠态按内容收窄成一条「小条」，不再横贯整列（原来一条 720px 的空灰长条很抢视线） */
+.think-box:hover { border-color: var(--line-2); }
 .think-box:not([open]) { width: fit-content; }
 .think-box summary {
   display: flex; align-items: center; gap: 6px;
-  cursor: pointer; padding: 7px 12px; font-size: 12px; color: var(--text-3); user-select: none;
+  cursor: pointer; padding: 6px 11px; font-size: 12px; color: var(--text-3); user-select: none;
 }
 .think-box summary:hover { color: var(--text); }
 .think-len { margin-left: 6px; font-size: 11px; color: var(--caption); }
 .think-body {
-  padding: 4px 14px 12px; max-height: 320px; overflow-y: auto;
-  font-family: var(--mono); font-size: 12px; line-height: 1.7;
+  padding: 4px 13px 11px; max-height: 300px; overflow-y: auto;
+  font-family: var(--mono); font-size: 12px; line-height: 1.65;
   color: var(--text-2); white-space: pre-wrap; word-break: break-word;
 }
 
@@ -571,9 +568,11 @@ body.dropping #composer { border-color: var(--accent); box-shadow: 0 0 0 2px col
    触发条件：窗口可缩到 940px、侧栏可拖到 520px，叠加后主区仅约 370px。
    只由 app.js 依据 #main 实际宽度切 .compact，主区 >600px 时以下规则全部不生效，
    因此不触碰用户定版的间距/字号/坐标。目标只有一个：关键控件不被裁到可视区外。 */
-.compact #chat-head { gap: 10px; padding: 0 12px; }
-.compact #view-tabs { gap: 12px; }
-.compact .vt { flex-shrink: 0; }
+.compact #chat-head { gap: 8px; padding: 0 12px; }
+.compact #view-tabs { gap: 2px; }
+.compact .vt { flex-shrink: 0; padding: 0 8px; }
+.compact .chat-proj-badge { display: none; }
+.compact .chat-title { max-width: 140px; }
 .compact .msg-user .bubble { max-width: 88%; }
 .compact .composer-foot { flex-wrap: wrap; gap: 4px 10px; }
 
@@ -692,9 +691,10 @@ body.dropping #composer { border-color: var(--accent); box-shadow: 0 0 0 2px col
   animation: ui-enter .24s cubic-bezier(.22, 1, .36, 1) both;
 }
 .landing-chip:nth-child(1) { animation-delay: 20ms; }
-.landing-chip:nth-child(2) { animation-delay: 50ms; }
-.landing-chip:nth-child(3) { animation-delay: 80ms; }
-.landing-chip:nth-child(4) { animation-delay: 110ms; }
+.landing-chip:nth-child(2) { animation-delay: 45ms; }
+.landing-chip:nth-child(3) { animation-delay: 70ms; }
+.landing-chip:nth-child(4) { animation-delay: 95ms; }
+.landing-chip:nth-child(5) { animation-delay: 120ms; }
 
 .approval-card, .clarify-card, .err-card, .cmd-card {
   animation: ui-enter .18s cubic-bezier(.22, 1, .36, 1);

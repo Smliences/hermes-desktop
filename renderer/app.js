@@ -81,7 +81,29 @@ function closeTab(id) {
 /* ---------- 渲染：标题 / 会话列表 ---------- */
 function renderTabs() {
   const tab = activeTab();
-  const tEl = $('#chat-title'); if (tEl) tEl.textContent = tab ? (tab.running ? '◷ ' : '') + tab.title : '';
+  const tEl = $('#chat-title');
+  if (tEl) {
+    const title = tab ? (tab.title || '新会话') : '';
+    tEl.textContent = tab ? (tab.running ? '◷ ' : '') + title : '';
+    tEl.title = title;
+  }
+  const pEl = $('#chat-proj-badge');
+  if (pEl) {
+    const cwd = tab && tab.cwd ? String(tab.cwd).trim() : '';
+    const proj = cwd && Array.isArray(state.projects)
+      ? state.projects.find((p) => p && p.path === cwd)
+      : null;
+    const label = (proj && proj.name) || (cwd ? cwd.split('/').filter(Boolean).pop() : '');
+    if (label) {
+      pEl.textContent = label;
+      pEl.title = cwd || label;
+      pEl.hidden = false;
+    } else {
+      pEl.textContent = '';
+      pEl.title = '';
+      pEl.hidden = true;
+    }
+  }
 }
 
 /** 搜索词高亮（只标第一处，输出安全 HTML） */

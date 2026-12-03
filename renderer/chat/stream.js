@@ -10,6 +10,7 @@ const LANDING_ACTIONS = {
     inp.focus();
     slashSync();
   },
+  groups: () => { if (typeof showGroups === 'function') showGroups(); },
   kanban: () => showKanban(true),
   model: () => openModelPicker(),
   project: () => kbProjectDialog('create'),
@@ -30,7 +31,7 @@ function renderLanding() {
           <img src="assets/hermes-logo.png" alt="" />
         </div>
         <h1 class="landing-greet">${esc(landingGreet())}</h1>
-        <p class="landing-sub">输入想法、拖入图片或文档，或按 <kbd>/</kbd> 呼出快捷指令</p>
+        <p class="landing-sub">按 <kbd>/</kbd> 呼出指令 · <kbd>⌘K</kbd> 全局跳转 · 拖入文件可附加</p>
       </div>
       <div class="landing-chips" role="toolbar" aria-label="快捷开始">
         <button type="button" class="landing-chip" data-landing="slash">
@@ -39,6 +40,13 @@ function renderLanding() {
             <span class="lc-title">斜杠指令</span>
           </span>
           <span class="lc-desc">快捷呼出本地与 CLI 命令</span>
+        </button>
+        <button type="button" class="landing-chip" data-landing="groups">
+          <span class="lc-top">
+            <span class="lc-ico" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5.8" r="2.2"/><path d="M2.2 12.6c.4-2 1.9-3.1 3.8-3.1s3.4 1.1 3.8 3.1"/><circle cx="11.2" cy="6.4" r="1.7"/><path d="M10.4 9.7c1.5.2 2.7 1.1 3.1 2.9"/></svg></span>
+            <span class="lc-title">群聊房间</span>
+          </span>
+          <span class="lc-desc">多 Agent 协作讨论</span>
         </button>
         <button type="button" class="landing-chip" data-landing="kanban">
           <span class="lc-top">

@@ -55,27 +55,27 @@
 .md hr { border: none; border-top: 1px solid var(--line-2); margin: 16px 0; }
 .md a { color: var(--blue); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--text) 32%, transparent); text-underline-offset: 3px; }
 .md a:hover { text-decoration-color: var(--text); }
-.md .cursor { display: inline-block; width: 7px; height: 15px; background: var(--blue); vertical-align: -2px; animation: blink .9s step-end infinite; }
-@keyframes blink { 50% { opacity: 0; } }
+.md .cursor { display: inline-block; width: 6px; height: 15px; border-radius: 2px; background: var(--accent); vertical-align: -2px; animation: cursor-breathe 1.1s ease-in-out infinite; }
+@keyframes cursor-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .22; } }
 
 /* 代码块：语言标签 / 行数 / 复制按钮，长行横向滚动 */
-.md-code { border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; margin: 0 0 12px; background: var(--canvas); }
+.md-code { border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; margin: 0 0 14px; background: var(--canvas); }
 .md-code-head {
-  display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px 0 11px;
+  display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px 0 12px;
   border-bottom: 1px solid var(--line); background: var(--fill-2);
 }
-.md-code-lang { font: 500 10.5px/1 var(--mono); color: var(--text-2); }
+.md-code-lang { font: 500 11px/1 var(--mono); color: var(--text-2); }
 .md-code-lines { font: 400 10.5px/1 var(--mono); color: var(--caption); }
-.md-code-copy { margin-left: auto; font-size: 11px; color: var(--text-3); padding: 3px 8px; border-radius: 5px; }
+.md-code-copy { margin-left: auto; font-size: 11px; color: var(--text-3); padding: 3px 8px; border-radius: 5px; transition: background .12s var(--ease), color .12s var(--ease); }
 .md-code-copy:hover { background: var(--fill-3); color: var(--text); }
 .md-code pre {
-  margin: 0; border-radius: 0; background: transparent; padding: 10px 12px;
-  white-space: pre; overflow-x: auto; line-height: 18px;
+  margin: 0; border-radius: 0; background: transparent; padding: 11px 14px;
+  white-space: pre; overflow-x: auto; line-height: 19px;
 }
 .md-code pre code { background: none; padding: 0; color: var(--text-2); }
 
 /* 表格：可横向滚动，表头浅底，避免宽表撑破聊天列 */
-.md-table-wrap { max-width: 100%; overflow-x: auto; margin: 0 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.md-table-wrap { max-width: 100%; overflow-x: auto; margin: 0 0 14px; border: 1px solid var(--line); border-radius: var(--r-md); }
 .md-table { width: 100%; border-collapse: collapse; font-size: 12.5px; line-height: 1.6; }
 .md-table th, .md-table td { padding: 7px 12px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); vertical-align: top; }
 .md-table th:last-child, .md-table td:last-child { border-right: none; }
@@ -405,22 +405,20 @@
 .spin { display: inline-block; animation: spin 1.2s linear infinite; color: var(--blue); }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ══════════ Composer（dsh 大圆角白卡：r20 + 双层柔影 + 聚焦加深） ══════════ */
+/* ══════════ Composer（精致悬浮输入卡：r16 + 轻量发丝描边 + 克制蓝焦点环） ══════════ */
 /* 左右 24px 与 #chat 的 24px gutter 对齐，窄屏下也不会贴边 */
-#composer-wrap { padding: 6px 24px 10px; }
+#composer-wrap { padding: 6px 24px 6px; }
 #composer {
   max-width: 720px; margin: 0 auto;
-  border: 1px solid var(--line-2); border-radius: var(--r-2xl);
-  background: var(--canvas); padding: 13px 12px 9px;
-  /* 白卡浮起来的观感靠「贴地 1px + 大范围极淡」两层，单层大阴影会发灰 */
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--n-1000) 5%, transparent),
-              0 10px 26px color-mix(in srgb, var(--n-1000) 5%, transparent);
-  transition: border-color .15s, box-shadow .15s;
+  border: 1px solid var(--line-2); border-radius: var(--r-xl);
+  background: var(--canvas); padding: 11px 12px 8px;
+  box-shadow: var(--elev-sm);
+  transition: border-color .16s var(--ease), box-shadow .18s var(--ease);
 }
 #composer:focus-within {
-  border-color: var(--line-2);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--n-1000) 6%, transparent),
-              0 12px 32px color-mix(in srgb, var(--n-1000) 8%, transparent);
+  border-color: color-mix(in srgb, var(--blue) 52%, var(--line-2));
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--n-1000) 6%, transparent),
+              0 0 0 3px color-mix(in srgb, var(--blue) 12%, transparent);
 }
 .composer-foot {
   max-width: 720px; margin: 6px auto 0; text-align: center;
@@ -429,11 +427,15 @@
 #input {
   width: 100%; background: none; border: none; outline: none; resize: none;
   color: var(--text);
-  font-family: var(--sans); font-size: var(--ui-fs); font-weight: 400; line-height: 1.625;
-  min-height: 52px; max-height: 208px; padding: 4px 4px 10px;
+  font-family: var(--sans); font-size: var(--ui-fs); font-weight: 400; line-height: 1.58;
+  min-height: 46px; max-height: 208px; padding: 2px 4px 8px;
 }
 #input::placeholder { color: var(--caption); }
-#composer-row { display: flex; align-items: center; gap: 4px; }
+#composer-row {
+  display: flex; align-items: center; gap: 4px;
+  padding-top: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+}
 /* chip 按钮：dsh cchip 规格（28px、r8、12.5px） */
 .cr-btn {
   height: 28px; display: inline-flex; align-items: center; gap: 5px;
@@ -555,44 +557,42 @@
 @media (prefers-reduced-motion: reduce) {
   #chip-menu, #chip-submenu { animation: none; }
 }
-/* 发送键：空输入时是「淡底 + 强调色箭头」（可点但低调），有内容才落成实心强调色。
-   dsh 用淡紫底+紫箭头；这里换成暖色 soft 底 + 陶土箭头，保持品牌冷暖一致。 */
+/* 发送键：精致 32px 圆键，空输入低调软底，有内容落成品牌蓝实心键 */
 .send-btn {
-  width: 36px; height: 36px; border-radius: 50%; margin-left: 5px; flex: 0 0 auto;
+  width: 32px; height: 32px; border-radius: 50%; margin-left: 4px; flex: 0 0 auto;
   background: var(--fill-2); color: var(--text-3);
-  font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center;
-  transition: background .14s, color .14s, transform .08s, opacity .14s;
+  font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+  transition: background .14s var(--ease), color .14s var(--ease), transform .1s var(--ease), opacity .14s var(--ease);
 }
-.send-btn svg { width: 16px; height: 16px; display: block; }
+.send-btn svg { width: 15px; height: 15px; display: block; }
 .send-btn:hover { background: var(--fill-3); color: var(--text-2); }
-.send-btn.ready { background: var(--text); color: var(--canvas); }
-.send-btn.ready:hover { background: color-mix(in srgb, var(--text) 84%, var(--canvas)); color: var(--canvas); }
+.send-btn.ready { background: var(--blue); color: var(--on-blue); }
+.send-btn.ready:hover { background: color-mix(in srgb, var(--blue) 86%, var(--text)); color: var(--on-blue); }
 .send-btn:active { transform: scale(.94); }
 .stop-btn {
-  width: 36px; height: 36px; border-radius: 50%; border: none; flex: 0 0 auto;
+  width: 32px; height: 32px; border-radius: 50%; border: none; flex: 0 0 auto;
   color: var(--text-2); font-size: 11px; background: var(--fill-3);
   display: flex; align-items: center; justify-content: center;
+  transition: background .14s var(--ease), color .14s var(--ease), transform .1s var(--ease);
 }
-.stop-btn svg { width: 13px; height: 13px; display: block; }
+.stop-btn:hover { background: var(--red-soft); color: var(--red); }
+.stop-btn svg { width: 12px; height: 12px; display: block; }
 #chip-yolo.on { color: var(--yellow); }
 
-/* 状态条（dsh 用量带：12px caption、组内 · 分隔、组间留白、tabular-nums） */
+/* 底部单行信息带：左侧快捷键与字数、中间用量与上下文圆环、右侧会话状态 */
 #status-strip {
-  /* 三段式：模型靠左、用量/上下文居中、状态与会话靠右。
-     中间列用 auto 宽度 + justify-self:center，才能相对整条状态条真正居中，
-     而不是相对左右剩余空间居中。 */
   display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center; gap: 14px; padding: 4px 26px 10px;
+  align-items: center; gap: 12px; padding: 3px 24px 8px;
   font-size: var(--fs-xs); color: var(--text-3); flex-shrink: 0; font-variant-numeric: tabular-nums;
 }
-#status-strip > .st-metrics { display: flex; align-items: center; gap: 16px; justify-self: center; min-width: 0; }
+#status-strip > .st-start { display: flex; align-items: center; gap: 8px; justify-self: start; min-width: 0; }
+#status-strip > .st-metrics { display: flex; align-items: center; gap: 14px; justify-self: center; min-width: 0; }
 /* 空的速率 / 时长 / 上下文占位不参与布局，否则 flex gap 会把整组重心推偏 */
 #status-strip > .st-metrics > :empty { display: none; }
-#status-strip > .st-end { display: flex; align-items: center; gap: 14px; justify-self: end; min-width: 0; max-width: 100%; overflow: hidden; }
-#status-strip > #st-model { justify-self: start; }
+#status-strip > .st-end { display: flex; align-items: center; gap: 12px; justify-self: end; min-width: 0; max-width: 100%; overflow: hidden; }
 #st-model, #st-activity, #st-session { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 会话 id 是 48 位哈希：不封顶会把中间那组用量顶出格子（实测溢出到状态文字上） */
-#st-session { max-width: 210px; }
+#st-session { max-width: 180px; }
 .dim { color: var(--text-3); }
 /* 用量带的图标格：dsh 原版字形（database-outline / refresh-outline），
    12px 文字配 13px 描边图标；字符 ▤ / ↻ 的宽度随系统字体乱飘，会和数字基线错位 */
