@@ -133,8 +133,11 @@
   transition: border-color 0.14s;
 }
 
-.grp-rail-search input:focus {
+.grp-rail-search input:focus,
+.grp-rail-search input:focus-visible {
+  outline: none;
   border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 .grp-room-list {
@@ -762,6 +765,13 @@
   outline: none;
 }
 
+/* 压过 claude-theme 全局 textarea:focus-visible，外层 .grp-composer:focus-within 已提供统一圆角焦点环 */
+#grp-input:focus,
+#grp-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 .grp-send-btn {
   height: 34px;
   padding: 0 15px;
@@ -892,8 +902,12 @@
 }
 
 .grp-text-input:focus,
-.grp-textarea:focus {
+.grp-text-input:focus-visible,
+.grp-textarea:focus,
+.grp-textarea:focus-visible {
+  outline: none;
   border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 .grp-textarea {

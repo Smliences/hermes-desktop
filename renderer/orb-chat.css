@@ -38,7 +38,7 @@
   --blue-soft: rgba(77, 107, 254, 0.12);
   --red: #dc2626;
   --red-soft: rgba(220, 38, 38, 0.09);
-  --shell-shadow: 0 4px 16px rgba(9, 9, 11, 0.14);
+  --shell-shadow: 0 2px 6px rgba(9, 9, 11, 0.12);
   --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --serif: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "PingFang SC",
@@ -75,7 +75,7 @@
   --blue-soft: rgba(77, 107, 254, 0.18);
   --red: #f87171;
   --red-soft: rgba(220, 38, 38, 0.20);
-  --shell-shadow: 0 6px 22px rgba(0, 0, 0, 0.36);
+  --shell-shadow: 0 2px 7px rgba(0, 0, 0, 0.32);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -281,11 +281,17 @@ body[data-closing="true"] .hud-bar-inner {
   min-width: var(--hud-w, 580px);
 }
 
-/* 契约要求：focus 不得使用 --accent，边框颜色保持 --line-2，只给品牌色 --blue 柔光 */
+/* 契约要求：focus 不得使用 --accent，边框颜色保持 --line-2，只给品牌色 --blue 柔光；
+   阴影半径收敛在 7px 透明窗口安全边距（WIN_PAD_Y）内，避免聚焦时在窗口底缘被硬裁切 */
 .oc-composer:focus-within {
   border-color: var(--line-2);
-  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--blue) 78%, transparent),
-    0 6px 20px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--blue) 22%, transparent),
+    0 2px 6px rgba(9, 9, 11, 0.12);
+}
+[data-theme="dark"] .oc-composer:focus-within {
+  border-color: var(--line-2);
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--blue) 34%, transparent),
+    0 2px 6px rgba(0, 0, 0, 0.32);
 }
 
 /* 首次加载 bootstrap 完成前隐藏壳体，防止首帧先闪全宽再缩成球 */
@@ -483,6 +489,11 @@ body[data-dir="up"][data-drawer-collapsed="true"] .oc-drawer-toggle svg {
   overflow-y: auto;
 }
 .oc-input::placeholder { color: var(--caption); }
+.oc-input:focus,
+.oc-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
 
 .oc-composer-bar {
   flex: 0 0 auto;

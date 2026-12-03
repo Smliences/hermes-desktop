@@ -909,7 +909,25 @@ function handleEscape() {
   }
 }
 
+function isExpandShortcut(event) {
+  return Boolean(
+    event
+    && event.altKey
+    && event.shiftKey
+    && !event.metaKey
+    && !event.ctrlKey
+    && (event.code === 'KeyJ' || (typeof event.key === 'string' && event.key.toLowerCase() === 'j'))
+  );
+}
+
 els.input.addEventListener('keydown', (event) => {
+  if (isExpandShortcut(event)) {
+    event.preventDefault();
+    event.stopPropagation();
+    closeAllPopovers();
+    api.expand();
+    return;
+  }
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
     event.preventDefault();
     send();
@@ -1025,6 +1043,13 @@ document.addEventListener('click', (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
+  if (isExpandShortcut(event)) {
+    event.preventDefault();
+    event.stopPropagation();
+    closeAllPopovers();
+    api.expand();
+    return;
+  }
   if (event.key === 'Escape') { event.preventDefault(); handleEscape(); }
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'w') { event.preventDefault(); api.close(); }
 });

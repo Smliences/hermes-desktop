@@ -307,6 +307,15 @@ module.exports = function runSuite(ctx) {
     assert.ok(!/var\(--accent\)/.test(block), 'focus 不得用警示色 --accent（会被读成输入校验失败）');
     assert.ok(/var\(--blue\)/.test(block), 'focus 应使用品牌色 --blue');
     assert.ok(/var\(--line-2\)/.test(block), 'focus 时边框颜色应保持不变');
+    assert.ok(/\.oc-input:focus-visible/.test(ocCssSrc), 'HUD 输入框应显式抑制默认 focus-visible 描边');
+  });
+
+  t('HUD 输入框支持 Option+Shift+J（KeyJ）直接回到主窗口', () => {
+    assert.ok(/function isExpandShortcut/.test(ocJsSrc), '缺少 Option+Shift+J 判定函数');
+    assert.ok(/event\.altKey[\s\S]{0,80}event\.shiftKey[\s\S]{0,120}KeyJ/.test(ocJsSrc),
+      'macOS Option+Shift+J 会产生死键字符，必须用 event.code === KeyJ 匹配');
+    assert.ok(/isExpandShortcut\(event\)[\s\S]{0,120}api\.expand\(\)/.test(ocJsSrc),
+      '命中 Option+Shift+J 时未调用 api.expand() 回到主窗');
   });
 
   t('球对辅助技术可读：aria-pressed / 动态标签 / 状态播报 / 减少动态效果', () => {
