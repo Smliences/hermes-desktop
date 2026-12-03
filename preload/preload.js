@@ -156,6 +156,8 @@ contextBridge.exposeInMainWorld('hermesAPI', {
   groupsContinue: (input) => ipcRenderer.invoke('groups:continue', input || {}),
   groupsRetry: (input) => ipcRenderer.invoke('groups:retry', input || {}),
   groupsApprove: (input) => ipcRenderer.invoke('groups:approve', input || {}),
+  groupsProfileModels: (input) => ipcRenderer.invoke('groups:profile-models', input || {}),
+  groupsSetMemberModel: (input) => ipcRenderer.invoke('groups:set-member-model', input || {}),
 
   // 小球模式：把窗口收成桌面上的小圆球（主窗口只 hide，不改几何）
   enterOrb: () => ipcRenderer.invoke('orb:enter'),

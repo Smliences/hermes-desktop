@@ -46,6 +46,17 @@
     return DEMO_PREVIEW_FILES.find((f) => raw === f.path || name === f.label) || null;
   };
 
+  const DEMO_GROUP_MODELS = {
+    default: { profile: 'default', provider: 'deepseek', model: 'deepseek-v4-pro', baseUrl: '' },
+    worker: { profile: 'worker', provider: 'opencode', model: 'deepseek-v4.1-flash-free', baseUrl: '' },
+    ui: { profile: 'ui', provider: 'opencode-zen', model: 'gemini-4-argon', baseUrl: '' },
+    reviewer: { profile: 'reviewer', provider: 'deepseek', model: 'deepseek-flash', baseUrl: '' },
+  };
+  const DEMO_GROUP_PROVIDERS = [
+    { slug: 'deepseek', label: 'DeepSeek', authenticated: true, baseUrl: '', models: ['deepseek-v4-pro', 'deepseek-flash'] },
+    { slug: 'opencode-zen', label: 'OpenCode Zen', authenticated: true, baseUrl: '', models: ['gemini-4-argon', 'muse-wonder-1.0', 'deepseek-v4-pro'] },
+    { slug: 'opencode', label: 'OpenCode', authenticated: true, baseUrl: '', models: ['deepseek-v4.1-flash-free', 'glm-5.3-flash-free'] },
+  ];
   const demoTs = Math.floor(Date.now() / 1000);
   const DEMO_GROUPS = [
     {
@@ -214,6 +225,27 @@
     },
     async groupsRetry() { return { ok: true, retried: true, task: {} }; },
     async groupsApprove() { return { ok: true, approved: true, result: {} }; },
+    async groupsProfileModels(input = {}) {
+      if (input && input.profile) {
+        const pf = String(input.profile);
+        const cur = DEMO_GROUP_MODELS[pf] || { profile: pf, provider: 'deepseek', model: 'deepseek-v4-pro', baseUrl: '' };
+        return { ok: true, profile: pf, model: cur.model, provider: cur.provider, baseUrl: cur.baseUrl || '', providers: DEMO_GROUP_PROVIDERS };
+      }
+      const list = Array.isArray(input && input.profiles) ? input.profiles : Object.keys(DEMO_GROUP_MODELS);
+      const profiles = {};
+      for (const pf of list) {
+        profiles[pf] = DEMO_GROUP_MODELS[pf] || { profile: pf, provider: 'deepseek', model: 'deepseek-v4-pro', baseUrl: '' };
+      }
+      return { ok: true, profiles };
+    },
+    async groupsSetMemberModel(input = {}) {
+      const pf = String((input && input.profile) || '');
+      const model = String((input && input.model) || '').trim();
+      const provider = String((input && input.provider) || '').trim();
+      if (!pf || !model) return { ok: false, error: 'Profile 与模型不能为空' };
+      DEMO_GROUP_MODELS[pf] = { profile: pf, provider, model, baseUrl: String((input && input.baseUrl) || '') };
+      return { ok: true, profile: pf, provider, model, baseUrl: DEMO_GROUP_MODELS[pf].baseUrl };
+    },
     // Demo 模式没有迷你聊天窗：上下文照收不误（不存在的桥不接事件即可）
     orbContext() {},
     onOrbUserMessage() { return () => {}; },

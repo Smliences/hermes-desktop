@@ -433,7 +433,7 @@ module.exports = function runSuite(ctx) {
 
   section('3i. 群聊（Hosted Rooms）：闭合白名单、三端通道、整页互斥');
   const groupsSvcSrc = read('main/services/hermes-groups.js');
-  t('群聊 13 个 IPC 通道三端齐备，且 RPC 方法名白名单冻结在服务层', () => {
+  t('群聊 15 个 IPC 通道三端齐备，且 RPC 与模型 HTTP 白名单冻结在服务层', () => {
     const ops = [
       ['groups:capabilities', 'groupsCapabilities'],
       ['groups:list', 'groupsList'],
@@ -448,6 +448,8 @@ module.exports = function runSuite(ctx) {
       ['groups:continue', 'groupsContinue'],
       ['groups:retry', 'groupsRetry'],
       ['groups:approve', 'groupsApprove'],
+      ['groups:profile-models', 'groupsProfileModels'],
+      ['groups:set-member-model', 'groupsSetMemberModel'],
     ];
     for (const [ch, key] of ops) {
       assert.ok(mainSrc.includes(`handle('${ch}'`), `缺少主进程 handler: ${ch}`);
@@ -455,10 +457,11 @@ module.exports = function runSuite(ctx) {
       assert.ok(appSrc.includes(`api.${key}`), `渲染层未调用: api.${key}`);
     }
     assert.ok(groupsSvcSrc.includes('const GROUPS_RPC = Object.freeze('), 'RPC 白名单应冻结在服务层');
+    assert.ok(groupsSvcSrc.includes('const MODEL_HTTP_PATHS = Object.freeze('), '模型 HTTP 路径白名单应冻结在服务层');
     assert.ok(groupsSvcSrc.includes('MIN_MEMBERS = 2') && groupsSvcSrc.includes('MAX_MEMBERS = 6'), '缺少 2-6 成员边界校验');
   });
   t('群聊侧栏入口、整页 DOM 与子页互斥收口齐备', () => {
-    for (const id of ['btn-groups', 'btn-groups-ir', 'groups-page', 'grp-room-list', 'grp-stream', 'grp-input', 'grp-send-btn', 'grp-drawer', 'grp-create-modal']) {
+    for (const id of ['btn-groups', 'btn-groups-ir', 'groups-page', 'grp-room-list', 'grp-stream', 'grp-input', 'grp-send-btn', 'grp-drawer', 'grp-create-modal', 'grp-models-btn', 'grp-model-modal', 'grp-model-save']) {
       assert.ok(htmlIds.includes(id), `index.html 缺少群聊 DOM 节点 #${id}`);
     }
     assert.ok(appSrc.includes('closeGroupsPage()'), '子页关闭链未调用 closeGroupsPage()');

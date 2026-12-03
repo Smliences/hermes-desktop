@@ -641,6 +641,7 @@
                 </div>
                 <div class="grp-head-actions">
                   <button type="button" id="grp-stop-btn" class="grp-stop-btn" hidden>■ 停止讨论</button>
+                  <button type="button" id="grp-models-btn" class="grp-btn" title="为群聊成员配置模型">模型配置</button>
                   <button type="button" id="grp-settings-btn" class="grp-icon-btn" title="群聊设定" aria-label="群聊设定" aria-expanded="false">
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
                   </button>
@@ -708,7 +709,9 @@
               <button type="button" id="grp-save-ctx-btn" class="grp-btn primary">保存路由与设定</button>
 
               <div class="grp-field">
-                <span class="grp-label">群成员（创建后固定）</span>
+                <div class="grp-row-inline" style="justify-content:space-between">
+                  <span class="grp-label">群成员与模型（名单创建后固定）</span>
+                </div>
                 <div id="grp-roster-list" class="grp-roster-list"></div>
               </div>
 
@@ -744,6 +747,7 @@
                   <span id="grp-create-count" class="grp-hint">已选 0 / 6</span>
                 </div>
                 <div id="grp-create-profiles" class="grp-profile-grid"></div>
+                <div id="grp-create-models-bar" class="grp-create-models" hidden></div>
               </div>
               <div class="grp-field">
                 <span class="grp-label">默认路由模式</span>
@@ -762,6 +766,48 @@
               <span id="grp-create-error" class="grp-modal-error"></span>
               <button type="button" id="grp-create-cancel" class="grp-btn">取消</button>
               <button type="button" id="grp-create-submit" class="grp-btn primary">创建群聊</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 成员模型配置弹窗 -->
+        <div id="grp-model-modal" class="grp-modal-mask" hidden role="dialog" aria-modal="true" aria-label="配置成员模型">
+          <div class="grp-modal grp-model-dialog">
+            <div class="grp-modal-head">
+              <h3>群聊成员模型配置</h3>
+              <button type="button" id="grp-model-close" class="grp-icon-btn" title="关闭" aria-label="关闭模型配置">✕</button>
+            </div>
+            <div class="grp-modal-body">
+              <div id="grp-model-tabs" class="grp-model-tabs" role="tablist" aria-label="切换成员"></div>
+              <div id="grp-model-current" class="grp-model-current"></div>
+              <div class="grp-field">
+                <div class="grp-row-inline" style="justify-content:space-between">
+                  <label class="grp-label" for="grp-model-provider">模型提供商 (Provider)</label>
+                  <button type="button" id="grp-model-refresh" class="grp-mini-link" title="刷新该 Profile 可用模型目录">↻ 刷新目录</button>
+                </div>
+                <hm-select id="grp-model-provider" class="grp-select" placeholder="选择提供商"></hm-select>
+              </div>
+              <div class="grp-field">
+                <label class="grp-label" for="grp-model-select">选择推荐模型</label>
+                <hm-select id="grp-model-select" class="grp-select" placeholder="从提供商目录选择模型"></hm-select>
+              </div>
+              <div class="grp-field">
+                <label class="grp-label" for="grp-model-custom">模型 ID（可直接编辑自定义模型）</label>
+                <input id="grp-model-custom" class="grp-text-input" type="text" maxlength="200" spellcheck="false" placeholder="例如：deepseek-v4-pro / gemini-4-argon" />
+              </div>
+              <div id="grp-model-confirm" class="grp-confirm-box" hidden>
+                <span id="grp-model-confirm-text"></span>
+                <div class="grp-row-inline">
+                  <button type="button" id="grp-model-confirm-ok" class="grp-btn primary">确认切换</button>
+                  <button type="button" id="grp-model-confirm-cancel" class="grp-btn">取消</button>
+                </div>
+              </div>
+              <span class="grp-hint">写入该 Profile 的 config.yaml 主模型槽位；官方 Hosted Rooms 成员会话启用 follow_profile_config，下一轮回复自动生效。</span>
+            </div>
+            <div class="grp-modal-foot">
+              <span id="grp-model-error" class="grp-modal-error"></span>
+              <button type="button" id="grp-model-cancel" class="grp-btn">关闭</button>
+              <button type="button" id="grp-model-save" class="grp-btn primary">保存模型</button>
             </div>
           </div>
         </div>

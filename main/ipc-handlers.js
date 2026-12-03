@@ -625,9 +625,10 @@ function registerIpcHandlers(deps) {
   // 小球模式：命令面板 / 菜单之外的第三个入口（渲染层主动收起）
   handle('orb:enter', () => orbCtl.enterOrb());
 
-  // ---------------- 群聊（Hosted Rooms，官方 groups.* JSON-RPC） ----------------
+  // ---------------- 群聊（Hosted Rooms，官方 groups.* JSON-RPC + Profile 模型配置） ----------------
   const groupsService = createGroupsService({
     logger: log,
+    getBackendInfo: () => chat.backendInfo(),
     rpc: async (method, params, timeoutMs) => {
       await chat._ensureGateway();
       const gw = chat.gateway;
@@ -648,6 +649,8 @@ function registerIpcHandlers(deps) {
   handle('groups:continue', (_e, input) => groupsService.continue(input));
   handle('groups:retry', (_e, input) => groupsService.retry(input));
   handle('groups:approve', (_e, input) => groupsService.approve(input));
+  handle('groups:profile-models', (_e, input) => groupsService.profileModels(input));
+  handle('groups:set-member-model', withBackend((_e, input) => groupsService.setMemberModel(input)));
 
   return {
     submitTurn,

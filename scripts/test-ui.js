@@ -1213,21 +1213,37 @@ let CHROME_BIN = null;
     await new Promise((r) => setTimeout(r, 120));
     const modeBadge = (document.querySelector('#grp-mode-badge') || {}).textContent || '';
 
+    // 打开成员模型配置弹窗、修改成员模型并保存回显
+    document.querySelector('#grp-models-btn')?.click();
+    await new Promise((r) => setTimeout(r, 100));
+    const modelModalOpen = !document.querySelector('#grp-model-modal').hidden;
+    const modelTabs = document.querySelectorAll('#grp-model-tabs .grp-model-tab').length;
+    const customModelInp = document.querySelector('#grp-model-custom');
+    customModelInp.value = 'deepseek-flash';
+    customModelInp.dispatchEvent(new Event('input', { bubbles: true }));
+    document.querySelector('#grp-model-save')?.click();
+    await new Promise((r) => setTimeout(r, 120));
+    const modelCurText = (document.querySelector('#grp-model-current') || {}).textContent || '';
+    document.querySelector('#grp-model-close')?.click();
+    const rosterText = (document.querySelector('#grp-roster-list') || {}).textContent || '';
+
     // 关闭群聊页
     document.querySelector('#grp-close-btn')?.click();
     const closed = !!page && page.hidden;
     return {
       hasBtn: true, pageOpen, initialRooms, initialMsgs, popVisible, popCount,
       afterMention, msgsAfterSend, modalOpen, roomsAfterCreate, activeTitle,
-      drawerOpen, modeBadge, closed,
+      drawerOpen, modeBadge, modelModalOpen, modelTabs, modelCurText, rosterText, closed,
     };
   })()`);
-  ok('群聊页面打开 / @补全 / 发消息回显 / 新建群聊 / 自动路由设定 / 关闭收口全部通过',
+  ok('群聊页面打开 / @补全 / 发消息回显 / 新建群聊 / 自动路由设定 / 成员模型配置 / 关闭收口全部通过',
     s22.hasBtn && s22.pageOpen && s22.initialRooms >= 1 && s22.initialMsgs >= 2 &&
     s22.popVisible && s22.popCount >= 3 && s22.afterMention.includes('@all') &&
     s22.msgsAfterSend >= s22.initialMsgs + 2 && s22.modalOpen &&
     s22.roomsAfterCreate === s22.initialRooms + 1 && s22.activeTitle === '前端评审群' &&
-    s22.drawerOpen && s22.modeBadge === '自动路由' && s22.closed,
+    s22.drawerOpen && s22.modeBadge === '自动路由' &&
+    s22.modelModalOpen && s22.modelTabs >= 2 && s22.modelCurText.includes('deepseek-flash') &&
+    s22.rosterText.includes('deepseek-flash') && s22.closed,
     JSON.stringify(s22));
 
   cdp.close(); srv.close();

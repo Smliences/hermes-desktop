@@ -3033,6 +3033,60 @@ async function run() {
     assert.ok(translateGroupError(new Error('Method not found (-32601)')).includes('升级 hermes-agent'));
     assert.ok(translateGroupError(new Error('room is disbanded')).includes('已解散'));
     assert.ok(translateGroupError(new Error('This discussion is not paused.')).includes('未处于暂停'));
+
+    // 成员模型读取与配置（批量摘要 + 单 Profile 目录 + 保存 + 高价模型确认）
+    const httpCalls = [];
+    const diskModels = {
+      default: { profile: 'default', provider: 'deepseek', model: 'deepseek-v4-pro', baseUrl: '' },
+      ui: { profile: 'ui', provider: 'opencode-zen', model: 'gemini-4-argon', baseUrl: '' },
+    };
+    const mSvc = createGroupsService({
+      rpc: async () => ({}),
+      readProfileModel: (pf) => diskModels[pf] || { profile: pf, provider: '', model: '', baseUrl: '' },
+      httpRequest: async (method, reqPath, body) => {
+        httpCalls.push({ method, reqPath, body });
+        if (method === 'GET' && reqPath.startsWith('/api/model/options')) {
+          return {
+            provider: 'opencode-zen',
+            model: 'gemini-4-argon',
+            providers: [
+              { slug: 'opencode-zen', authenticated: true, models: ['gemini-4-argon', 'muse-wonder-1.0'] },
+              { slug: 'deepseek', authenticated: true, models: ['deepseek-v4-pro', 'deepseek-flash'] },
+            ],
+          };
+        }
+        if (method === 'POST' && reqPath.startsWith('/api/model/set')) {
+          if (body.model === 'expensive-model' && !body.confirm_expensive_model) {
+            return { ok: false, confirm_required: true, confirm_message: '该模型费用较高', provider: body.provider, model: body.model };
+          }
+          diskModels[body.profile] = { profile: body.profile, provider: body.provider, model: body.model, baseUrl: body.base_url || '' };
+          return { ok: true, scope: 'main', provider: body.provider, model: body.model };
+        }
+        throw new Error('unexpected http ' + method + ' ' + reqPath);
+      },
+    });
+
+    const batch = await mSvc.profileModels({ profiles: ['default', 'ui'] });
+    assert.strictEqual(batch.ok, true);
+    assert.strictEqual(batch.profiles.ui.model, 'gemini-4-argon');
+    assert.strictEqual(httpCalls.length, 0, '批量摘要应零 HTTP 直读 config.yaml');
+
+    const optsUi = await mSvc.profileModels({ profile: 'ui', refresh: true });
+    assert.strictEqual(optsUi.ok, true);
+    assert.strictEqual(optsUi.providers.length, 2);
+    assert.ok(httpCalls[0].reqPath.includes('profile=ui') && httpCalls[0].reqPath.includes('refresh=true'));
+
+    const needConfirm = await mSvc.setMemberModel({ profile: 'ui', provider: 'deepseek', model: 'expensive-model' });
+    assert.strictEqual(needConfirm.ok, false);
+    assert.strictEqual(needConfirm.confirmRequired, true);
+
+    const saved = await mSvc.setMemberModel({ profile: 'ui', provider: 'deepseek', model: 'deepseek-v4-pro' });
+    assert.strictEqual(saved.ok, true);
+    assert.strictEqual(saved.model, 'deepseek-v4-pro');
+    assert.strictEqual(diskModels.ui.model, 'deepseek-v4-pro');
+
+    await assert.rejects(() => mSvc.setMemberModel({ profile: 'ui', model: '' }), /不能为空/);
+    await assert.rejects(() => mSvc.setMemberModel({ profile: '../bad', model: 'x' }), /格式无效/);
   });
 
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}

@@ -31,8 +31,47 @@ const GRP = {
   mentionItems: [],
   mentionIdx: 0,
   mentionStart: -1,
+  profileModels: {},
+  modelModal: {
+    open: false,
+    targets: [],
+    activeProfile: '',
+    loading: false,
+    saving: false,
+    options: null,
+    selectedProvider: '',
+    selectedModel: '',
+    pendingConfirm: null,
+    reqSeq: 0,
+  },
   initialized: false,
 };
+
+function grpShortModel(info) {
+  const m = info && info.model ? String(info.model) : '';
+  if (!m) return '';
+  const parts = m.split('/');
+  return parts[parts.length - 1] || m;
+}
+
+function grpFormatModelLabel(info) {
+  if (!info || !info.model) return '未配置默认模型';
+  return info.provider ? `${info.provider} · ${info.model}` : info.model;
+}
+
+async function grpLoadProfileModelSummary(profiles) {
+  if (typeof api.groupsProfileModels !== 'function') return;
+  const list = [...new Set((Array.isArray(profiles) ? profiles : []).filter(Boolean))];
+  if (!list.length) return;
+  try {
+    const res = await api.groupsProfileModels({ profiles: list });
+    if (res && res.ok && res.profiles && typeof res.profiles === 'object') {
+      GRP.profileModels = { ...GRP.profileModels, ...res.profiles };
+      grpRenderStage();
+      if (GRP.createOpen) grpRenderCreateModal();
+    }
+  } catch { /* 非阻塞 */ }
+}
 
 function grpColorFor(key) {
   const s = String(key || '');
@@ -132,6 +171,7 @@ function closeGroupsPage() {
   const page = $('#groups-page');
   if (!page) return;
   grpCloseMention();
+  grpCloseModelModal();
   grpCloseCreateModal();
   GRP.disbandConfirm = false;
   page.hidden = true;
@@ -162,6 +202,11 @@ async function grpLoadInitial() {
     if (listRes && listRes.ok) {
       GRP.rooms = Array.isArray(listRes.rooms) ? listRes.rooms : [];
     }
+    const allProfiles = [
+      ...((GRP.caps && GRP.caps.seatableProfiles) || []),
+      ...GRP.rooms.flatMap((r) => (r.members || []).map((m) => m.profile)),
+    ];
+    grpLoadProfileModelSummary(allProfiles);
     grpRenderSidebar();
     if (GRP.activeRoomId && GRP.rooms.some((r) => r.roomId === GRP.activeRoomId)) {
       await grpSelectRoom(GRP.activeRoomId, { keepEvents: true });
@@ -430,9 +475,13 @@ function grpRenderStage(opts = {}) {
     memBar.innerHTML = members.map((m) => {
       const isLead = ctx.routing === 'lead' && ctx.leadMemberId === m.memberId;
       const isWork = workingSet.has(m.memberId) || workingSet.has(m.profile);
-      return `<button type="button" class="grp-member-chip${isWork ? ' is-working' : ''}" data-grp-mention="${esc(m.handle)}" title="点击插入 @${esc(m.handle)} · Profile: ${esc(m.profile)}">
+      const pm = GRP.profileModels[m.profile];
+      const shortM = grpShortModel(pm);
+      const modelTip = pm && pm.model ? ` · 模型: ${grpFormatModelLabel(pm)}` : '';
+      return `<button type="button" class="grp-member-chip${isWork ? ' is-working' : ''}" data-grp-mention="${esc(m.handle)}" title="点击插入 @${esc(m.handle)} · Profile: ${esc(m.profile)}${esc(modelTip)}">
         <span class="grp-member-dot" style="background:${grpColorFor(m.memberId || m.profile)}">${esc(grpInitial(m.displayName || m.handle))}</span>
         <span>@${esc(m.handle)}</span>
+        ${shortM ? `<span class="grp-member-model-tag">${esc(shortM)}</span>` : ''}
         ${isLead ? '<span class="grp-lead-star" title="主控 Lead">★</span>' : ''}
       </button>`;
     }).join('');
@@ -646,12 +695,15 @@ function grpRenderDrawer() {
   if (rosterEl) {
     rosterEl.innerHTML = members.map((m) => {
       const isLead = ctx.routing === 'lead' && ctx.leadMemberId === m.memberId;
+      const pm = GRP.profileModels[m.profile];
       return `<div class="grp-roster-row">
         <span class="grp-av" style="width:24px;height:24px;font-size:11px;margin-top:0;background:${grpColorFor(m.memberId || m.profile)}">${esc(grpInitial(m.displayName || m.handle))}</span>
         <div class="grp-roster-meta">
           <div class="grp-roster-name">${esc(m.displayName || m.handle)}${isLead ? ' · ★ Lead' : ''}</div>
           <div class="grp-roster-sub">@${esc(m.handle)} · profile: ${esc(m.profile)}</div>
+          <div class="grp-roster-model" title="${esc(grpFormatModelLabel(pm))}">${esc(grpFormatModelLabel(pm))}</div>
         </div>
+        <button type="button" class="grp-mini-btn" data-grp-edit-model="${esc(m.profile)}">配模型</button>
       </div>`;
     }).join('');
   }
@@ -951,12 +1003,268 @@ function grpRenderCreateModal() {
   }
   grid.innerHTML = profiles.map((pf) => {
     const sel = GRP.createSelected.includes(pf);
+    const pm = GRP.profileModels[pf];
+    const shortM = grpShortModel(pm) || '未配置模型';
     return `<button type="button" class="grp-profile-opt${sel ? ' selected' : ''}" data-grp-toggle-pf="${esc(pf)}">
       <span class="grp-profile-check">${sel ? '✓' : ''}</span>
       <span class="grp-member-dot" style="background:${grpColorFor(pf)}">${esc(grpInitial(pf))}</span>
-      <span class="grp-profile-name">${esc(pf)}</span>
+      <span class="grp-profile-info">
+        <span class="grp-profile-name">${esc(pf)}</span>
+        <span class="grp-profile-model" title="${esc(grpFormatModelLabel(pm))}">${esc(shortM)}</span>
+      </span>
     </button>`;
   }).join('');
+
+  const mBar = $('#grp-create-models-bar');
+  if (mBar) {
+    if (!GRP.createSelected.length) {
+      mBar.hidden = true;
+      mBar.innerHTML = '';
+    } else {
+      mBar.hidden = false;
+      mBar.innerHTML = `<span>已选 ${GRP.createSelected.length} 位成员可在创建前调整各自模型</span>
+        <button type="button" class="grp-mini-btn" data-grp-create-config-models="1">配置成员模型</button>`;
+    }
+  }
+}
+
+/* ---------- 成员模型配置弹窗 ---------- */
+function grpOpenModelModal(targets, initialProfile) {
+  const modal = $('#grp-model-modal');
+  if (!modal) return;
+  const list = (Array.isArray(targets) ? targets : []).filter((t) => t && t.profile);
+  if (!list.length) {
+    toast('当前没有可配置模型的成员', 1800);
+    return;
+  }
+  const active = list.some((t) => t.profile === initialProfile) ? initialProfile : list[0].profile;
+  GRP.modelModal = {
+    open: true,
+    targets: list,
+    activeProfile: active,
+    loading: false,
+    saving: false,
+    options: null,
+    selectedProvider: '',
+    selectedModel: '',
+    pendingConfirm: null,
+    reqSeq: (GRP.modelModal.reqSeq || 0) + 1,
+  };
+  modal.hidden = false;
+  grpRenderModelTabs();
+  grpLoadMemberModelOptions(active, false);
+}
+
+function grpCloseModelModal() {
+  GRP.modelModal.open = false;
+  GRP.modelModal.pendingConfirm = null;
+  GRP.modelModal.reqSeq = (GRP.modelModal.reqSeq || 0) + 1;
+  const modal = $('#grp-model-modal');
+  if (modal) modal.hidden = true;
+}
+
+function grpRenderModelTabs() {
+  const tabsEl = $('#grp-model-tabs');
+  if (!tabsEl) return;
+  const mm = GRP.modelModal;
+  tabsEl.innerHTML = mm.targets.map((t) => {
+    const active = t.profile === mm.activeProfile;
+    const label = t.handle ? `@${t.handle}` : t.profile;
+    return `<button type="button" role="tab" aria-selected="${active ? 'true' : 'false'}" class="grp-model-tab${active ? ' active' : ''}" data-grp-model-tab="${esc(t.profile)}">
+      <span class="grp-member-dot" style="background:${grpColorFor(t.profile)}">${esc(grpInitial(t.displayName || t.handle || t.profile))}</span>
+      <span>${esc(label)}</span>
+    </button>`;
+  }).join('');
+}
+
+function grpSyncModelDropdowns() {
+  const mm = GRP.modelModal;
+  const provSel = $('#grp-model-provider');
+  const modSel = $('#grp-model-select');
+  const customInp = $('#grp-model-custom');
+  const curEl = $('#grp-model-current');
+  const confirmEl = $('#grp-model-confirm');
+  const confirmTxt = $('#grp-model-confirm-text');
+  const errEl = $('#grp-model-error');
+  const saveBtn = $('#grp-model-save');
+
+  const opts = mm.options;
+  const providers = (opts && Array.isArray(opts.providers)) ? opts.providers : [];
+  if (curEl) {
+    if (mm.loading) {
+      curEl.textContent = `正在加载 ${mm.activeProfile} 的可用模型目录…`;
+    } else {
+      const cached = GRP.profileModels[mm.activeProfile];
+      const curProv = (opts && opts.provider) || (cached && cached.provider) || '';
+      const curMod = (opts && opts.model) || (cached && cached.model) || '';
+      curEl.textContent = curMod
+        ? `当前生效（${mm.activeProfile}）：${curProv ? `${curProv} / ` : ''}${curMod}`
+        : `当前生效（${mm.activeProfile}）：未配置默认模型`;
+    }
+  }
+
+  if (provSel) {
+    const provItems = providers.map((p) => ({
+      value: p.slug,
+      label: p.label && p.label !== p.slug ? `${p.label} (${p.slug})` : p.slug,
+    }));
+    if (mm.selectedProvider && !provItems.some((it) => it.value === mm.selectedProvider)) {
+      provItems.unshift({ value: mm.selectedProvider, label: mm.selectedProvider });
+    }
+    if (typeof provSel.setOptions === 'function') {
+      provSel.setOptions(provItems, '选择提供商');
+      provSel.value = mm.selectedProvider || '';
+    } else {
+      provSel.value = mm.selectedProvider || '';
+    }
+  }
+
+  const chosenProv = providers.find((p) => p.slug === mm.selectedProvider);
+  const provModels = chosenProv && Array.isArray(chosenProv.models) ? chosenProv.models : [];
+  if (modSel) {
+    const modItems = provModels.map((m) => ({ value: m, label: m }));
+    if (mm.selectedModel && !modItems.some((it) => it.value === mm.selectedModel)) {
+      modItems.unshift({ value: mm.selectedModel, label: `${mm.selectedModel}（当前）` });
+    }
+    if (typeof modSel.setOptions === 'function') {
+      modSel.setOptions(modItems, provModels.length ? '从提供商目录选择模型' : '该提供商暂无预设列表，可在下方手填');
+      modSel.value = mm.selectedModel || '';
+    } else {
+      modSel.value = mm.selectedModel || '';
+    }
+  }
+
+  if (customInp && document.activeElement !== customInp) {
+    customInp.value = mm.selectedModel || '';
+  }
+
+  if (confirmEl && confirmTxt) {
+    if (mm.pendingConfirm) {
+      confirmEl.hidden = false;
+      confirmTxt.textContent = mm.pendingConfirm.message || '该模型费用较高，确认继续切换吗？';
+    } else {
+      confirmEl.hidden = true;
+      confirmTxt.textContent = '';
+    }
+  }
+  if (errEl && opts && opts.warning && !errEl.textContent) {
+    errEl.textContent = `目录刷新降级：${opts.warning}`;
+  }
+  if (saveBtn) {
+    saveBtn.disabled = mm.loading || mm.saving;
+    saveBtn.textContent = mm.saving ? '保存中…' : '保存模型';
+  }
+}
+
+async function grpLoadMemberModelOptions(profileName, refresh = false) {
+  const mm = GRP.modelModal;
+  const seq = ++mm.reqSeq;
+  mm.activeProfile = profileName;
+  mm.loading = true;
+  mm.pendingConfirm = null;
+  const errEl = $('#grp-model-error');
+  if (errEl) errEl.textContent = '';
+  grpRenderModelTabs();
+  grpSyncModelDropdowns();
+
+  if (typeof api.groupsProfileModels !== 'function') {
+    mm.loading = false;
+    if (errEl) errEl.textContent = '模型查询通道不可用';
+    grpSyncModelDropdowns();
+    return;
+  }
+  try {
+    const res = await api.groupsProfileModels({ profile: profileName, refresh: refresh === true });
+    if (seq !== GRP.modelModal.reqSeq || !GRP.modelModal.open) return;
+    mm.loading = false;
+    if (!res || !res.ok) {
+      if (errEl) errEl.textContent = (res && res.error) || '读取模型目录失败';
+      grpSyncModelDropdowns();
+      return;
+    }
+    mm.options = res;
+    const providers = Array.isArray(res.providers) ? res.providers : [];
+    mm.selectedProvider = res.provider || (providers[0] ? providers[0].slug : '');
+    const matchProv = providers.find((p) => p.slug === mm.selectedProvider);
+    mm.selectedModel = res.model || (matchProv && matchProv.models && matchProv.models[0]) || '';
+    GRP.profileModels[profileName] = {
+      profile: profileName,
+      model: res.model || '',
+      provider: res.provider || '',
+      baseUrl: res.baseUrl || '',
+    };
+    const customInp = $('#grp-model-custom');
+    if (customInp) customInp.value = mm.selectedModel;
+    grpSyncModelDropdowns();
+  } catch (e) {
+    if (seq !== GRP.modelModal.reqSeq) return;
+    mm.loading = false;
+    if (errEl) errEl.textContent = (e && e.message) || '读取模型目录失败';
+    grpSyncModelDropdowns();
+  }
+}
+
+async function grpSaveMemberModel(confirmExpensive = false) {
+  const mm = GRP.modelModal;
+  if (!mm.open || mm.saving || typeof api.groupsSetMemberModel !== 'function') return;
+  const errEl = $('#grp-model-error');
+  const provSel = $('#grp-model-provider');
+  const customInp = $('#grp-model-custom');
+  const provider = String((provSel && provSel.value) || mm.selectedProvider || '').trim();
+  const model = String((customInp && customInp.value) || mm.selectedModel || '').trim();
+  if (!model) {
+    if (errEl) errEl.textContent = '请选择或输入模型名称';
+    if (customInp) customInp.focus();
+    return;
+  }
+  const providers = (mm.options && Array.isArray(mm.options.providers)) ? mm.options.providers : [];
+  const provMeta = providers.find((p) => p.slug === provider);
+  const baseUrl = (provMeta && provMeta.baseUrl) || '';
+
+  mm.saving = true;
+  mm.pendingConfirm = null;
+  if (errEl) errEl.textContent = '';
+  grpSyncModelDropdowns();
+  try {
+    const res = await api.groupsSetMemberModel({
+      profile: mm.activeProfile,
+      provider,
+      model,
+      baseUrl,
+      confirmExpensiveModel: confirmExpensive === true,
+    });
+    mm.saving = false;
+    if (res && res.confirmRequired) {
+      mm.pendingConfirm = { message: res.confirmMessage || '该模型费用较高，请确认是否继续切换。' };
+      grpSyncModelDropdowns();
+      return;
+    }
+    if (!res || !res.ok) {
+      if (errEl) errEl.textContent = (res && res.error) || '保存模型失败';
+      grpSyncModelDropdowns();
+      return;
+    }
+    GRP.profileModels[mm.activeProfile] = {
+      profile: mm.activeProfile,
+      provider: res.provider || provider,
+      model: res.model || model,
+      baseUrl: res.baseUrl || baseUrl,
+    };
+    if (mm.options) {
+      mm.options.provider = GRP.profileModels[mm.activeProfile].provider;
+      mm.options.model = GRP.profileModels[mm.activeProfile].model;
+    }
+    mm.selectedProvider = GRP.profileModels[mm.activeProfile].provider;
+    mm.selectedModel = GRP.profileModels[mm.activeProfile].model;
+    toast(`已将 ${mm.activeProfile} 的模型设为 ${mm.selectedModel}`, 2000);
+    grpSyncModelDropdowns();
+    grpRenderStage();
+    if (GRP.createOpen) grpRenderCreateModal();
+  } catch (e) {
+    mm.saving = false;
+    if (errEl) errEl.textContent = (e && e.message) || '保存模型失败';
+    grpSyncModelDropdowns();
+  }
 }
 
 async function grpSubmitCreate() {
@@ -1054,6 +1362,12 @@ function setupGroups() {
   const stopBtn = $('#grp-stop-btn');
   if (stopBtn) stopBtn.onclick = () => grpStopRoom();
 
+  const modelsBtn = $('#grp-models-btn');
+  if (modelsBtn) modelsBtn.onclick = () => {
+    if (!GRP.room || !Array.isArray(GRP.room.members) || !GRP.room.members.length) return;
+    grpOpenModelModal(GRP.room.members, GRP.room.members[0].profile);
+  };
+
   const settingsBtn = $('#grp-settings-btn');
   if (settingsBtn) settingsBtn.onclick = () => {
     GRP.drawerOpen = !GRP.drawerOpen;
@@ -1145,6 +1459,11 @@ function setupGroups() {
   if (saveCtxBtn) saveCtxBtn.onclick = () => grpSaveContext();
   const drawer = $('#grp-drawer');
   if (drawer) drawer.onclick = (e) => {
+    const editModel = e.target.closest('[data-grp-edit-model]');
+    if (editModel && GRP.room) {
+      grpOpenModelModal(GRP.room.members || [], editModel.getAttribute('data-grp-edit-model'));
+      return;
+    }
     const seg = e.target.closest('[data-grp-routing]');
     if (!seg) return;
     const mode = seg.dataset.grpRouting;
@@ -1185,6 +1504,14 @@ function setupGroups() {
     if (rBtn) {
       GRP.createRouting = rBtn.getAttribute('data-grp-create-routing') || 'everyone';
       grpRenderCreateModal();
+      return;
+    }
+    const cfgModelsBtn = e.target.closest('[data-grp-create-config-models]');
+    if (cfgModelsBtn && GRP.createSelected.length) {
+      grpOpenModelModal(
+        GRP.createSelected.map((pf) => ({ profile: pf, handle: pf, displayName: pf })),
+        GRP.createSelected[0]
+      );
     }
   };
   const createClose = $('#grp-create-close');
@@ -1194,12 +1521,71 @@ function setupGroups() {
   const createSubmit = $('#grp-create-submit');
   if (createSubmit) createSubmit.onclick = () => grpSubmitCreate();
 
+  // 成员模型配置弹窗交互
+  const modelMask = $('#grp-model-modal');
+  if (modelMask) modelMask.onclick = (e) => {
+    if (e.target === modelMask) { grpCloseModelModal(); return; }
+    const tabBtn = e.target.closest('[data-grp-model-tab]');
+    if (tabBtn) {
+      const pf = tabBtn.getAttribute('data-grp-model-tab');
+      if (pf && pf !== GRP.modelModal.activeProfile) grpLoadMemberModelOptions(pf, false);
+    }
+  };
+  const modelClose = $('#grp-model-close');
+  if (modelClose) modelClose.onclick = () => grpCloseModelModal();
+  const modelCancel = $('#grp-model-cancel');
+  if (modelCancel) modelCancel.onclick = () => grpCloseModelModal();
+  const modelSave = $('#grp-model-save');
+  if (modelSave) modelSave.onclick = () => grpSaveMemberModel(false);
+  const modelRefresh = $('#grp-model-refresh');
+  if (modelRefresh) modelRefresh.onclick = () => {
+    if (GRP.modelModal.activeProfile) grpLoadMemberModelOptions(GRP.modelModal.activeProfile, true);
+  };
+  const modelConfirmOk = $('#grp-model-confirm-ok');
+  if (modelConfirmOk) modelConfirmOk.onclick = () => grpSaveMemberModel(true);
+  const modelConfirmCancel = $('#grp-model-confirm-cancel');
+  if (modelConfirmCancel) modelConfirmCancel.onclick = () => {
+    GRP.modelModal.pendingConfirm = null;
+    grpSyncModelDropdowns();
+  };
+  const provSel = $('#grp-model-provider');
+  if (provSel) provSel.addEventListener('change', () => {
+    const mm = GRP.modelModal;
+    mm.selectedProvider = String(provSel.value || '');
+    const providers = (mm.options && Array.isArray(mm.options.providers)) ? mm.options.providers : [];
+    const chosen = providers.find((p) => p.slug === mm.selectedProvider);
+    const models = chosen && Array.isArray(chosen.models) ? chosen.models : [];
+    if (models.length && !models.includes(mm.selectedModel)) {
+      mm.selectedModel = models[0];
+      const customInp = $('#grp-model-custom');
+      if (customInp) customInp.value = mm.selectedModel;
+    }
+    mm.pendingConfirm = null;
+    grpSyncModelDropdowns();
+  });
+  const modSel = $('#grp-model-select');
+  if (modSel) modSel.addEventListener('change', () => {
+    const val = String(modSel.value || '').trim();
+    if (!val) return;
+    GRP.modelModal.selectedModel = val;
+    GRP.modelModal.pendingConfirm = null;
+    const customInp = $('#grp-model-custom');
+    if (customInp) customInp.value = val;
+    grpSyncModelDropdowns();
+  });
+  const customInp = $('#grp-model-custom');
+  if (customInp) customInp.oninput = () => {
+    GRP.modelModal.selectedModel = customInp.value.trim();
+    GRP.modelModal.pendingConfirm = null;
+  };
+
   // 全局键盘 Esc + 窗口可见性恢复轮询
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     const page = $('#groups-page');
     if (!page || page.hidden) return;
     if (GRP.mentionOpen) { grpCloseMention(); return; }
+    if (GRP.modelModal.open) { grpCloseModelModal(); return; }
     if (GRP.createOpen) { grpCloseCreateModal(); return; }
     if (GRP.drawerOpen) { GRP.drawerOpen = false; GRP.disbandConfirm = false; grpRenderStage(); return; }
   });

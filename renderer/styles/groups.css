@@ -1130,6 +1130,137 @@
   white-space: nowrap;
 }
 
+.grp-profile-info {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.grp-profile-model {
+  font-size: 11px;
+  font-family: var(--mono);
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.grp-create-models {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--r-sm);
+  background: var(--fill-2);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.grp-roster-model {
+  font-size: 11px;
+  font-family: var(--mono);
+  color: var(--blue);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 2px;
+}
+
+[data-theme="dark"] .grp-roster-model {
+  color: var(--accent);
+}
+
+.grp-mini-btn {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--line-2);
+  background: var(--canvas);
+  color: var(--text-2);
+  font-size: 11.5px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.grp-mini-btn:hover {
+  border-color: var(--accent);
+  color: var(--blue);
+  background: var(--blue-soft);
+}
+
+.grp-mini-link {
+  border: none;
+  background: transparent;
+  color: var(--blue);
+  font-size: 11.5px;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+[data-theme="dark"] .grp-mini-link {
+  color: var(--accent);
+}
+
+.grp-member-model-tag {
+  font-size: 10.5px;
+  font-family: var(--mono);
+  color: var(--text-3);
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.grp-model-dialog {
+  max-width: 480px;
+}
+
+.grp-model-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.grp-model-tab {
+  border: 1px solid var(--line-2);
+  background: var(--fill-2);
+  color: var(--text-2);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.grp-model-tab.active {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-weight: 500;
+}
+
+[data-theme="dark"] .grp-model-tab.active {
+  color: var(--accent);
+}
+
+.grp-model-current {
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--fill-2);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--text-2);
+  font-family: var(--mono);
+}
+
 .grp-modal-foot {
   padding: 12px 18px;
   border-top: 1px solid var(--line);
