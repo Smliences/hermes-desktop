@@ -109,13 +109,14 @@ input, textarea { font-family: var(--sans); }
 /* 与展开侧栏同套度量（zoom 1.1 / 按钮 36 / 间距 1 / logo 19），纵向锚点逐项对齐：
    logo cy=66（品牌行）｜＋ cy=130（新会话）｜gateway/插件/技能 cy=172/213/253（菜单项）
    ｜搜索会话 cy=290（搜索框）｜底部齿轮 cy=834（.sb-bottom，随窗高同步） */
+/* 侧栏收起时完全隐藏左侧图标栏（0px），展开入口移至顶栏红绿灯右侧 */
 #iconrail {
-  width: 76px; flex-shrink: 0;
+  width: 0; flex-shrink: 0;
   display: flex; flex-direction: column; align-items: center;
-  padding: 46px 0 6.5px; gap: 1px; border-right: 1px solid var(--line);
+  padding: 0; gap: 0; border-right: 0 solid var(--line);
   background: var(--sidebar-fill);
-  overflow: hidden;
-  transition: width .2s ease, opacity .16s ease;
+  overflow: hidden; opacity: 0; pointer-events: none;
+  transition: width .2s var(--ease), opacity .16s var(--ease);
 }
 .ir-logo {
   width: 26px; height: 26px; border-radius: 7px; margin-bottom: 16px;
@@ -181,13 +182,13 @@ body.resizing iframe { pointer-events: none; }
    侧栏一收窄就被 overflow:hidden 裁掉、名字也只显示成 "defa…"。现在改成
    左对齐 + 胶囊 margin-left:auto，窄栏优先压缩字标，胶囊永远完整可见。 */
 .sb-brand {
-  display: flex; align-items: center; justify-content: flex-start; gap: 10px;
-  margin-top: 6px;
+  display: flex; align-items: center; justify-content: flex-start; gap: 8px;
+  margin-top: 4px;
   padding: 0 10px 10px 20px;
   -webkit-app-region: drag; user-select: none;
 }
 .sb-logo {
-  width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0;
+  width: 24px; height: 24px; border-radius: 6px; flex-shrink: 0;
   object-fit: cover; padding: 1.5px;
   background: var(--n-50);
   border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
@@ -200,13 +201,14 @@ body.resizing iframe { pointer-events: none; }
   box-shadow: 0 1px 3px color-mix(in srgb, var(--n-1000) 45%, transparent);
 }
 .sb-wordmark {
-  flex: 0 1 auto; min-width: 0; overflow: hidden;
-  display: flex; flex-direction: row; align-items: center; gap: 6px;
+  flex: 0 0 auto; min-width: 0;
+  display: flex; flex-direction: row; align-items: center; gap: 5px;
 }
 .sb-brand-name {
-  font-family: var(--serif); font-size: 16.5px; font-weight: 700; line-height: 1.05;
+  flex-shrink: 0;
+  font-family: var(--serif); font-size: 15.5px; font-weight: 700; line-height: 1.05;
   letter-spacing: -.02em; color: var(--text);
-  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  white-space: nowrap;
 }
 /* 侧栏右上角三按钮（WB 式：新会话 / 搜索 / 收起） */
 .sb-head-actions { margin-left: auto; display: flex; gap: 2px; }
@@ -443,8 +445,11 @@ body.resizing iframe { pointer-events: none; }
   border-bottom: 1px solid var(--line);
   background: var(--canvas);
   -webkit-app-region: drag; user-select: none;
-  transition: border-color .16s var(--ease);
+  transition: border-color .16s var(--ease), padding-left .18s var(--ease);
 }
+/* 侧栏完全隐藏时，主区顶栏避让 macOS 左上角红绿灯（x: 16~68） */
+#frame:not(.sb-open) #chat-head { padding-left: 78px; }
+#frame:not(.sb-open) #page-lead { left: 78px; }
 #main.empty #chat-head { border-bottom-color: transparent; }
 .head-top {
   display: flex; align-items: center; gap: 10px;
@@ -508,13 +513,8 @@ body.resizing iframe { pointer-events: none; }
 /* 会话列（dsh msg-wrap：768 + 24 gutter） */
 #chat { max-width: 768px; margin: 0 auto; padding: 0 24px 16px; }
 
-/* 空会话（新会话落地页）：问候语 + 输入框作为一个组垂直居中。
-   两条 auto margin 把剩余空间均分在「问候上方」与「状态条上方」，组保持居中，
-   有内容后这三条全部让位给正常文档流（#main.empty 移除）。 */
-#main.empty::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
-  background: radial-gradient(560px 280px at 50% 42%, color-mix(in srgb, var(--accent) 4.5%, transparent), transparent 72%);
-}
+/* 空会话（新会话落地页）：极简问候语 + 输入框垂直居中，零多余元素 */
+#main.empty::before { display: none; }
 #main.empty > #chat-head,
 #main.empty > #chat-scroll,
 #main.empty > #composer-wrap,
@@ -525,12 +525,12 @@ body.resizing iframe { pointer-events: none; }
 #main.empty #composer textarea { min-height: 60px; }
 #main.empty #status-strip { margin-top: auto; }
 
-/* 落地页：克制极简工作台居中风格（品牌微标 + 干净问候 + 轻量低噪快捷胶囊） */
+/* 落地页：极致简约，只留清爽问候标题与居中悬浮输入卡 */
 .landing { width: 100%; user-select: none; container-type: inline-size; }
-.landing-inner { max-width: 720px; margin: 0 auto; padding: 0 24px 18px; text-align: center; }
+.landing-inner { max-width: 720px; margin: 0 auto; padding: 0 24px 20px; text-align: center; }
 .landing-hero {
-  display: flex; flex-direction: column; align-items: center; gap: 10px;
-  margin-bottom: 16px;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  margin-bottom: 4px;
 }
 .landing-mark {
   width: 40px; height: 40px; border-radius: 12px; padding: 3px;
@@ -603,9 +603,9 @@ body.resizing iframe { pointer-events: none; }
 .main-ibtn svg { width: 16px; height: 16px; }
 .main-ibtn:hover { background: var(--hover); color: var(--text); }
 .main-ibtn.on { background: var(--active); color: var(--text); }
-/* 侧栏收起时左上角引导按钮：图标栏已加宽至 76 盖住灯（右缘 68），主区起点 76，留 18px；两个按钮紧凑成组 */
-.head-lead:first-of-type { margin-left: 18px; }
-#btn-expand + #btn-new-lead { margin-left: -14px; }
+/* 侧栏完全隐藏时，展开按钮已在红绿灯右侧（padding-left: 78px）对齐，不再额外右推 */
+.head-lead:first-of-type { margin-left: 0; }
+#btn-expand + #btn-new-lead { margin-left: 0; }
 
 /* 页面级引导组件：整页覆盖 chat-head 时接管这两个按钮。
    坐标与聊天页左上角按钮逐像素对齐：相对 #main left 38 / top 6 / 28×28 / gap 4 */

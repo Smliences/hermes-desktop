@@ -319,18 +319,11 @@ module.exports = function runSuite(ctx) {
     assert.ok(cssSrc.includes('.wb-menu-empty'), '无匹配占位行缺少样式');
   });
 
-  t('新会话落地页：时段问候 + 快捷开始（全真实入口）', () => {
+  t('新会话落地页：极简时段问候 + 垂直居中布局', () => {
     assert.ok(appSrc.includes('function renderLanding()'), '缺少 renderLanding');
     assert.ok(appSrc.includes("if (!$('#landing').hidden) renderLanding();"), 'renderChat 未在落地页可见时渲染问候');
     assert.ok(appSrc.includes('function landingGreet()'), '缺少时段问候');
-    for (const key of ['slash', 'kanban', 'model', 'project']) {
-      assert.ok(appSrc.includes(`data-landing="${key}"`), '落地页缺少 chip ' + key);
-      assert.ok(appSrc.includes(`${key}: () =>`), 'LANDING_ACTIONS 缺少动作 ' + key);
-    }
-    assert.ok(appSrc.includes("e.target.closest('[data-landing]')"), '落地页未做事件委托');
     assert.ok(cssSrc.includes('.landing-greet'), '缺少问候样式');
-    assert.ok(cssSrc.includes('.landing-chip'), '缺少快捷 chip 样式');
-    assert.ok(cssSrc.includes('.landing-chip:focus-visible'), '快捷 chip 缺少焦点环');
     // 空会话布局：组居中靠两条 auto margin，不许用 flex:0 0 0 把问候藏掉
     assert.ok(/#main\.empty #chat-scroll \{[^}]*margin-top: auto/.test(cssSrc), '空会话 chat-scroll 缺 auto margin');
     assert.ok(cssSrc.includes('#main.empty #status-strip { margin-top: auto; }'), '状态条缺 auto margin（组无法居中）');

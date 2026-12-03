@@ -621,13 +621,15 @@ function syncSidebar() {
   const open = sidebarOpen();
   const sb = $('#sidebar'), ir = $('#iconrail');
   $('#frame').classList.toggle('sb-open', open);
-  // 侧栏收起时：左上角（红绿灯右侧）出现「展开侧栏 + 新会话」
+  // 侧栏收起时完全隐藏，主区顶栏左上角（红绿灯右侧）显示「展开侧栏」按钮
   $('#btn-expand').hidden = open;
   $('#btn-expand').setAttribute('aria-expanded', String(open));
-  // 透明/零宽的一栏仍会被 Tab 聚焦，用 inert + aria-hidden 彻底移出交互树
-  sb.inert = !open; ir.inert = open;
+  sb.inert = !open;
   sb.setAttribute('aria-hidden', String(!open));
-  ir.setAttribute('aria-hidden', String(open));
+  if (ir) {
+    ir.inert = true;
+    ir.setAttribute('aria-hidden', 'true');
+  }
   // 所有页面级引导按钮（整页浮层 + 设置弹层）与侧栏状态保持一致
   const label = open ? '收起侧栏 ⌘B' : '展开侧栏 ⌘B';
   document.querySelectorAll('[data-lead="sidebar"]').forEach((b) => {
