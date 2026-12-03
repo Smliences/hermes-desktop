@@ -223,10 +223,26 @@ function nodeOf(it, retryPrompt) {
   }
 
   row.className = 'oc-msg is-ai';
+  const aiRow = document.createElement('div');
+  aiRow.className = 'oc-ai-row';
+  const avatar = document.createElement('span');
+  avatar.className = 'oc-ai-avatar';
+  avatar.setAttribute('aria-hidden', 'true');
+  const avatarImg = document.createElement('img');
+  avatarImg.className = 'oc-ai-avatar-img';
+  avatarImg.src = 'assets/hermes-logo.png';
+  avatarImg.alt = '';
+  avatarImg.draggable = false;
+  avatar.appendChild(avatarImg);
+  const aiCol = document.createElement('div');
+  aiCol.className = 'oc-ai-col';
   if (!it.text && !it.done) body.appendChild(typingNode());
   else renderText(body, it.text);
-  row.appendChild(body);
-  if (it.done && it.text) row.appendChild(footRowNode(it, retryPrompt));
+  aiCol.appendChild(body);
+  if (it.done && it.text) aiCol.appendChild(footRowNode(it, retryPrompt));
+  aiRow.appendChild(avatar);
+  aiRow.appendChild(aiCol);
+  row.appendChild(aiRow);
   return row;
 }
 
@@ -370,10 +386,14 @@ function paint() {
   if (!S.items.length) frag.appendChild(els.empty);
   else {
     let lastUserText = '';
+    let lastAiNode = null;
     for (const it of S.items) {
       if (it.kind === 'user' && it.text) lastUserText = String(it.text);
-      frag.appendChild(nodeOf(it, lastUserText));
+      const node = nodeOf(it, lastUserText);
+      if (it.kind === 'ai') lastAiNode = node;
+      frag.appendChild(node);
     }
+    if (lastAiNode) lastAiNode.classList.add('is-latest');
   }
   els.feed.replaceChildren(frag);
   if (stick) els.feed.scrollTop = els.feed.scrollHeight;
