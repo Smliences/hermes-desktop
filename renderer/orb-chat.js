@@ -817,8 +817,12 @@ function onEvent(evt) {
 
 function autoGrow() {
   const el = els.input;
+  if (!el.value) {
+    el.style.height = '';
+    return;
+  }
   el.style.height = 'auto';
-  el.style.height = Math.min(96, el.scrollHeight) + 'px';
+  el.style.height = Math.min(84, el.scrollHeight) + 'px';
 }
 
 let draftTimer = null;

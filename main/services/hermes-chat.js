@@ -146,6 +146,7 @@ class GatewayTurn {
     this.liveId = '';
     this.storedId = opts.sessionId || '';
     this.model = opts.model || '';
+    this.executionGeneration = 0;
     this._run();
   }
 
@@ -162,9 +163,11 @@ class GatewayTurn {
       let createdNow = false;
 
       // ---- 确保活会话 ----
+      const isHostGateway = !!(this.channel.backend && this.channel.backend.mode === 'host-gateway');
       if (tab && tab.liveId) {
         this.liveId = tab.liveId;
         this.storedId = tab.storedId || this.storedId;
+        this.executionGeneration = Number(tab.executionGeneration) || 0;
         // 复用活会话时必须重建事件路由索引：回合结束会清理 liveByTab，
         // 漏掉这一步会让同一个会话的第二轮收不到任何后端事件。
         liveByTab.set(this.liveId, this.tabId);
@@ -176,6 +179,7 @@ class GatewayTurn {
           if (curProf) resumeParams.profile = curProf;
           const r = await gw.rpc('session.resume', resumeParams, 30000);
           this.liveId = r?.session_id || '';
+          if (Number.isInteger(r?.execution_generation)) this.executionGeneration = r.execution_generation;
           if (r?.info?.model) this.model = this.model || r.info.model;
           if (this.liveId) liveByTab.set(this.liveId, this.tabId);
           // resume 的 info 里自带 usage 快照（模型 / token / 上下文占用），作为初值
@@ -193,24 +197,32 @@ class GatewayTurn {
         } catch { this.liveId = ''; }
       }
       if (!this.liveId) {
+        // canonical host-gateway 校验 CanonicalCreateParams：
+        //   - source 枚举仅允许 cli/tui/gui/acp/tool/oneshot（'gui' 双端均兼容）
+        //   - 推理力度字段在 canonical 为 reasoning，在 standalone serve 为 reasoning_effort
         const createParams = {
           cwd: this.opts.cwd || os.homedir(),
-          source: 'desktop',
+          source: 'gui',
         };
         const curProf = profile.current();
         if (curProf) createParams.profile = curProf;
         if (this.opts.model) createParams.model = this.opts.model;
-        if (this.opts.reasoning && this.opts.reasoning !== 'default') createParams.reasoning_effort = this.opts.reasoning;
+        if (this.opts.reasoning && this.opts.reasoning !== 'default') {
+          if (isHostGateway) createParams.reasoning = this.opts.reasoning;
+          else createParams.reasoning_effort = this.opts.reasoning;
+        }
         const r = await gw.rpc('session.create', createParams, 30000);
         createdNow = true;
         this.liveId = r.session_id;
         this.storedId = r.stored_session_id || this.storedId;
+        if (Number.isInteger(r.execution_generation)) this.executionGeneration = r.execution_generation;
         if (r.info?.model) this.model = this.model || r.info.model;
         liveByTab.set(this.liveId, this.tabId);
       }
       if (tab) {
         tab.liveId = this.liveId;
         tab.storedId = this.storedId;
+        tab.executionGeneration = this.executionGeneration;
         if (createdNow) {
           tab.model = this.opts.model || this.model || '';
           tab.reasoning = this.opts.reasoning || '';
@@ -257,11 +269,15 @@ class GatewayTurn {
 
       // ---- 提交回合 ----
       this.channel.activeTurns.set(this.liveId, this);
-      await gw.rpc('prompt.submit', {
+      const submitRes = await gw.rpc('prompt.submit', {
         session_id: this.liveId,
         text: String(this.opts.query || ''),
         surface: 'desktop',
       }, 600000);
+      if (submitRes && Number.isInteger(submitRes.execution_generation)) {
+        this.executionGeneration = submitRes.execution_generation;
+        if (tab) tab.executionGeneration = this.executionGeneration;
+      }
     } catch (err) {
       if (!this.finished) {
         // 回调在 webContents 销毁等情况下可能抛；不能让它挡住回合收尾
@@ -395,7 +411,11 @@ class GatewayTurn {
     this.aborted = true;
     if (this.liveId) {
       try {
-        this.channel.gateway?.rpc('session.interrupt', { session_id: this.liveId }, 15000).catch(() => {});
+        const isHostGateway = !!(this.channel.backend && this.channel.backend.mode === 'host-gateway');
+        const params = isHostGateway
+          ? { session_id: this.liveId, execution_generation: Number(this.executionGeneration) || 0 }
+          : { session_id: this.liveId };
+        this.channel.gateway?.rpc('session.interrupt', params, 15000).catch(() => {});
       } catch { /* 连接已关闭 */ }
     }
     // 后端若没有回 message.complete（断线 / 卡住），tab.current 会一直占用队列，
@@ -504,15 +524,20 @@ class ChatChannel {
     const liveId = (tab && tab.current && !tab.current.finished && tab.current.liveId) || (tab && tab.liveId) || '';
     if (!liveId) return { ok: false, error: '当前没有活跃会话，请等待回合建立或直接排队发送' };
     if (!this.gateway || !this.gateway.connected) return { ok: false, error: 'gateway 尚未连接' };
+    const isHostGateway = !!(this.backend && this.backend.mode === 'host-gateway');
+    const execGen = Number((tab && tab.current && tab.current.executionGeneration) ?? (tab && tab.executionGeneration) ?? 0) || 0;
+    const steerParams = isHostGateway
+      ? { session_id: liveId, text, execution_generation: execGen }
+      : { session_id: liveId, message: text };
     try {
-      await this.gateway.rpc('session.steer', { session_id: liveId, message: text }, 15000);
+      await this.gateway.rpc('session.steer', steerParams, 15000);
       return { ok: true, method: 'session.steer' };
     } catch (err) {
       const code = err && err.code;
       const msg = String((err && err.message) || '');
       if (code === -32601 || /method not found/i.test(msg)) {
         try {
-          await this.gateway.rpc('session.redirect', { session_id: liveId, message: text }, 15000);
+          await this.gateway.rpc('session.redirect', steerParams, 15000);
           return { ok: true, method: 'session.redirect' };
         } catch (err2) {
           return { ok: false, error: (err2 && err2.message) || '发送中途纠偏失败' };

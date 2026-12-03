@@ -266,12 +266,12 @@ body[data-attach="left"] .oc-composer.hud-topbar {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 6px;
-  padding: 5px 46px 5px 12px;
+  gap: 4px;
+  padding: 4px 46px 4px 10px;
 }
 
 body[data-attach="left"] .hud-bar-inner {
-  padding: 5px 12px 5px 46px;
+  padding: 4px 10px 4px 46px;
 }
 
 /* 展开与收起动画期间锁住内层排布宽度，避免输入框伸缩时按钮换行或文字抖动 */
@@ -285,13 +285,13 @@ body[data-closing="true"] .hud-bar-inner {
    阴影半径收敛在 7px 透明窗口安全边距（WIN_PAD_Y）内，避免聚焦时在窗口底缘被硬裁切 */
 .oc-composer:focus-within {
   border-color: var(--line-2);
-  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--blue) 22%, transparent),
-    0 2px 6px rgba(9, 9, 11, 0.12);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 18%, transparent),
+    0 2px 6px rgba(9, 9, 11, 0.10);
 }
 [data-theme="dark"] .oc-composer:focus-within {
   border-color: var(--line-2);
-  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--blue) 34%, transparent),
-    0 2px 6px rgba(0, 0, 0, 0.32);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 28%, transparent),
+    0 2px 6px rgba(0, 0, 0, 0.30);
 }
 
 /* 首次加载 bootstrap 完成前隐藏壳体，防止首帧先闪全宽再缩成球 */
@@ -448,8 +448,8 @@ body[data-running="true"] .hud-orb-ring {
 
 .oc-icon {
   flex: 0 0 auto;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   display: grid;
   place-items: center;
   border-radius: 7px;
@@ -474,8 +474,8 @@ body[data-dir="up"][data-drawer-collapsed="true"] .oc-drawer-toggle svg {
 
 .oc-input {
   flex: 1 1 auto;
-  min-width: 80px;
-  min-height: 24px;
+  min-width: 120px;
+  min-height: 22px;
   max-height: 84px;
   border: none;
   outline: none;
@@ -483,9 +483,9 @@ body[data-dir="up"][data-drawer-collapsed="true"] .oc-drawer-toggle svg {
   background: transparent;
   color: var(--text);
   font-family: var(--sans);
-  font-size: 16px;
-  line-height: 24px;
-  padding: 3px 0;
+  font-size: 14.5px;
+  line-height: 22px;
+  padding: 4px 0;
   overflow-y: auto;
 }
 .oc-input::placeholder { color: var(--caption); }
@@ -505,13 +505,13 @@ body[data-dir="up"][data-drawer-collapsed="true"] .oc-drawer-toggle svg {
 .oc-bar-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  max-width: 175px;
-  height: 28px;
-  padding: 0 8px;
+  gap: 3px;
+  max-width: 128px;
+  height: 26px;
+  padding: 0 6px;
   border-radius: 7px;
   color: var(--text-2);
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 500;
   transition: background 0.12s ease, color 0.12s ease;
 }
@@ -562,8 +562,8 @@ body[data-dir="up"][data-drawer-collapsed="true"] .oc-drawer-toggle svg {
 [data-theme="dark"] .oc-stop:hover { background: rgba(248, 113, 113, 0.30); }
 
 .oc-pill {
-  height: 28px;
-  padding: 0 7px;
+  height: 26px;
+  padding: 0 6px;
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -620,8 +620,8 @@ body[data-dir="up"][data-drawer-collapsed="true"] .oc-drawer-toggle svg {
 
 .oc-title {
   min-width: 0;
-  max-width: 78px;
-  font-size: 12.5px;
+  max-width: 62px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--text-2);
   white-space: nowrap;
@@ -718,13 +718,17 @@ body[data-dir="up"] .oc-drawer {
   border-radius: 16px;
 }
 
-/* 连接轨：支持四向，默认贴抽屉顶部呈现忙碌呼吸光 */
+/* 连接轨：支持四向，仅在运行中亮起呼吸光，空闲态隐去避免在抽屉侧边留蓝线 */
 .oc-rail {
   position: absolute;
   border-radius: 2px;
-  opacity: 0.9;
+  opacity: 0;
   pointer-events: none;
   z-index: 5;
+  transition: opacity 0.18s ease;
+}
+body[data-running="true"] .oc-rail {
+  opacity: 0.9;
 }
 body[data-side="right"] .oc-rail,
 body[data-side="left"] .oc-rail {

@@ -3089,6 +3089,65 @@ async function run() {
     await assert.rejects(() => mSvc.setMemberModel({ profile: '../bad', model: 'x' }), /格式无效/);
   });
 
+  await t('ChatChannel：canonical host-gateway 模式发送 session.create/interrupt/steer 字段对齐', async () => {
+    const { ChatChannel } = require('../main/services/hermes-chat');
+    const rpcCalls = [];
+    let emitEvt = null;
+    const fakeBackend = {
+      mode: 'host-gateway',
+      state: 'ready',
+      port: 49999,
+      token: 'tok-host-123456',
+      generation: 1,
+      hasControlSocket: () => false,
+      start: async () => 49999,
+      stop: () => {},
+    };
+    const fakeGw = {
+      connected: true,
+      connect: () => {},
+      close: () => {},
+      onRequest: () => {},
+      onEvent: (fn) => { emitEvt = fn; },
+      rpc: async (method, params) => {
+        rpcCalls.push({ method, params });
+        if (method === 'session.create') {
+          return { session_id: 'live-1', stored_session_id: 'stored-1', execution_generation: 3, info: { model: 'deepseek-v4.1-flash' } };
+        }
+        if (method === 'prompt.submit') {
+          return { status: 'started', execution_generation: 4 };
+        }
+        return { ok: true };
+      },
+    };
+    const ch = new ChatChannel('', { backend: fakeBackend, createGateway: () => fakeGw, abortGraceMs: 120 });
+    const doneP = new Promise((resolve) => {
+      ch.submit('tab-hg', { query: 'hello', model: 'deepseek-v4.1-flash', reasoning: 'none' }, {
+        onEvent: () => {},
+        onError: () => {},
+        onClose: (sum) => resolve(sum),
+      });
+    });
+    await new Promise((r) => setTimeout(r, 40));
+    const createCall = rpcCalls.find((c) => c.method === 'session.create');
+    assert.ok(createCall, '应调用 session.create');
+    assert.strictEqual(createCall.params.source, 'gui', 'canonical 必须传 source=gui');
+    assert.strictEqual(createCall.params.reasoning, 'none', 'canonical 必须传 reasoning 而非 reasoning_effort');
+    assert.strictEqual('reasoning_effort' in createCall.params, false, 'canonical 不得传 reasoning_effort');
+
+    const steerRes = await ch.steer('tab-hg', '改一下');
+    assert.strictEqual(steerRes.ok, true);
+    const steerCall = rpcCalls.find((c) => c.method === 'session.steer');
+    assert.strictEqual(steerCall.params.text, '改一下', 'canonical session.steer 必须传 text');
+    assert.strictEqual(steerCall.params.execution_generation, 4, 'canonical session.steer 必须带最新 execution_generation');
+
+    ch.abort('tab-hg');
+    await doneP;
+    const intCall = rpcCalls.find((c) => c.method === 'session.interrupt');
+    assert.ok(intCall, 'abort 应调用 session.interrupt');
+    assert.strictEqual(intCall.params.execution_generation, 4, 'canonical session.interrupt 必须带 execution_generation');
+  });
+
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
 
   console.log('\n' + '─'.repeat(56));

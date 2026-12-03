@@ -453,16 +453,9 @@ function createOrbController(deps) {
     return orbChat;
   }
 
-  /** 点球 / 全局快捷键：
-   *  - 主窗口正聚焦时按 ⌥⇧H 直接最小化收成小球（与黄灯一致，不把悬浮条叠在大窗上）
-   *  - 其余场景开着就收起，没开就立即原地同步展开融合输入框（零两段停顿）。
+  /** 点球 / 全局快捷键：开着就收起，没开就立即原地同步展开融合输入框（零两段停顿）。
    *  hotkey 模式下球平时隐着，唤起小窗前先确保锚点就绪。 */
   function toggleOrbChat() {
-    const mainWindow = getMainWindow();
-    if (!orbActive && mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && mainWindow.isFocused()) {
-      enterOrb();
-      return true;
-    }
     const oc = ensureOrbChat();
     if (oc.isOpen()) {
       if (launchTimer) { clearTimeout(launchTimer); launchTimer = null; }
