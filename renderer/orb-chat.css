@@ -99,20 +99,38 @@ body[data-dir="up"] .oc-shell {
 
 /* ---------------- 顶部单行命令条 ---------------- */
 
-@keyframes hud-morph-in {
+@keyframes hud-morph-in-right {
   0% {
     opacity: 0;
-    transform: scaleX(0.09) scaleY(1);
-    border-radius: 999px;
+    transform: scaleX(0.06) translateX(14px);
+    border-radius: 22px;
   }
-  65% {
+  70% {
     opacity: 1;
-    transform: scaleX(1.015) scaleY(1);
+    transform: scaleX(1.01) translateX(-1px);
     border-radius: 15px;
   }
   100% {
     opacity: 1;
-    transform: scale(1);
+    transform: scaleX(1) translateX(0);
+    border-radius: 14px;
+  }
+}
+
+@keyframes hud-morph-in-left {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.06) translateX(-14px);
+    border-radius: 22px;
+  }
+  70% {
+    opacity: 1;
+    transform: scaleX(1.01) translateX(1px);
+    border-radius: 15px;
+  }
+  100% {
+    opacity: 1;
+    transform: scaleX(1) translateX(0);
     border-radius: 14px;
   }
 }
@@ -128,16 +146,29 @@ body[data-dir="up"] .oc-shell {
   }
 }
 
-@keyframes hud-morph-out {
+@keyframes hud-morph-out-right {
   0% {
     opacity: 1;
-    transform: scale(1);
+    transform: scaleX(1) translateX(0);
     border-radius: 14px;
   }
   100% {
     opacity: 0;
-    transform: scaleX(0.09) scaleY(1);
-    border-radius: 999px;
+    transform: scaleX(0.06) translateX(14px);
+    border-radius: 22px;
+  }
+}
+
+@keyframes hud-morph-out-left {
+  0% {
+    opacity: 1;
+    transform: scaleX(1) translateX(0);
+    border-radius: 14px;
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(0.06) translateX(-14px);
+    border-radius: 22px;
   }
 }
 
@@ -155,8 +186,12 @@ body[data-dir="up"] .oc-shell {
   border: 1px solid var(--line-2);
   border-radius: 14px;
   box-shadow: var(--shell-shadow);
-  transform-origin: center center;
+  transform-origin: right center;
   transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+body[data-attach="left"] .oc-composer.hud-topbar {
+  transform-origin: left center;
 }
 
 /* 契约要求：focus 不得使用 --accent，边框颜色保持 --line-2，只给品牌色 --blue 柔光 */
@@ -166,19 +201,25 @@ body[data-dir="up"] .oc-shell {
     0 6px 20px rgba(0, 0, 0, 0.18);
 }
 
-/* 小球 → 输入框确定性关键帧变形动画（不依赖 rAF transition 起始帧） */
+/* 小球 → 从右侧或左侧球身无缝伸出输入框 */
 body.is-opening:not([data-closing="true"]) .oc-composer.hud-topbar {
-  animation: hud-morph-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: hud-morph-in-right 0.30s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+body[data-attach="left"].is-opening:not([data-closing="true"]) .oc-composer.hud-topbar {
+  animation: hud-morph-in-left 0.30s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 body.is-opening:not([data-closing="true"]) .oc-composer.hud-topbar > * {
-  animation: hud-content-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: hud-content-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* 输入框 → 缩回小球态（配合主进程 200ms 关闭窗口） */
+/* 输入框 → 顺着原方向缩回小球内 */
 body[data-closing="true"] .oc-composer.hud-topbar {
-  animation: hud-morph-out 0.19s cubic-bezier(0.4, 0, 0.8, 1) both;
+  animation: hud-morph-out-right 0.19s cubic-bezier(0.4, 0, 0.8, 1) both;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
   pointer-events: none;
+}
+body[data-attach="left"][data-closing="true"] .oc-composer.hud-topbar {
+  animation: hud-morph-out-left 0.19s cubic-bezier(0.4, 0, 0.8, 1) both;
 }
 body[data-closing="true"] .oc-composer.hud-topbar > * {
   opacity: 0;

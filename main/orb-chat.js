@@ -49,7 +49,8 @@ function createOrbChat(opts) {
   let moveSettleTimer = null;
   let closing = false;
   let programmaticResize = false;
-  let dir = 'down'; // 'down' | 'up'：输入条在上半屏向下拉，在下半屏向上拉
+  let dir = 'down';
+  let attachSide = 'right';   // 小球相对于输入条的位置：'right'（输入条向左伸出）| 'left'（向右伸出） // 'down' | 'up'：输入条在上半屏向下拉，在下半屏向上拉
   const BAR_H = 58;
 
   function dirForBarY(barY, area) {
@@ -101,15 +102,20 @@ function createOrbChat(opts) {
     };
   }
 
-  /** 球变身为 HUD 输入条：尽量贴近球所在位置展开，若球在下半屏则自动抬升到舒适的上方区域给抽屉留足高度 */
+  /** 球与输入条融合：根据小球在屏幕左右半区，紧贴球身左侧或右侧伸出输入条 */
   function place() {
     if (!win || win.isDestroyed()) return;
     const anchor = opts.getAnchor() || defaultAnchor();
     const [w, h] = win.getSize();
     const anchorW = anchor.width || ORB_WIN_W;
     const anchorH = anchor.height || ORB_WIN_H;
+    const ballW = ORB_PILL_H || 44;
+    const ballMarginX = Math.round((anchorW - ballW) / 2);
+    const ballLeft = anchor.x + ballMarginX;
+    const ballRight = ballLeft + ballW;
+    const anchorCx = anchor.x + Math.round(anchorW / 2);
     const area = screen.getDisplayMatching({
-      x: anchor.x + Math.round(anchorW / 2),
+      x: anchorCx,
       y: anchor.y + Math.round(anchorH / 2),
       width: 1,
       height: 1,
@@ -117,13 +123,25 @@ function createOrbChat(opts) {
 
     const anchorCy = anchor.y + Math.round(anchorH / 2);
     const wantBarY = clamp(
-      anchorCy - 23,
+      anchorCy - Math.round(BAR_H / 2),
       area.y + EDGE,
       Math.max(area.y + EDGE, area.y + area.height - BAR_H - EDGE)
     );
     dir = dirForBarY(wantBarY, area);
 
-    let x = anchor.x + Math.round(anchorW / 2) - Math.round(w / 2);
+    const ATTACH_GAP = 6;
+    const preferRight = anchorCx >= area.x + area.width / 2;
+    const canFitLeftOfBall = ballLeft - ATTACH_GAP - w >= area.x + EDGE;
+    const canFitRightOfBall = ballRight + ATTACH_GAP + w <= area.x + area.width - EDGE;
+
+    let x;
+    if ((preferRight && canFitLeftOfBall) || !canFitRightOfBall) {
+      attachSide = 'right';
+      x = ballLeft - ATTACH_GAP - w;
+    } else {
+      attachSide = 'left';
+      x = ballRight + ATTACH_GAP;
+    }
     let y = dir === 'up' ? (wantBarY + BAR_H - h) : wantBarY;
 
     x = clamp(x, area.x + EDGE, Math.max(area.x + EDGE, area.x + area.width - w - EDGE));
@@ -131,7 +149,7 @@ function createOrbChat(opts) {
     programmaticResize = true;
     try { win.setPosition(Math.round(x), Math.round(y)); } finally { programmaticResize = false; }
     placedAnchor = { x: anchor.x, y: anchor.y };
-    push('orbchat:state', { dir, side: sideOfBall() });
+    push('orbchat:state', { dir, side: sideOfBall(), attachSide });
   }
 
   /** 用户自己拖过 / 缩过窗口：只保证整块面板还在可见区内（换过显示器也能找回来） */
@@ -167,7 +185,7 @@ function createOrbChat(opts) {
     catch (err) {
       log.warn('orbchat', 'context failed', { err: String((err && err.message) || err) });
     }
-    return { ...ctx, side: sideOfBall(), dir };
+    return { ...ctx, side: sideOfBall(), dir, attachSide };
   }
 
   const PUSHABLE = new Set([
@@ -371,7 +389,7 @@ function createOrbChat(opts) {
     if (anchorMoved) place(); else clampIntoView();
     if (w.isMinimized()) w.restore();
     // 已加载过时先下发 opening 状态再 show()，避免窗口亮起首帧闪现旧态
-    if (loaded) push('orbchat:state', { dir, closing: false, opening: true, drawerCollapsed: false });
+    if (loaded) push('orbchat:state', { dir, attachSide, closing: false, opening: true, drawerCollapsed: false });
     w.show();
     w.focus();
     // 面板刚亮出来就把光标放进输入框：点球 / 按 ⌥⇧H 之后可以直接打字，

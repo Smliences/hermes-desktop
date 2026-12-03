@@ -974,6 +974,7 @@ api.onState((p) => {
   if (!p) return;
   if (p.side) applySide(p.side);
   if (p.dir) applyDir(p.dir);
+  if (p.attachSide) applyAttachSide(p.attachSide);
   if (p.fontSize) applyFontSize(p.fontSize);
   if (typeof p.closing === 'boolean') {
     document.body.dataset.closing = p.closing ? 'true' : 'false';
@@ -1010,6 +1011,9 @@ function applySide(side) {
 function applyDir(dir) {
   document.body.dataset.dir = dir === 'up' ? 'up' : 'down';
 }
+function applyAttachSide(attach) {
+  document.body.dataset.attach = attach === 'left' ? 'left' : 'right';
+}
 function applyFontSize(fs) {
   const n = Number(fs);
   if (Number.isFinite(n) && n >= 15 && n <= 22) document.body.style.fontSize = `${n}px`;
@@ -1029,6 +1033,7 @@ api.onSync((p) => {
   if (!p) return;
   if (p.side) applySide(p.side);
   if (p.dir) applyDir(p.dir);
+  if (p.attachSide) applyAttachSide(p.attachSide);
   if (p.fontSize) applyFontSize(p.fontSize);
   if (p.theme) S.theme = p.theme;
   if (p.title) S.title = p.title;
@@ -1080,6 +1085,7 @@ function hydrate(messages, running) {
     if (b) {
       applySide(b.side);
       applyDir(b.dir);
+      if (b.attachSide) applyAttachSide(b.attachSide);
       if (b.fontSize) applyFontSize(b.fontSize);
       S.tabId = b.tabId || '';
       S.sessionId = b.sessionId || null;

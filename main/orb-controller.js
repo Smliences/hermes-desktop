@@ -105,14 +105,12 @@ function createOrbController(deps) {
     }
     const chatOpen = !!(orbChat && orbChat.isOpen());
     const hotkeyOnly = !!(orbAccess && orbAccess.prefs().mode === 'hotkey');
-    // 展开成 HUD 输入条时隐藏小球（球变身为输入框）；
-    // 收起后：常驻球模式恢复小球，hotkey / 主窗还在前台时隐去。
+    // 输入条从球身左侧或右侧伸出：展开期间小球始终留在原地作为锚点，
+    // 收起后：常驻球模式保留小球，hotkey / 主窗还在前台时隐去。
     if (orb) {
-      if (chatOpen) {
+      if (!chatOpen && (hotkeyOnly || !orbActive)) {
         if (orb.isVisible()) orb.hide();
-      } else if (!chatOpen && (hotkeyOnly || !orbActive)) {
-        if (orb.isVisible()) orb.hide();
-      } else if (orbActive && !hotkeyOnly && !orb.isVisible()) {
+      } else if ((chatOpen || (orbActive && !hotkeyOnly)) && !orb.isVisible()) {
         orb.show(orbSnapshot());
       }
     }
@@ -466,6 +464,7 @@ function createOrbController(deps) {
     if (orb) orb.setStatus({ ...orbSnapshot(), launching: true });
     launchTimer = setTimeout(() => {
       launchTimer = null;
+      revealBallForChat();
       const ok = oc.open();
       if (!ok) syncOrb();   // 主窗口还没上报 tab：别把球孤零零留在桌面上
     }, 145);
