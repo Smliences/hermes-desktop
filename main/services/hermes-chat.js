@@ -269,11 +269,11 @@ class GatewayTurn {
 
       // ---- 提交回合 ----
       this.channel.activeTurns.set(this.liveId, this);
-      const submitRes = await gw.rpc('prompt.submit', {
-        session_id: this.liveId,
-        text: String(this.opts.query || ''),
-        surface: 'desktop',
-      }, 600000);
+      // canonical host-gateway 要求 submission_id 非空，且 surface 仅允许 'hud' | 'voice-live'（常规桌面端须省略）
+      const submitParams = isHostGateway
+        ? { session_id: this.liveId, text: String(this.opts.query || ''), submission_id: this.turnId }
+        : { session_id: this.liveId, text: String(this.opts.query || ''), surface: 'desktop' };
+      const submitRes = await gw.rpc('prompt.submit', submitParams, 600000);
       if (submitRes && Number.isInteger(submitRes.execution_generation)) {
         this.executionGeneration = submitRes.execution_generation;
         if (tab) tab.executionGeneration = this.executionGeneration;
@@ -320,6 +320,11 @@ class GatewayTurn {
     if (this.finished) return;
     const t = env.type;
     const p = env.payload || {};
+    if (Number.isInteger(env && env.execution_generation)) {
+      this.executionGeneration = env.execution_generation;
+      const tab = this.channel.tabs.get(this.tabId);
+      if (tab) tab.executionGeneration = this.executionGeneration;
+    }
     if (t === 'message.start') {
       const tid = typeof p.turn_id === 'string' ? p.turn_id : '';
       if (tid && this._seenTurnId === tid) return;

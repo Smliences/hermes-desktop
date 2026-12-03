@@ -3135,6 +3135,13 @@ async function run() {
     assert.strictEqual(createCall.params.reasoning, 'none', 'canonical 必须传 reasoning 而非 reasoning_effort');
     assert.strictEqual('reasoning_effort' in createCall.params, false, 'canonical 不得传 reasoning_effort');
 
+    const submitCall = rpcCalls.find((c) => c.method === 'prompt.submit');
+    assert.ok(submitCall, '应调用 prompt.submit');
+    assert.ok(typeof submitCall.params.submission_id === 'string' && submitCall.params.submission_id.length > 0,
+      'canonical prompt.submit 必须携带非空 submission_id');
+    assert.strictEqual('surface' in submitCall.params, false,
+      'canonical prompt.submit 不得传非法的 surface=desktop');
+
     const steerRes = await ch.steer('tab-hg', '改一下');
     assert.strictEqual(steerRes.ok, true);
     const steerCall = rpcCalls.find((c) => c.method === 'session.steer');
