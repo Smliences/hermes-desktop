@@ -20,8 +20,18 @@
 ## 下载与安装
 
 - **macOS (x64)**：前往 [Releases v0.1.0](https://github.com/Smliences/hermes-desktop/releases/tag/v0.1.0) 下载 `Hermes.Desktop.Client-0.1.0.dmg`。
-- **前置依赖**：本机需已安装 `hermes` CLI（自动探测 `~/.local/bin/hermes`、`PATH` 等；未检测到时自动进入 Demo 预览模式）。
 - **Gatekeeper 提示**：当前为本地未签名构建包，首次打开若提示「无法验证开发者」，请前往 **系统设置 → 隐私与安全性** 点击 **仍要打开**。
+
+### 前置依赖：`hermes` CLI
+
+本客户端只是 **Nous Research Hermes Agent**（`hermes` CLI）的桌面端外壳，**安装包不捆绑 CLI 与模型服务**，使用前需确保本机已安装并配置好 `hermes`：
+
+| 项目 | 说明 |
+|---|---|
+| **所需组件** | 本机已安装 `hermes` CLI（支持 `hermes serve` WebSocket 网关，推荐同时具备 `hermes gateway ensure`、`plugins` / `skills` / `kanban` / `rooms` 子命令） |
+| **配置来源** | 直接复用 `~/.hermes/`（及 `~/.hermes/profiles/<name>/`）下的 `config.yaml`、`models.json` 与 `state.db` |
+| **自动探测路径** | 按 `~/.local/bin/hermes` → `/usr/local/bin/hermes` → `/opt/homebrew/bin/hermes` → `~/bin/hermes` → `PATH` 顺序查找 |
+| **无 CLI 降级** | 未检测到 `hermes` 时自动进入 `mock-bridge.js` Demo 模式（仅用于界面预览，无法发起真实对话） |
 
 ---
 
