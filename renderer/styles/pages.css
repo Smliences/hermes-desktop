@@ -519,21 +519,21 @@
 .sb-brand { position: relative; }
 .pf-chip {
   margin-left: auto; flex-shrink: 0;
-  display: inline-flex; align-items: center; gap: 6px;
-  max-width: 132px; height: 28px; padding: 0 8px 0 9px;
-  border: 1px solid var(--line); border-radius: var(--r-md);
-  background: color-mix(in srgb, var(--canvas) 72%, var(--fill-2));
+  display: inline-flex; align-items: center; gap: 5px;
+  max-width: 126px; height: 26px; padding: 0 7px 0 8px;
+  border: 1px solid transparent; border-radius: 8px;
+  background: transparent;
   color: var(--text-2); font: 500 12px/1 var(--sans);
-  box-shadow: 0 1px 1px color-mix(in srgb, var(--n-1000) 4%, transparent);
+  box-shadow: none;
   cursor: pointer; -webkit-app-region: no-drag; z-index: 3;
   transition: background .14s, border-color .14s, color .14s, box-shadow .14s;
 }
 .pf-chip:hover {
-  color: var(--text); border-color: var(--line-2); background: var(--canvas);
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--n-1000) 7%, transparent);
+  color: var(--text); border-color: var(--line); background: var(--nav-active);
+  box-shadow: var(--nav-active-shadow);
 }
 .pf-chip.open, .pf-chip[aria-expanded="true"] {
-  color: var(--text); border-color: var(--accent); background: var(--canvas);
+  color: var(--text); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: var(--nav-active);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 14%, transparent);
 }
 .pf-dot {
@@ -550,8 +550,8 @@
 }
 .pf-chip:hover .pf-caret, .pf-chip.open .pf-caret { opacity: 1; color: var(--text-2); }
 .pf-menu {
-  position: fixed; z-index: 90; width: 232px; max-height: 340px; overflow-y: auto;
-  padding: 6px; border: 1px solid var(--line-2); border-radius: var(--r-lg);
+  position: fixed; z-index: 90; width: 236px; max-height: 340px; overflow-y: auto;
+  padding: 5px; border: 1px solid var(--line-2); border-radius: 12px;
   background: var(--canvas); box-shadow: var(--elev);
   animation: pop-in .12s ease-out;
 }

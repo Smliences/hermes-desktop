@@ -130,11 +130,9 @@ input, textarea { font-family: var(--sans); }
   transition: width .2s var(--ease), opacity .16s var(--ease);
 }
 .ir-logo {
-  width: 26px; height: 26px; border-radius: 7px; margin-bottom: 16px;
-  object-fit: cover; padding: 1.5px;
-  background: var(--n-50);
-  border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--n-1000) 8%, transparent);
+  width: 26px; height: 26px; border-radius: 0; margin-bottom: 16px;
+  object-fit: contain; padding: 0;
+  background: transparent; border: none; box-shadow: none;
 }
 .ir-logo[role="button"] { cursor: pointer; -webkit-app-region: no-drag; transition: opacity .12s; }
 .ir-logo[role="button"]:hover { opacity: .72; }
@@ -200,26 +198,24 @@ body.resizing iframe { pointer-events: none; }
   -webkit-app-region: drag; user-select: none;
 }
 .sb-logo {
-  width: 24px; height: 24px; border-radius: 6px; flex-shrink: 0;
-  object-fit: cover; padding: 1.5px;
-  background: var(--n-50);
-  border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--n-1000) 8%, transparent);
+  width: 26px; height: 26px; border-radius: 0; flex-shrink: 0;
+  object-fit: contain; padding: 0;
+  background: transparent; border: none; box-shadow: none;
+  transition: filter .18s var(--ease);
 }
 [data-theme="dark"] .sb-logo,
 [data-theme="dark"] .ir-logo {
-  background: var(--n-75);
-  border-color: color-mix(in srgb, var(--text) 18%, transparent);
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--n-1000) 45%, transparent);
+  background: transparent; border: none; box-shadow: none;
+  filter: invert(0.92) contrast(1.06);
 }
 .sb-wordmark {
   flex: 0 0 auto; min-width: 0;
-  display: flex; flex-direction: row; align-items: center; gap: 5px;
+  display: flex; flex-direction: row; align-items: center; gap: 6px;
 }
 .sb-brand-name {
   flex-shrink: 0;
-  font-family: var(--serif); font-size: 15.5px; font-weight: 700; line-height: 1.05;
-  letter-spacing: -.02em; color: var(--text);
+  font-family: var(--serif); font-size: 18.5px; font-weight: 700; line-height: 1;
+  letter-spacing: -.028em; color: var(--text);
   white-space: nowrap;
 }
 /* 侧栏右上角三按钮（WB 式：新会话 / 搜索 / 收起） */
@@ -232,13 +228,14 @@ body.resizing iframe { pointer-events: none; }
 .sb-hbtn svg { width: 16px; height: 16px; }
 .sb-hbtn:hover { background: var(--hover); color: var(--text); }
 .sb-collapse:hover { background: var(--hover); color: var(--text); }
-/* AGENT 徽章：对齐 deepseek [HARNESS] 高对比反色小胶囊 */
+/* AGENT 徽章：对齐参考图高对比反色小胶囊 */
 .sb-pill {
   flex: 0 0 auto;
-  font: 700 8.5px/1 var(--mono);
-  letter-spacing: .07em;
-  padding: 2.5px 5px;
-  border-radius: 4px;
+  display: inline-flex; align-items: center;
+  height: 19px; padding: 0 6px;
+  font: 700 9.5px/1 var(--mono);
+  letter-spacing: .075em;
+  border-radius: 4.5px;
   background: var(--text);
   color: var(--canvas);
   white-space: nowrap;

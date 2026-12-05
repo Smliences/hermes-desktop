@@ -272,9 +272,9 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
 .set-nav-item.active { background: var(--blue-soft); color: var(--blue-text); box-shadow: inset 2px 0 0 var(--accent); }
 .set-row { border-bottom-color: var(--line); }
 .set-stepper { background: var(--fill-2); }
-.pf-chip { background: color-mix(in srgb, var(--canvas) 72%, var(--fill-2)); border-color: var(--line); color: var(--text-2); }
-.pf-chip:hover { background: var(--canvas); border-color: var(--line-2); color: var(--text); }
-.pf-chip.open, .pf-chip[aria-expanded="true"] { background: var(--canvas); border-color: var(--accent); color: var(--text); }
+.pf-chip { background: transparent; border-color: transparent; color: var(--text-2); }
+.pf-chip:hover { background: var(--nav-active); border-color: var(--line); color: var(--text); }
+.pf-chip.open, .pf-chip[aria-expanded="true"] { background: var(--nav-active); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--text); }
 .pf-dot { background: var(--green); }
 .pf-dot.muted { background: transparent; border-color: var(--line-2); }
 .pf-menu { background: var(--canvas); border-color: var(--line-2); box-shadow: var(--elev); }
