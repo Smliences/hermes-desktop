@@ -82,10 +82,11 @@
 }
 .kb-btn.primary {
   background: var(--glass-primary-bg); border-color: var(--glass-primary-border);
-  color: var(--on-blue); box-shadow: var(--glass-primary-shadow);
+  color: var(--text); box-shadow: var(--glass-primary-shadow);
 }
 .kb-btn.primary:hover {
-  background: var(--glass-primary-bg-hover); box-shadow: var(--glass-primary-shadow-hover);
+  background: var(--glass-primary-bg-hover); border-color: var(--glass-border-hover);
+  box-shadow: var(--glass-primary-shadow-hover);
   opacity: 1;
 }
 .kb-btn.danger { color: var(--red); border-color: var(--red); }

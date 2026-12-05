@@ -980,12 +980,13 @@
 .grp-btn.primary {
   background: var(--glass-primary-bg);
   border-color: var(--glass-primary-border);
-  color: var(--on-blue);
+  color: var(--text);
   box-shadow: var(--glass-primary-shadow);
 }
 
 .grp-btn.primary:hover {
   background: var(--glass-primary-bg-hover);
+  border-color: var(--glass-border-hover);
   box-shadow: var(--glass-primary-shadow-hover);
   filter: none;
 }

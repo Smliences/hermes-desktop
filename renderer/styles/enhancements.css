@@ -134,8 +134,8 @@
   transition: transform .18s cubic-bezier(.16, 1, .3, 1), background .18s ease, border-color .18s ease, box-shadow .18s ease;
 }
 .ap-btn:hover { background: var(--glass-bg-hover); border-color: var(--glass-border-hover); box-shadow: var(--glass-shadow-hover); transform: translateY(-0.5px); color: var(--text); }
-.ap-allow { background: var(--glass-primary-bg); border-color: var(--glass-primary-border); color: var(--on-blue); box-shadow: var(--glass-primary-shadow); }
-.ap-allow:hover { background: var(--glass-primary-bg-hover); border-color: var(--glass-primary-border); color: var(--on-blue); box-shadow: var(--glass-primary-shadow-hover); }
+.ap-allow { background: var(--glass-primary-bg); border-color: var(--glass-primary-border); color: var(--text); box-shadow: var(--glass-primary-shadow); }
+.ap-allow:hover { background: var(--glass-primary-bg-hover); border-color: var(--glass-border-hover); color: var(--text); box-shadow: var(--glass-primary-shadow-hover); }
 .ap-deny:hover { color: var(--red); border-color: var(--red); }
 .ap-done { font-size: 12px; padding: 5px 10px; border-radius: var(--r-xs); }
 .ap-done.yes { color: var(--green); background: var(--fill-2); }

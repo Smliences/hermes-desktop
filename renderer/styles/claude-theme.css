@@ -98,7 +98,7 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
 .vt.active { color: var(--text); }
 .badge { border-color: var(--line-2); color: var(--text-3); }
 .pp-add {
-  background: var(--glass-primary-bg); color: var(--on-blue);
+  background: var(--glass-primary-bg); color: var(--text);
   border: 1px solid var(--glass-primary-border);
   border-radius: 9999px;
   box-shadow: var(--glass-primary-shadow);
@@ -106,6 +106,7 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
 }
 .pp-add:hover {
   background: var(--glass-primary-bg-hover);
+  border-color: var(--glass-border-hover);
   box-shadow: var(--glass-primary-shadow-hover);
   transform: translateY(-1px);
   opacity: 1;
@@ -113,13 +114,13 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
 /* 组合按钮：主按钮右侧不描边、不圆角，caret 接左侧分隔线，外侧呈液态玻璃胶囊圆角 */
 .pp-add-wrap .pp-add-main { border-right: none; border-radius: 9999px 0 0 9999px; padding-left: 14px; }
 .pp-add-wrap .pp-add-caret {
-  border-left-color: rgba(255, 255, 255, 0.24);
+  border-left-color: var(--glass-border);
   border-radius: 0 9999px 9999px 0;
   padding-right: 10px;
 }
 .pp-save.dirty {
-  background: var(--glass-primary-bg); color: var(--on-blue);
-  border-color: var(--glass-primary-border);
+  background: var(--glass-primary-bg); color: var(--text);
+  border-color: var(--glass-border-hover);
   box-shadow: var(--glass-primary-shadow);
 }
 .pp-save, .set-cancel, .gw-btn, .mk-btn, .pv-btn, .pv-icon, .set-select,
@@ -132,12 +133,13 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
   border-color: var(--line-2); background: var(--canvas); color: var(--text);
 }
 .pp-save.dirty:hover, .mk-btn.primary, .mk-go {
-  background: var(--glass-primary-bg); border-color: var(--glass-primary-border); color: var(--on-blue);
+  background: var(--glass-primary-bg); border-color: var(--glass-primary-border); color: var(--text);
   box-shadow: var(--glass-primary-shadow);
   border-radius: 9999px;
 }
 .mk-btn.primary:hover, .mk-go:hover {
   background: var(--glass-primary-bg-hover);
+  border-color: var(--glass-border-hover);
   box-shadow: var(--glass-primary-shadow-hover);
   transform: translateY(-1px);
   opacity: 1;
