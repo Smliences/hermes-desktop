@@ -250,7 +250,7 @@ function createOrbChat(opts) {
       return { action: 'deny' };
     });
     win.setAlwaysOnTop(true, 'pop-up-menu', 1);
-    try { win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch { /* 非 macOS */ }
+    try { win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true }); } catch { /* 非 macOS */ }
     loaded = false;
     win.webContents.on('did-finish-load', () => {
       loaded = true;
