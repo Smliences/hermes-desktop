@@ -16,25 +16,31 @@
   color: var(--caption); font: 400 11.5px/1.5 var(--sans);
 }
 #kb-board-name { color: var(--text); font-weight: 500; font-size: 13px; }
-.kb-head-meta .kb-field-board .ui-select { height: 24px; min-width: 0; max-width: 210px; }
+.kb-head-meta .kb-field-board .ui-select { height: 28px; min-width: 0; max-width: 210px; }
 .kb-head-meta .kb-field-board .us-trigger {
-  height: 24px; min-height: 24px; padding: 0 7px; gap: 4px;
-  border-color: transparent; background: transparent;
-  color: var(--text); font: 500 13px/1 var(--sans);
+  height: 28px; min-height: 28px; padding: 0 11px; gap: 5px;
+  border-radius: 9999px;
+  border-color: var(--glass-border); background: var(--glass-bg);
+  box-shadow: var(--glass-shadow);
+  color: var(--text); font: 500 12.5px/1 var(--sans);
 }
-.kb-head-meta .kb-field-board .us-trigger:hover { background: var(--fill-2); border-color: var(--line); }
+.kb-head-meta .kb-field-board .us-trigger:hover {
+  background: var(--glass-bg-hover); border-color: var(--glass-border-hover);
+  box-shadow: var(--glass-shadow-hover);
+}
 .kb-head-meta .kb-field-board .us-value.is-placeholder { color: var(--text); font-weight: 500; }
-.kb-head-meta .kb-field-board .us-caret { opacity: .5; }
+.kb-head-meta .kb-field-board .us-caret { opacity: .55; }
 .kb-meta-sep { color: var(--line-2); }
-/* 页头模式标记：只读胶囊，点击进设置。故意做得比正文轻，不抢「看板名 + 概览」那行的层级 */
+/* 页头模式标记：轻雾面微凹胶囊，点击进设置，不抢层级 */
 .kb-mode-chip {
   align-self: center; display: inline-flex; align-items: center;
-  padding: 1px 7px; border: 1px solid var(--line-2); border-radius: 999px;
-  background: var(--fill-2); color: var(--text-3); white-space: nowrap;
+  padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--glass-well-bg); box-shadow: var(--glass-well-shadow);
+  color: var(--text-3); white-space: nowrap;
   font: 400 11px/1.45 var(--sans); cursor: pointer;
-  transition: border-color 120ms ease, color 120ms ease;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
 }
-.kb-mode-chip:hover { border-color: var(--line-2); color: var(--text-2); background: var(--hover); }
+.kb-mode-chip:hover { border-color: var(--glass-border-hover); color: var(--text); background: var(--glass-bg); }
 .kb-mode-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .kb-mode-chip.is-manual { border-color: var(--yellow); color: var(--yellow); }
 .kb-head-actions { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; min-width: 0; }
@@ -112,15 +118,16 @@
 }
 .kb-status-chip {
   --kb-dot: var(--n-400);
-  display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px;
-  border: 1px solid transparent; border-radius: 99px; background: color-mix(in srgb, var(--fill-2) 72%, var(--canvas));
-  color: var(--text-2); font: 400 11px/1 var(--sans); cursor: pointer;
-  transition: background .14s, border-color .14s, color .14s;
+  display: inline-flex; align-items: center; gap: 5px; height: 27px; padding: 0 11px;
+  border: 1px solid transparent; border-radius: 9999px; background: transparent;
+  color: var(--text-2); font: 400 11.5px/1 var(--sans); cursor: pointer;
+  transition: background .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease;
 }
-.kb-status-chip:hover { background: var(--fill-3); color: var(--text); }
+.kb-status-chip:hover { background: var(--glass-well-bg); color: var(--text); }
 .kb-status-chip.on {
-  border-color: color-mix(in srgb, var(--blue) 45%, var(--line-2));
-  background: var(--blue-soft); color: var(--blue); font-weight: 500;
+  border-color: var(--glass-border);
+  background: var(--glass-bg); color: var(--text); font-weight: 600;
+  box-shadow: var(--glass-shadow);
 }
 .kb-status-chip[data-dot="yellow"] { --kb-dot: var(--yellow); }
 .kb-status-chip[data-dot="accent"] { --kb-dot: var(--accent); }
@@ -129,7 +136,7 @@
 .kb-status-chip[data-dot="muted"] { --kb-dot: var(--n-400); }
 .kb-sc-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--kb-dot); flex: 0 0 auto; }
 .kb-sc-num { color: var(--caption); font: 400 10.5px/1 var(--mono); }
-.kb-status-chip.on .kb-sc-num { color: var(--blue); }
+.kb-status-chip.on .kb-sc-num { color: var(--text-2); }
 
 .kb-field { display: inline-flex; align-items: center; gap: 6px; font: 400 11.5px/1 var(--sans); color: var(--caption); }
 .kb-field select {
@@ -137,19 +144,27 @@
   border: 1px solid var(--line-2); border-radius: var(--r-sm);
   background: var(--canvas); color: var(--text); font: 400 12px/1 var(--sans); cursor: pointer;
 }
-.kb-field select:focus-visible, .kb-search-wrap input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.kb-field select:focus-visible { outline: 2px solid var(--glass-focus-border); outline-offset: 1px; }
 .kb-search-wrap { position: relative; flex: 1 1 180px; min-width: 140px; max-width: 260px; }
 .kb-search-ico {
-  position: absolute; left: 9px; top: 50%; transform: translateY(-50%);
+  position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
   color: var(--caption); pointer-events: none;
 }
 .kb-search-wrap input {
-  width: 100%; height: 30px; box-sizing: border-box; padding: 0 24px 0 27px;
-  border: 1px solid var(--line-2); border-radius: var(--r-sm);
-  background: var(--canvas); color: var(--text); font: 400 12px/1 var(--sans);
-  transition: border-color .14s;
+  width: 100%; height: 30px; box-sizing: border-box; padding: 0 26px 0 29px;
+  border: 1px solid var(--line); border-radius: 9999px;
+  background: var(--glass-well-bg); box-shadow: var(--glass-well-shadow);
+  color: var(--text); font: 400 12px/1 var(--sans); outline: none;
+  transition: border-color .16s ease, background .16s ease, box-shadow .18s ease;
 }
-.kb-search-wrap input:hover { border-color: var(--text-3); }
+.kb-search-wrap input:hover { border-color: var(--glass-border-hover); }
+.kb-search-wrap input:focus,
+.kb-search-wrap input:focus-visible {
+  outline: none;
+  background: var(--glass-bg);
+  border-color: var(--glass-focus-border);
+  box-shadow: var(--glass-focus-ring);
+}
 .kb-search-wrap input::placeholder { color: var(--caption); }
 #kb-search-clear {
   position: absolute; right: 4px; top: 5px; width: 20px; height: 20px;

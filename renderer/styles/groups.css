@@ -148,8 +148,9 @@
 .grp-rail-search input:focus,
 .grp-rail-search input:focus-visible {
   outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+  background: var(--glass-bg);
+  border-color: var(--glass-focus-border);
+  box-shadow: var(--glass-focus-ring);
 }
 
 .grp-room-list {
@@ -304,23 +305,24 @@
 .grp-mode-badge {
   font-size: 11px;
   font-weight: 500;
-  color: var(--blue);
-  background: var(--blue-soft);
-  border: 1px solid color-mix(in srgb, var(--blue) 22%, transparent);
+  color: var(--text-2);
+  background: var(--glass-tint);
+  border: 1px solid var(--glass-card-border);
+  box-shadow: var(--glass-card-shadow);
   border-radius: 999px;
-  padding: 1px 8px;
+  padding: 2px 9px;
   flex-shrink: 0;
 }
 
 [data-theme="dark"] .grp-mode-badge {
-  color: var(--accent);
+  color: var(--text-2);
 }
 
 .grp-member-bar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 6px;
 }
 
 .grp-member-chip {
@@ -329,17 +331,21 @@
   gap: 5px;
   font-size: 11.5px;
   color: var(--text-2);
-  background: var(--fill-2);
-  border: 1px solid var(--line);
+  background: var(--glass-tint);
+  border: 1px solid var(--glass-card-border);
+  box-shadow: var(--glass-card-shadow);
   border-radius: 999px;
-  padding: 1px 8px 1px 4px;
+  padding: 2px 9px 2px 4px;
   cursor: pointer;
-  transition: background 0.14s, border-color 0.14s, color 0.14s;
+  transition: background 0.16s, border-color 0.16s, color 0.16s, box-shadow 0.16s, transform 0.16s;
 }
 
 .grp-member-chip:hover {
-  border-color: var(--accent);
+  background: var(--glass-bg-hover);
+  border-color: var(--glass-border-hover);
+  box-shadow: var(--glass-shadow);
   color: var(--text);
+  transform: translateY(-0.5px);
 }
 
 .grp-member-chip.is-working {
@@ -732,8 +738,8 @@
 }
 
 .grp-composer:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: var(--glass-focus-border);
+  box-shadow: var(--glass-focus-ring);
 }
 
 .grp-quick-mentions {

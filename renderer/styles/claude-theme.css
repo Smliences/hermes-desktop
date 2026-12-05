@@ -19,12 +19,13 @@
 #iconrail, .set-nav, .sb-bottom, .set-body, .set-foot, .rail-head {
   border-color: var(--line);
 }
-/* 键盘可达性：全局统一陶土焦点环，WCAG AA 可见焦点 */
-button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible,
+/* 键盘可达性：按钮与卡片保留清晰焦点环，输入框改由下方柔和中性玻璃焦点环承接 */
+button:focus-visible, select:focus-visible,
 [tabindex]:focus-visible, .cat-card:focus-visible, .mk-card:focus-visible,
 #session-list li:focus-visible, .tool-row:focus-visible {
-  outline: 2px solid var(--blue); outline-offset: 2px; border-radius: var(--r-sm);
+  outline: 2px solid var(--glass-focus-border); outline-offset: 2px; border-radius: var(--r-sm);
 }
+input:focus-visible, textarea:focus-visible { outline: none; }
 /* 输入占位符此前过浅，提升到 ≥ 4.5:1 */
 input::placeholder, textarea::placeholder { color: var(--text-3); opacity: 1; }
 ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 16%, transparent); }
@@ -78,7 +79,11 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
   background: var(--glass-well-bg); color: var(--text);
   box-shadow: var(--glass-well-shadow);
 }
-#session-search:focus { background: var(--canvas); box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 16%, transparent); }
+#session-search:focus {
+  background: var(--glass-bg);
+  border-color: var(--glass-focus-border);
+  box-shadow: var(--glass-focus-ring);
+}
 #session-list li.active {
   background: var(--nav-active); color: var(--text);
   box-shadow: var(--nav-active-shadow);
@@ -184,8 +189,10 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
 }
 .pp-input:focus, .set-input:focus, #gw-search:focus, #mk-query:focus,
 .pp-search-wrap input:focus, #pv-path:focus {
-  border-color: var(--blue);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+  outline: none;
+  background: var(--glass-bg);
+  border-color: var(--glass-focus-border);
+  box-shadow: var(--glass-focus-ring);
 }
 .s-rename-input { border-color: var(--blue); background: var(--canvas); color: var(--text); }
 .pp-menu, #chip-menu, #chip-submenu, .set-menu {
@@ -261,9 +268,8 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
   box-shadow: var(--glass-card-shadow);
 }
 #composer:focus-within {
-  border-color: color-mix(in srgb, var(--blue) 45%, var(--line-2));
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--n-1000) 8%, transparent),
-              0 0 0 2px color-mix(in srgb, var(--blue) 12%, transparent);
+  border-color: var(--glass-focus-border);
+  box-shadow: var(--glass-focus-ring);
 }
 .cr-btn { color: var(--text-2); font-size: 12.5px; }
 .cr-btn:hover { background: var(--fill-3); color: var(--text); }
