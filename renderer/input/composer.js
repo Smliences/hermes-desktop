@@ -556,6 +556,32 @@ const newSessionAction = () => {
 $('#btn-new-tab').onclick = newSessionAction;
 $('#btn-new-session').onclick = () => { newSessionAction(); if (window.innerWidth < 1000) setSidebar(false, { persist: false }); };
 const togglePage = (page) => toggleSubpage(page, page.hidden);
+// 统一同步左侧导航与折叠图标栏的选中态，避免各子页单独维护遗漏
+function syncSidebarNavActive() {
+  const pairs = [
+    ['#groups-page', ['#btn-groups', '#btn-groups-ir']],
+    ['#kanban-page', ['#btn-kanban', '#btn-kanban-ir']],
+    ['#plugins-page', ['#btn-plugins2', '#btn-plugins-ir']],
+    ['#skills-page', ['#btn-skills2', '#btn-skills-ir']],
+    ['#gateway-page', ['#btn-gw', '#btn-gw-ir']],
+  ];
+  for (const [pageSel, btnSels] of pairs) {
+    const pg = $(pageSel);
+    const active = Boolean(pg && !pg.hidden);
+    for (const sel of btnSels) {
+      const btn = $(sel);
+      if (btn) btn.classList.toggle('active', active);
+    }
+  }
+}
+if (typeof MutationObserver === 'function') {
+  const navObs = new MutationObserver(syncSidebarNavActive);
+  ['#groups-page', '#kanban-page', '#plugins-page', '#skills-page', '#gateway-page'].forEach((sel) => {
+    const pg = $(sel);
+    if (pg) navObs.observe(pg, { attributes: true, attributeFilter: ['hidden'] });
+  });
+}
+syncSidebarNavActive();
 // 注意：只绑实际存在的元素；$() 命中 null 会在赋值 .onclick 时抛 TypeError，中断后续所有绑定
 $('#btn-plugins2').onclick = () => { setSidebar(true); togglePage($('#plugins-page')); };
 $('#btn-skills2').onclick = () => { setSidebar(true); togglePage($('#skills-page')); };

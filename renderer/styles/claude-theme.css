@@ -43,7 +43,7 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
   color: var(--text);
 }
 .main-ibtn.on { background: var(--blue-soft); color: var(--blue-text); }
-.sb-item.active, .sb-item.on {
+.sb-item.active, .sb-item.on, .ir-btn.active {
   background: var(--nav-active); color: var(--text);
   border-color: var(--nav-active-border);
   box-shadow: var(--nav-active-shadow);
