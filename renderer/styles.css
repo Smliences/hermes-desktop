@@ -75,6 +75,15 @@
   --glass-primary-border: var(--glass-border);
   --glass-primary-shadow: var(--glass-shadow);
   --glass-primary-shadow-hover: var(--glass-shadow-hover);
+  /* L2 柔和玻璃卡片 & L1.5 内凹槽 & 极克制主画布微光（浅色） */
+  --canvas-ambient: radial-gradient(760px 280px at 50% -60px, rgba(0, 122, 255, 0.045), transparent 72%), linear-gradient(180deg, #ffffff 0%, #f8faff 100%);
+  --glass-card-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(247, 249, 253, 0.88) 100%);
+  --glass-card-bg-hover: linear-gradient(180deg, rgba(255, 255, 255, 1) 0%, rgba(248, 250, 255, 0.95) 100%);
+  --glass-card-border: rgba(15, 23, 42, 0.085);
+  --glass-card-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.035), inset 0 1px 0 rgba(255, 255, 255, 1);
+  --glass-card-shadow-hover: 0 8px 20px -4px rgba(15, 23, 42, 0.11), 0 2px 4px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 1);
+  --glass-well-bg: rgba(15, 23, 42, 0.038);
+  --glass-well-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
   --radius: 8px;
   --radius-lg: 12px;
 }
@@ -129,6 +138,15 @@
   --glass-primary-border: var(--glass-border);
   --glass-primary-shadow: var(--glass-shadow);
   --glass-primary-shadow-hover: var(--glass-shadow-hover);
+  /* L2 柔和玻璃卡片 & L1.5 内凹槽 & 极克制主画布微光（深色） */
+  --canvas-ambient: radial-gradient(820px 300px at 50% -70px, rgba(59, 130, 246, 0.065), transparent 72%), linear-gradient(180deg, #1f2129 0%, #1c1e25 100%);
+  --glass-card-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.068) 0%, rgba(255, 255, 255, 0.024) 100%);
+  --glass-card-bg-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.04) 100%);
+  --glass-card-border: rgba(255, 255, 255, 0.10);
+  --glass-card-shadow: 0 3px 12px -2px rgba(0, 0, 0, 0.30), 0 1px 2px rgba(0, 0, 0, 0.20), inset 0 1px 0.5px rgba(255, 255, 255, 0.18), inset 0 -1px 1px rgba(0, 0, 0, 0.24);
+  --glass-card-shadow-hover: 0 9px 22px -4px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.24), inset 0 1px 0.5px rgba(255, 255, 255, 0.26), inset 0 -1px 1px rgba(0, 0, 0, 0.24);
+  --glass-well-bg: rgba(0, 0, 0, 0.20);
+  --glass-well-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -493,21 +511,21 @@ body.resizing iframe { pointer-events: none; }
 .sb-gear svg { width: 16px; height: 16px; }
 .sb-gear:hover { background: var(--nav-hover); color: var(--text); }
 
-/* ══════════ 主区（macOS 12px 圆角内嵌浮卡） ══════════ */
+/* ══════════ 主区（macOS 12px 圆角内嵌浮卡 + 极克制氛围微光底） ══════════ */
 #main {
   flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative;
-  background: var(--canvas);
+  background: var(--canvas-ambient);
   border-radius: 12px;
   border: 1px solid var(--card-border);
   box-shadow: var(--card-shadow);
   overflow: hidden;
 }
-/* 双行顶栏：第一行标题 + 项目/模式 + 右侧工具，第二行简洁蓝底线页签 */
+/* 双行顶栏：透明透出主画布顶部微光，保持一体化呼吸感 */
 #chat-head {
   display: flex; flex-direction: column;
   flex: 0 0 auto; padding: 0 20px;
   border-bottom: 1px solid var(--line);
-  background: var(--canvas);
+  background: transparent;
   -webkit-app-region: drag; user-select: none;
   transition: border-color .16s var(--ease), padding-left .18s var(--ease);
 }
