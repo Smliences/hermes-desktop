@@ -70,6 +70,11 @@
   --glass-pop-shadow: 0 16px 38px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 1);
   --glass-item-hover: rgba(15, 23, 42, 0.055);
   --glass-item-shadow: none;
+  --glass-primary-bg: linear-gradient(180deg, #2190ff 0%, #007aff 100%);
+  --glass-primary-bg-hover: linear-gradient(180deg, #3399ff 0%, #006ee6 100%);
+  --glass-primary-border: rgba(0, 92, 204, 0.32);
+  --glass-primary-shadow: 0 4px 12px -2px rgba(0, 122, 255, 0.34), 0 1px 2px rgba(0, 122, 255, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.38), inset 0 -1px 1px rgba(0, 64, 150, 0.18);
+  --glass-primary-shadow-hover: 0 7px 18px -2px rgba(0, 122, 255, 0.42), 0 2px 4px rgba(0, 122, 255, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.48);
   --radius: 8px;
   --radius-lg: 12px;
 }
@@ -119,6 +124,11 @@
   --glass-pop-shadow: 0 18px 44px rgba(0, 0, 0, 0.54), 0 2px 8px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(0, 0, 0, 0.35);
   --glass-item-hover: rgba(255, 255, 255, 0.09);
   --glass-item-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  --glass-primary-bg: linear-gradient(180deg, rgba(78, 146, 255, 0.96) 0%, rgba(52, 122, 242, 0.92) 100%);
+  --glass-primary-bg-hover: linear-gradient(180deg, rgba(96, 158, 255, 1) 0%, rgba(59, 130, 246, 0.96) 100%);
+  --glass-primary-border: rgba(147, 197, 253, 0.34);
+  --glass-primary-shadow: 0 4px 14px -2px rgba(0, 0, 0, 0.44), 0 2px 8px rgba(59, 130, 246, 0.28), inset 0 1px 0.5px rgba(255, 255, 255, 0.38), inset 0 -1px 1px rgba(0, 0, 0, 0.30);
+  --glass-primary-shadow-hover: 0 8px 20px -2px rgba(0, 0, 0, 0.50), 0 3px 12px rgba(59, 130, 246, 0.36), inset 0 1px 0.5px rgba(255, 255, 255, 0.48);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }

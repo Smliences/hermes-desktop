@@ -98,17 +98,30 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
 .vt.active { color: var(--text); }
 .badge { border-color: var(--line-2); color: var(--text-3); }
 .pp-add {
-  background: var(--blue); color: var(--on-blue);
-  border: 1px solid var(--blue);
+  background: var(--glass-primary-bg); color: var(--on-blue);
+  border: 1px solid var(--glass-primary-border);
+  border-radius: 9999px;
+  box-shadow: var(--glass-primary-shadow);
+  transition: transform .2s cubic-bezier(.16, 1, .3, 1), background .18s ease, border-color .18s ease, box-shadow .2s ease;
 }
-.pp-add:hover { background: color-mix(in srgb, var(--blue) 88%, var(--text)); border-color: color-mix(in srgb, var(--blue) 88%, var(--text)); opacity: 1; }
-/* 组合按钮：主按钮右侧不描边、不圆角，caret 接左侧分隔线，避免出现双边框与中间凹陷 */
-.pp-add-wrap .pp-add-main { border-right: none; border-radius: var(--r-sm) 0 0 var(--r-sm); }
+.pp-add:hover {
+  background: var(--glass-primary-bg-hover);
+  box-shadow: var(--glass-primary-shadow-hover);
+  transform: translateY(-1px);
+  opacity: 1;
+}
+/* 组合按钮：主按钮右侧不描边、不圆角，caret 接左侧分隔线，外侧呈液态玻璃胶囊圆角 */
+.pp-add-wrap .pp-add-main { border-right: none; border-radius: 9999px 0 0 9999px; padding-left: 14px; }
 .pp-add-wrap .pp-add-caret {
-  border-left-color: color-mix(in srgb, var(--canvas) 30%, transparent);
-  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  border-left-color: rgba(255, 255, 255, 0.24);
+  border-radius: 0 9999px 9999px 0;
+  padding-right: 10px;
 }
-.pp-save.dirty { background: var(--blue); color: var(--on-blue); }
+.pp-save.dirty {
+  background: var(--glass-primary-bg); color: var(--on-blue);
+  border-color: var(--glass-primary-border);
+  box-shadow: var(--glass-primary-shadow);
+}
 .pp-save, .set-cancel, .gw-btn, .mk-btn, .pv-btn, .pv-icon, .set-select,
 .set-provider-edit, .set-add-provider, .pf-card-btn {
   border-color: var(--glass-border); background: var(--glass-bg); color: var(--text);
@@ -119,8 +132,15 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
   border-color: var(--line-2); background: var(--canvas); color: var(--text);
 }
 .pp-save.dirty:hover, .mk-btn.primary, .mk-go {
-  background: var(--blue); border-color: var(--blue); color: var(--on-blue);
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--blue) 35%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  background: var(--glass-primary-bg); border-color: var(--glass-primary-border); color: var(--on-blue);
+  box-shadow: var(--glass-primary-shadow);
+  border-radius: 9999px;
+}
+.mk-btn.primary:hover, .mk-go:hover {
+  background: var(--glass-primary-bg-hover);
+  box-shadow: var(--glass-primary-shadow-hover);
+  transform: translateY(-1px);
+  opacity: 1;
 }
 .set-cancel:hover, .gw-btn:hover, .mk-btn:not(.primary):hover, .pv-btn:hover, .pv-icon:hover,
 .set-select:hover, .set-provider-edit:hover, .set-add-provider:hover,
@@ -130,8 +150,14 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
   box-shadow: var(--glass-shadow-hover);
   transform: translateY(-0.5px);
 }
-.set-head .pp-add { background: transparent; color: var(--text); border-color: var(--line-2); }
-.set-head .pp-add:hover { background: var(--fill-2); }
+.set-head .pp-add {
+  background: var(--glass-bg); color: var(--text);
+  border-color: var(--glass-border); box-shadow: var(--glass-shadow);
+}
+.set-head .pp-add:hover {
+  background: var(--glass-bg-hover); border-color: var(--glass-border-hover);
+  box-shadow: var(--glass-shadow-hover);
+}
 .pp-input:focus, .set-input:focus, #gw-search:focus, #mk-query:focus,
 .pp-search-wrap input:focus, #pv-path:focus {
   border-color: var(--blue);

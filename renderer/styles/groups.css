@@ -93,10 +93,11 @@
 .grp-new-btn {
   width: 100%;
   height: 34px;
-  border-radius: var(--r-md);
-  border: 1px solid color-mix(in srgb, var(--blue) 26%, transparent);
-  background: var(--blue-soft);
-  color: var(--blue);
+  border-radius: 9999px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  color: var(--text);
+  box-shadow: var(--glass-shadow);
   font-size: 13px;
   font-weight: 500;
   display: inline-flex;
@@ -104,16 +105,18 @@
   justify-content: center;
   gap: 6px;
   cursor: pointer;
-  transition: background 0.14s, border-color 0.14s;
+  transition: transform .2s cubic-bezier(.16, 1, .3, 1), background .18s ease, border-color .18s ease, box-shadow .2s ease;
 }
 
 .grp-new-btn:hover {
-  background: color-mix(in srgb, var(--blue) 16%, var(--canvas));
-  border-color: color-mix(in srgb, var(--blue) 42%, transparent);
+  background: var(--glass-bg-hover);
+  border-color: var(--glass-border-hover);
+  box-shadow: var(--glass-shadow-hover);
+  transform: translateY(-0.5px);
 }
 
 [data-theme="dark"] .grp-new-btn {
-  color: var(--accent);
+  color: var(--text);
 }
 
 .grp-rail-search {
@@ -951,11 +954,12 @@
 
 .grp-btn {
   height: 30px;
-  padding: 0 12px;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--line-2);
-  background: var(--canvas);
+  padding: 0 13px;
+  border-radius: 9999px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
   color: var(--text);
+  box-shadow: var(--glass-shadow);
   font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
@@ -963,20 +967,27 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
+  transition: transform .2s cubic-bezier(.16, 1, .3, 1), background .18s ease, border-color .18s ease, box-shadow .2s ease;
 }
 
 .grp-btn:hover {
-  background: var(--nav-hover);
+  background: var(--glass-bg-hover);
+  border-color: var(--glass-border-hover);
+  box-shadow: var(--glass-shadow-hover);
+  transform: translateY(-1px);
 }
 
 .grp-btn.primary {
-  background: var(--blue);
-  border-color: var(--blue);
+  background: var(--glass-primary-bg);
+  border-color: var(--glass-primary-border);
   color: var(--on-blue);
+  box-shadow: var(--glass-primary-shadow);
 }
 
 .grp-btn.primary:hover {
-  filter: brightness(0.95);
+  background: var(--glass-primary-bg-hover);
+  box-shadow: var(--glass-primary-shadow-hover);
+  filter: none;
 }
 
 .grp-btn.danger {
