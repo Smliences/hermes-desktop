@@ -206,6 +206,12 @@
   transition: border-color .15s;
 }
 .pp-input:focus { border-color: var(--blue); }
+.pp-detail-val {
+  padding: 8px 12px; border-radius: var(--r-md);
+  border: 1px solid var(--glass-card-border);
+  background: var(--glass-well-bg); box-shadow: var(--glass-well-shadow);
+  color: var(--text); font: 400 12.5px/1.55 var(--mono); word-break: break-all;
+}
 .pp-toggle-row { display: flex; align-items: center; gap: 14px; margin-bottom: 6px; }
 .pp-toggle-main { flex: 1; }
 .pp-toggle-main .pp-toggle-name { font-size: 13.5px; color: var(--text); }
