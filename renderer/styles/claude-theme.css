@@ -34,8 +34,13 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
 /* ── 2. 侧栏：选中态陶土竖条、入口常显、hover 更明确 ── */
 #sidebar, #iconrail { border-right-color: var(--line); }
 .ir-btn, .sb-hbtn, .main-ibtn, .sb-gear, .pp-icon-btn { color: var(--text-3); }
-.ir-btn:hover, .sb-hbtn:hover, .main-ibtn:hover, .sb-gear:hover, .pp-icon-btn:hover,
 .sb-item:hover, .set-nav-item:hover { background: var(--nav-hover); color: var(--text); }
+.ir-btn:hover, .sb-hbtn:hover, .main-ibtn:hover, .sb-gear:hover, .pp-icon-btn:hover {
+  background: var(--glass-bg);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  color: var(--text);
+}
 .main-ibtn.on { background: var(--blue-soft); color: var(--blue-text); }
 .sb-item.active, .sb-item.on {
   background: var(--nav-active); color: var(--text);
@@ -69,10 +74,11 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
 }
 .sb-pill { background: var(--text); color: var(--canvas); font-family: var(--mono); }
 #session-search {
+  border-radius: 9999px;
   background: var(--glass-well-bg); color: var(--text);
   box-shadow: var(--glass-well-shadow);
 }
-#session-search:focus { background: var(--canvas); box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 14%, transparent); }
+#session-search:focus { background: var(--canvas); box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 16%, transparent); }
 #session-list li.active {
   background: var(--nav-active); color: var(--text);
   box-shadow: var(--nav-active-shadow);
@@ -135,7 +141,18 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
   transition: transform .18s cubic-bezier(.16, 1, .3, 1), background .18s ease, border-color .18s ease, box-shadow .18s ease, color .14s ease;
 }
 .set-input, .pp-input {
-  border-color: var(--line-2); background: var(--canvas); color: var(--text);
+  border-color: var(--glass-card-border);
+  background: var(--glass-well-bg);
+  box-shadow: var(--glass-well-shadow);
+  border-radius: 10px;
+  color: var(--text);
+}
+#gw-search, #mk-query, .pp-search-wrap input {
+  border-radius: 9999px;
+  border-color: var(--glass-card-border);
+  background: var(--glass-well-bg);
+  box-shadow: var(--glass-well-shadow);
+  color: var(--text);
 }
 .pp-save.dirty:hover, .mk-btn.primary, .mk-go {
   background: var(--glass-primary-bg); border-color: var(--glass-primary-border); color: var(--text);
