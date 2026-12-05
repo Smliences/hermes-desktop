@@ -56,6 +56,7 @@ contextBridge.exposeInMainWorld('hermesAPI', {
   configProviders: () => ipcRenderer.invoke('hermes-config:providers'),
   configModels: () => ipcRenderer.invoke('hermes-config:models'),
   configModelState: () => ipcRenderer.invoke('hermes-config:model-state'),
+  configModelStateRefresh: () => ipcRenderer.invoke('hermes-config:model-state', { refresh: true }),
   diagnosticsRun: (key) => ipcRenderer.invoke('diagnostics:run', key),
   toolsList: (opts) => ipcRenderer.invoke('tools:list', opts || {}),
   toolsToggle: (name, enabled) => ipcRenderer.invoke('tools:toggle', name, enabled),

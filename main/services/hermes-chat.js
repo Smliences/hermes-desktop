@@ -159,6 +159,7 @@ class GatewayTurn {
       const liveByTab = this.channel.liveByTab;
 
       const prevModel = tab ? (tab.model || '') : '';
+      const prevProvider = tab ? (tab.provider || '') : '';
       const prevReasoning = tab ? (tab.reasoning || '') : '';
       let createdNow = false;
 
@@ -225,25 +226,30 @@ class GatewayTurn {
         tab.executionGeneration = this.executionGeneration;
         if (createdNow) {
           tab.model = this.opts.model || this.model || '';
+          tab.provider = '';
           tab.reasoning = this.opts.reasoning || '';
         }
       }
 
-      // ---- 模型/推理力度切换（活会话内经 slash 命令生效）----
-      if (!createdNow) {
+      // ---- 模型/提供商/推理力度切换（对齐官方 /model <model> --provider <slug>）----
+      {
         const nextModel = this.opts.model || '';
+        const nextProvider = this.opts.provider || '';
         const nextReasoning = this.opts.reasoning || '';
         const normR = (v) => (v && v !== 'default' ? v : '');
-        const modelChanged = !!(nextModel && nextModel !== prevModel);
-        const reasoningChanged = normR(nextReasoning) !== normR(prevReasoning);
+        const modelChanged = !createdNow && !!(nextModel && nextModel !== prevModel);
+        const providerChanged = !!(nextProvider && nextProvider !== (createdNow ? '' : prevProvider));
+        const reasoningChanged = !createdNow && normR(nextReasoning) !== normR(prevReasoning);
         const syncModel = nextModel || this.model || prevModel;
-        if ((modelChanged || reasoningChanged) && syncModel) {
+        const syncProvider = nextProvider || (createdNow ? '' : prevProvider);
+        if ((modelChanged || providerChanged || reasoningChanged) && syncModel) {
           const eff = normR(nextReasoning);
-          const cmd = `/model ${syncModel}${eff ? ` --reasoning ${eff}` : ''}`;
+          const cmd = `/model ${syncModel}${syncProvider ? ` --provider ${syncProvider}` : ''}${eff ? ` --reasoning ${eff}` : ''}`;
           try {
             await gw.rpc('slash.exec', { session_id: this.liveId, command: cmd }, 30000);
             if (tab) {
               tab.model = syncModel;
+              tab.provider = syncProvider;
               tab.reasoning = nextReasoning;
             }
           } catch { /* 切换失败时不写 tab 状态，下轮可重试 */ }

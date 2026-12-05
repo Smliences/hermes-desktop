@@ -554,7 +554,7 @@
   position: fixed; z-index: 1001;
   background: var(--canvas); border: 1px solid var(--line-2);
   box-shadow: var(--elev); border-radius: var(--r-md);
-  min-width: 172px; max-height: 392px; padding: 5px;
+  min-width: 196px; max-width: min(360px, calc(100vw - 16px)); max-height: 392px; padding: 5px;
   display: flex; flex-direction: column; overflow: hidden;
   animation: menu-in .1s ease-out;
 }

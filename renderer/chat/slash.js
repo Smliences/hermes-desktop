@@ -436,13 +436,16 @@ function openChipMenu(anchor, rows, selectedKey, onPick) {
     const src = rows.find((x) => String(x.key) === String(rowEl.dataset.key));
     if (!src || !Array.isArray(src.sub)) return;
     const sub = ensureChipSubmenu();
-    sub.innerHTML = `<div class="wb-menu-list">${src.sub.map((c) => `
-      <div class="wb-menu-row${String(c.key) === String(src.subValue) ? ' selected' : ''}"
+    sub.innerHTML = `<div class="wb-menu-list">${src.sub.map((c) => {
+      const cSel = c.selected === true || String(c.key) === String(src.subSelected !== undefined ? src.subSelected : src.subValue);
+      return `
+      <div class="wb-menu-row${cSel ? ' selected' : ''}"
         data-key="${esc(c.key)}" tabindex="0" role="menuitem">
         <span class="wb-menu-name">${esc(c.name)}</span>
         ${c.tag ? `<span class="wb-menu-tag">${esc(c.tag)}</span>` : ''}
-        <span class="wb-menu-check">${String(c.key) === String(src.subValue) ? '✓' : ''}</span>
-      </div>`).join('')}</div>`;
+        <span class="wb-menu-check">${cSel ? '✓' : ''}</span>
+      </div>`;
+    }).join('')}</div>`;
     sub.hidden = false;
     // 默认贴右；右侧放不下就翻到左侧，再夹进视口
     const r = rowEl.getBoundingClientRect();
