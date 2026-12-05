@@ -174,13 +174,18 @@
 .ui-select[hidden] { display: none; }
 .us-trigger {
   display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0;
-  height: 100%; min-height: 28px; box-sizing: border-box; padding: 0 8px;
-  border: 1px solid var(--line-2); border-radius: var(--r-sm);
-  background: var(--canvas); color: var(--text); text-align: left;
+  height: 100%; min-height: 28px; box-sizing: border-box; padding: 0 9px;
+  border: 1px solid var(--glass-border); border-radius: var(--r-sm);
+  background: var(--glass-bg); color: var(--text); text-align: left;
+  box-shadow: var(--glass-shadow);
   font: 400 12px/1 var(--sans); cursor: pointer; outline: none;
-  transition: border-color .12s, background .12s;
+  transition: border-color .16s ease, background .16s ease, box-shadow .18s ease;
 }
-.us-trigger:hover { border-color: var(--line-2); }
+.us-trigger:hover {
+  border-color: var(--glass-border-hover);
+  background: var(--glass-bg-hover);
+  box-shadow: var(--glass-shadow-hover);
+}
 .us-trigger:focus-visible, .ui-select:focus-within .us-trigger {
   border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft);
 }
@@ -192,8 +197,9 @@
 
 .us-pop {
   position: fixed; z-index: 220; max-height: 272px; overflow-y: auto;
-  padding: 5px; border: 1px solid var(--line-2); border-radius: var(--r-md);
-  background: var(--canvas); color: var(--text); box-shadow: var(--elev);
+  padding: 6px; border: 1px solid var(--glass-pop-border); border-radius: 14px;
+  background: var(--glass-pop-bg); color: var(--text); box-shadow: var(--glass-pop-shadow);
+  backdrop-filter: blur(22px) saturate(180%);
   font: 400 12px/1.5 var(--sans);
 }
 .us-pop[hidden] { display: none; }
@@ -202,10 +208,11 @@
   letter-spacing: .04em; user-select: none;
 }
 .us-opt {
-  display: flex; align-items: center; gap: 8px; padding: 6px 8px;
-  border-radius: var(--r-sm); cursor: pointer; user-select: none;
+  display: flex; align-items: center; gap: 8px; padding: 6.5px 9px;
+  border-radius: 9px; cursor: pointer; user-select: none;
+  transition: background .12s ease, box-shadow .12s ease;
 }
-.us-opt:hover, .us-opt.is-active { background: var(--hover); }
+.us-opt:hover, .us-opt.is-active { background: var(--glass-item-hover); box-shadow: var(--glass-item-shadow); }
 /* 动作行（「＋ 新建项目…」）：不是候选取值，用一条细线与上面的候选分开，
    文字走强调色，悬停时和普通行同一个底色（它就在列表末尾，位置本身就是提示） */
 .us-opt.is-action {
