@@ -634,29 +634,6 @@ body.resizing iframe { pointer-events: none; }
 #main.empty #composer textarea { min-height: 64px; }
 #main.empty #status-strip { margin-top: auto; }
 
-/* 落地页极简快捷入口：仅空会话展示，平时隐藏零占位 */
-.landing-links {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  margin-top: 14px;
-}
-#main.empty .landing-links { display: flex; }
-.landing-links button {
-  height: 28px; padding: 0 11px; border: 1px solid transparent; border-radius: 9999px;
-  background: transparent; color: var(--text-3);
-  font-size: 12px; font-weight: 450; cursor: pointer;
-  transition: color .15s var(--ease), background .16s var(--ease), border-color .16s var(--ease), box-shadow .16s var(--ease);
-}
-.landing-links button:hover {
-  color: var(--text);
-  background: var(--glass-bg);
-  border-color: var(--glass-border);
-  box-shadow: var(--glass-shadow);
-}
-.landing-links button:active { transform: scale(.97); }
-
 /* 落地页：极致简约，只留清爽问候标题与居中悬浮输入卡 */
 .landing { width: 100%; user-select: none; container-type: inline-size; }
 .landing-inner { max-width: 720px; margin: 0 auto; padding: 0 24px 24px; text-align: center; }
