@@ -4,7 +4,7 @@
 
 > Hermes 官方桌面客户端太丑了，于是仿照 DeepSeek 风格写了这个壳子。
 
-连接本机 `hermes` CLI（Nous Research Hermes Agent）的 Electron 桌面客户端。极简暗色 / 明亮双主题，聚焦流畅对话、悬浮球 HUD 速记与多任务工作流。
+连接本机 `hermes` CLI（Nous Research Hermes Agent）的 Electron 桌面客户端。采用 **Apple Liquid Glass 4 级液态玻璃视觉体系**（Dark / Light 双主题）与 macOS 内嵌悬浮画布，聚焦流畅对话、悬浮球 HUD 速记与多任务工作流。
 
 <p align="center">
   <img src="docs/assets/preview-dark.png" alt="Dark Mode Chat" width="100%" />
@@ -51,13 +51,13 @@
 
 | 模块 | 能力 |
 |---|---|
-| **DeepSeek 风格工作区** | 极简 Dark / Light 双主题、可完全收起侧栏、分主题字号/布局统一、无干扰新建会话页 |
-| **流式对话与纠偏** | 块级增量 Markdown、折叠思考与工具步骤、执行中 `⌘Enter` 即刻插话、排队消息上移/编辑 |
-| **导航与命令面板** | `⌘K` 分组模糊搜索（页面 / 会话 / 模型 / Profile / 指令）、`⌥↑/↓` 提示词跳转、滚动位置记忆 |
+| **Liquid Glass 工作区** | macOS 悬浮画布 + 4 级液态玻璃分层（L1 画布 / L1.5 磨砂槽 / L2 浮起玻璃卡与控件 / L3 毛玻璃弹层）、Dark/Light 双主题、无边框 Hermes 品牌标与居中淡雅水印落地页、全局中性玻璃聚焦环 |
+| **流式对话与纠偏** | 块级增量 Markdown、折叠思考与工具步骤、液态玻璃输入台与圆镜发送/停止钮、执行中 `⌘Enter` 即刻插话、排队消息上移/编辑 |
+| **导航与命令面板** | 左侧主导航 / 项目分组 / 会话 / 设置统一悬浮玻璃选中态、`⌘K` 分组模糊搜索、`⌥↑/↓` 提示词跳转、滚动位置记忆 |
 | **桌面悬浮球 & HUD** | `84×84` 瓷釉悬浮球 + 独立迷你聊天窗，支持与主窗口双向切换、独立上下文隔离 |
-| **Hosted Rooms 群聊** | 多成员群聊房间、JSON-RPC 实时桥接、成员级 Profile 与模型配置 |
-| **看板与右侧预览** | Linear 风格任务详情模态框、Markdown / 网页 / PDF / 图片 / 表格实时热预览 |
-| **多 Profile & 缓存** | `userData` 独立隔离切换、宿主机网关复用（免重启）、插件/技能磁盘缓存秒开 |
+| **Hosted Rooms 群聊** | 圆角液态玻璃双栏与抽屉、多成员群聊房间、JSON-RPC 实时桥接、成员级 Profile 与模型配置 |
+| **看板与右侧预览** | 液态玻璃任务卡片与筛选胶囊、Linear 风格任务详情模态框、Markdown / 网页 / PDF / 图片 / 表格实时热预览 |
+| **多 Profile & 插件技能** | `userData` 独立隔离切换、宿主机网关复用（免重启）、插件/技能磁盘缓存秒开与详情页启停 |
 
 ---
 

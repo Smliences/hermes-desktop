@@ -4,7 +4,7 @@
 
 > The official Hermes desktop client was too ugly, so I built this DeepSeek-style shell for it.
 
-An Electron desktop client for the local `hermes` CLI (Nous Research Hermes Agent). Minimal Dark / Light themes, built for fluid streaming chat, floating Orb + HUD quick capture, and multi-task workflows.
+An Electron desktop client for the local `hermes` CLI (Nous Research Hermes Agent). Built with a **4-tier Apple Liquid Glass UI system** (Dark / Light themes) and macOS inset floating canvas for fluid streaming chat, floating Orb + HUD quick capture, and multi-task workflows.
 
 <p align="center">
   <img src="docs/assets/preview-dark.png" alt="Dark Mode Chat" width="100%" />
@@ -51,13 +51,13 @@ This app is a desktop shell around **Nous Research Hermes Agent** (`hermes` CLI)
 
 | Area | Capabilities |
 |---|---|
-| **DeepSeek-Style Workspace** | Minimal Dark / Light themes, fully collapsible sidebar (`0px`), unified typography, distraction-free landing |
-| **Streaming & Steering** | Block-incremental Markdown, collapsible thinking & tool steps, `⌘Enter` mid-turn steer, queue edit & reorder |
-| **Navigation & Palette** | `⌘K` grouped fuzzy palette (Pages / Sessions / Models / Profiles / Slash Commands), `⌥↑/↓` prompt nav, scroll memory |
+| **Liquid Glass Workspace** | macOS inset floating canvas + 4-tier Liquid Glass hierarchy (L1 ambient / L1.5 frosted wells / L2 glass cards & controls / L3 blurred popovers), Dark / Light themes, borderless Hermes brand mark & centered landing watermark, unified neutral glass focus rings |
+| **Streaming & Steering** | Block-incremental Markdown, collapsible thinking & tool steps, Liquid Glass composer with circular lens send/stop buttons, `⌘Enter` mid-turn steer, queue edit & reorder |
+| **Navigation & Palette** | Unified floating glass active states across sidebar nav, project groups, sessions, and settings, `⌘K` grouped fuzzy palette, `⌥↑/↓` prompt nav, scroll memory |
 | **Floating Orb & HUD** | `84×84` ceramic orb + standalone mini chat HUD, bidirectional window toggle, isolated context |
-| **Hosted Rooms** | Multi-member group chat rooms, JSON-RPC bridge, per-member Profile & model configuration |
-| **Kanban & Preview** | Linear-style task detail modal, live file preview for Markdown / Web / PDF / Image / Sheet |
-| **Profiles & Cache** | Isolated `userData` profile switching, host-gateway reuse (no restart), stale-while-revalidate plugin/skill cache |
+| **Hosted Rooms** | Rounded Liquid Glass rails & drawers, multi-member group chat rooms, JSON-RPC bridge, per-member Profile & model configuration |
+| **Kanban & Preview** | Liquid Glass task cards & filter pills, Linear-style task detail modal, live file preview for Markdown / Web / PDF / Image / Sheet |
+| **Profiles & Extensions** | Isolated `userData` profile switching, host-gateway reuse (no restart), stale-while-revalidate plugin/skill cache with detail view & live toggles |
 
 ---
 
