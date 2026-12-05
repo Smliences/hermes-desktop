@@ -340,33 +340,43 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
 }
 #chip-yolo.on:hover { background: var(--glass-bg-hover); color: var(--text); }
 .chip { background: var(--fill-2); color: var(--text-2); }
-/* 空输入=柔和磨砂禁态，有内容=中性高对比实心圆钮 */
+/* 空输入=L1.5 柔和磨砂槽，有内容=通透液态玻璃圆钮（与群聊发送钮同源） */
 .send-btn {
   background: var(--glass-well-bg);
+  border: 1px solid transparent;
   color: var(--text-3);
   border-radius: 9999px;
+  transition: transform .18s var(--ease), background .16s var(--ease), border-color .16s var(--ease), box-shadow .18s var(--ease), color .14s var(--ease);
 }
 .send-btn:hover { background: var(--nav-hover); color: var(--text-2); }
 .send-btn.ready {
-  background: linear-gradient(180deg, #1f2937 0%, #111827 100%);
-  color: #ffffff;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  background: var(--glass-bg);
+  border-color: var(--glass-border-hover);
+  color: var(--text);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(14px) saturate(160%);
 }
 .send-btn.ready:hover {
-  background: linear-gradient(180deg, #273244 0%, #161f2e 100%);
-  color: #ffffff;
+  background: var(--glass-bg-hover);
+  border-color: var(--glass-border-hover);
+  box-shadow: var(--glass-shadow-hover);
+  color: var(--text);
+  transform: translateY(-0.5px);
 }
-[data-theme="dark"] .send-btn.ready {
-  background: linear-gradient(180deg, #f3f4f6 0%, #d8dce4 100%);
-  color: #111827;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+.send-btn.ready:active { transform: scale(.95); }
+.stop-btn {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(14px) saturate(160%);
+  color: var(--text);
+  border-radius: 9999px;
 }
-[data-theme="dark"] .send-btn.ready:hover {
-  background: linear-gradient(180deg, #ffffff 0%, #e5e8ef 100%);
-  color: #111827;
+.stop-btn:hover {
+  background: var(--glass-bg-hover);
+  border-color: var(--glass-border-hover);
+  box-shadow: var(--glass-shadow-hover);
 }
-.send-btn.ready:active { transform: scale(.96); }
-.stop-btn { background: var(--fill-3); color: var(--text-2); }
 #status-strip { color: var(--text-3); }
 #st-model { color: var(--text-2); }
 #st-tps { color: var(--text-3); }
