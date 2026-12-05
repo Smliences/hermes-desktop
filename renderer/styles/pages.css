@@ -338,8 +338,9 @@
 }
 .set-nav-item {
   display: flex; align-items: center; gap: 10px; text-align: left;
-  font-size: 13px; color: var(--text-2); padding: 0 10px; height: 36px; border-radius: var(--r-md);
-  transition: background .12s, color .12s;
+  font-size: 13px; color: var(--text-2); padding: 0 10px; height: 36px; border-radius: 10px;
+  border: 1px solid transparent;
+  transition: background .16s var(--ease), border-color .16s var(--ease), box-shadow .16s var(--ease), color .14s var(--ease);
 }
 .set-nav-item:hover { background: var(--nav-hover); color: var(--text); }
 .set-nav-item.active { background: var(--nav-active); color: var(--text); font-weight: 500; }

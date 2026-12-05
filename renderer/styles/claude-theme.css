@@ -45,8 +45,9 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
 .main-ibtn.on { background: var(--blue-soft); color: var(--blue-text); }
 .sb-item.active, .sb-item.on {
   background: var(--nav-active); color: var(--text);
-  border-color: transparent;
+  border-color: var(--nav-active-border);
   box-shadow: var(--nav-active-shadow);
+  backdrop-filter: blur(14px) saturate(160%);
   font-weight: 500;
 }
 .new-session-btn {
@@ -86,7 +87,9 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
 }
 #session-list li.active {
   background: var(--nav-active); color: var(--text);
+  border-color: var(--nav-active-border);
   box-shadow: var(--nav-active-shadow);
+  backdrop-filter: blur(14px) saturate(160%);
 }
 #session-list li.active .s-title { font-weight: 500; }
 #session-list mark { background: color-mix(in srgb, var(--yellow) 34%, transparent); }
@@ -375,7 +378,14 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
 .plg-switch::before { content: ''; position: absolute; inset: -8px; }
 .set-card.active { border-color: var(--accent); background: var(--blue-soft); }
 .set-provider-dot { background: var(--green); }
-.set-nav-item.active { background: var(--blue-soft); color: var(--blue-text); box-shadow: inset 2px 0 0 var(--accent); }
+.set-nav-item.active {
+  background: var(--nav-active); color: var(--text);
+  border-color: var(--nav-active-border);
+  box-shadow: var(--nav-active-shadow);
+  backdrop-filter: blur(14px) saturate(160%);
+  font-weight: 500;
+}
+.set-nav-item.active .set-nav-ico { color: var(--text); }
 .set-row { border-bottom-color: var(--line); }
 .set-stepper { background: var(--fill-2); }
 /* .pf-chip 液态玻璃样式由 pages.css 统一维护，此处不再覆写背景与边框 */
