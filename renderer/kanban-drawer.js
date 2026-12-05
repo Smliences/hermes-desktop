@@ -206,9 +206,14 @@ async function openKanbanTask(id, silent) {
       return;
     }
     KB.detail = r;
-    KB.estimateBusy = '';
-    KB.decomposeBusy = '';
-    KB.specifyBusy = '';
+    if (!silent) {
+      KB.estimateBusy = '';
+      KB.decomposeBusy = '';
+      KB.specifyBusy = '';
+    }
+    // 静默轮询刷新时若用户正在编辑标题/模型或有确认卡展开，跳过破坏性重绘以免丢失编辑内容
+    const editOpen = !!(body && (body.querySelector('#kbd-edit-form:not([hidden])') || body.querySelector('[data-kb-model-form]') || body.querySelector('.op-confirm')));
+    if (silent && editOpen) return;
     renderKanbanDetail(r);
   } catch (e) {
     if (my !== KB.detailEpoch || KB.detailId !== id) return;
@@ -247,7 +252,8 @@ function kbRunPanel(t, d) {
   const sibs = kbRunSiblings(t);
   const evs = Array.isArray(d && d.events) ? d.events : [];
   const lastStepEv = evs.filter((e) => e && (e.kind === 'step' || e.kind === 'progress')).pop();
-  const nowText = String(t.latest_summary || (lastStepEv && lastStepEv.payload) || '');
+  const fmtPay = (v) => (v == null ? '' : (typeof v === 'string' ? v : JSON.stringify(v)));
+  const nowText = fmtPay(t.latest_summary || (lastStepEv && lastStepEv.payload) || '');
 
   const facts = [
     profile ? `<span>执行者：<b>${esc(profile)}</b></span>` : '<span>调度中</span>',
@@ -256,13 +262,13 @@ function kbRunPanel(t, d) {
   ].filter(Boolean).join('');
 
   const bar = limit > 0
-    ? `<div class="kbd-prog-bar"><i data-kb-run-bar style="width:${pct.toFixed(1)}%"></i></div>` : '';
+    ? `<div class="kbd-prog-bar kb-run-bar"><i data-kb-run-bar style="width:${pct.toFixed(1)}%"></i></div>` : '';
 
   const sibHtml = sibs.length
-    ? `<div class="kbd-prog-sibs"><span>${esc(profile)} 同时还在跑：</span>${sibs.map((s) => `<button type="button" class="kbd-sib" data-kb-task="${esc(s.id)}">${esc(s.title || s.id)} <i>${esc(kbAgo(s.start))}</i></button>`).join('')}</div>`
+    ? `<div class="kbd-prog-sibs"><span>${esc(profile)} 同时还在跑：</span>${sibs.map((s) => `<button type="button" class="kbd-sib" data-kb-task="${esc(s.id)}">${esc(s.title || s.id)} <i>${esc(kbAgo(kbRunStart(s) || s.started_at || s.start))}</i></button>`).join('')}</div>`
     : '';
 
-  return `<div class="kbd-prog${hot}" data-kb-run data-start="${start}" data-limit="${limit}">
+  return `<div class="kbd-prog${hot}" data-kb-run="${start}" data-kb-run-max="${limit}">
     <div class="kbd-prog-head">
       <span class="kbd-prog-pulse" aria-hidden="true"></span>
       <span class="kbd-prog-who">${profile ? `<b>${esc(profile)}</b> 正在后台执行` : '正在后台执行'}</span>
@@ -289,7 +295,7 @@ function kbSyncHeaderBar(t) {
   const moveTargets = curGroup
     ? KB_GROUPS.filter((g) => g.key !== curGroup.key).map((g) => ({
         key: g.key,
-        label: g.title || g.name,
+        label: g.label || g.title || g.name,
         verb: KB_GROUP_STATUS[g.key],
       })).filter((x) => !!x.verb)
     : [];
@@ -419,10 +425,11 @@ function kbRenderFeedTabs(t, d) {
       ? `<div class="kbd-ev-list">${events.slice().reverse().map((e) => {
           const kind = String(e.kind || 'event');
           const label = KB_EVENT_LABELS[kind] || kind;
+          const payText = e.payload == null ? '—' : (typeof e.payload === 'string' ? (e.payload || '—') : JSON.stringify(e.payload));
           return `<div class="kbd-ev-row">
             <span class="kbd-ev-dot" aria-hidden="true"></span>
             <span class="kbd-ev-kind">${esc(label)}</span>
-            <span class="kbd-ev-pay">${esc(e.payload || '—')}</span>
+            <span class="kbd-ev-pay">${esc(payText)}</span>
             <span class="kbd-ev-time" title="${esc(kbFullTime(e.created_at))}">${esc(kbTime(e.created_at))}</span>
           </div>`;
         }).join('')}</div>`
@@ -485,8 +492,8 @@ function kbRenderSidebar(t, d) {
     `<option value="${esc(val)}">${esc(lbl)}</option>`).join('');
 
   const projList = kbProjectOptions();
-  const projObj = t.project_id ? projList.find((p) => p.id === t.project_id || p.slug === t.project_id) : null;
-  const projName = projObj ? (projObj.name || projObj.slug || projObj.id) : (t.project_id || '');
+  const projObj = t.project_id ? projList.find((p) => p.value === t.project_id || p.id === t.project_id || p.slug === t.project_id) : null;
+  const projName = projObj ? (projObj.label || projObj.name || projObj.slug || projObj.value || projObj.id) : (t.project_id || '');
 
   const estView = (KB.estimate && KB.estimate[t.id]) || null;
   const modelEditing = kbModelEditOpen.has(t.id);
@@ -765,11 +772,12 @@ async function kbSaveModelOverride(taskId) {
   const form = $('#kb-drawer-body')?.querySelector('[data-kb-model-form]');
   if (!form) return;
   const getVal = (k) => (form.querySelector(`[data-kb-model-input="${k}"]`)?.value || '').trim();
+  kbModelEditOpen.delete(id);
   const ok = await kbQuickPatchTask(id, {
     model_override: getVal('model_override'),
     provider_override: getVal('provider_override'),
   }, '已更新模型覆盖');
-  if (ok) kbModelEditOpen.delete(id);
+  if (!ok) kbModelEditOpen.add(id);
 }
 
 /** 停掉详情抽屉里的 Worker 日志尾随轮询。 */

@@ -147,7 +147,7 @@ async function catalog(gw) {
   _inflight = (async () => {
     try {
       // 只读、无副作用，不需要 session_id；profile 由主进程的连接身份决定，渲染层无权指定
-      const raw = await gw.rpc('commands.catalog', {}, CATALOG_TIMEOUT_MS);
+      const raw = await gw.rpc('commands.catalog', key ? { profile: key } : {}, CATALOG_TIMEOUT_MS);
       const data = { ok: true, at: Date.now(), ...normalizeCatalog(raw) };
       _cache = { key, at: Date.now(), data };
       log.info('commands', 'catalog', { count: data.commands.length, categories: data.categories.length });
@@ -171,7 +171,8 @@ async function catalog(gw) {
 async function resolveLive(gw, storedId) {
   const hit = _liveByStored.get(storedId);
   if (hit) return hit;
-  const r = await gw.rpc('session.resume', { session_id: storedId }, 30000);
+  const curProf = profile.current();
+  const r = await gw.rpc('session.resume', { session_id: storedId, ...(curProf ? { profile: curProf } : {}) }, 30000);
   const live = String((r && r.session_id) || '');
   if (live) _liveByStored.set(storedId, live);
   return live;

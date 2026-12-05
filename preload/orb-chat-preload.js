@@ -23,7 +23,10 @@ contextBridge.exposeInMainWorld('orbChat', {
   listSessions: () => ipcRenderer.invoke('orbchat:sessions'),
   selectSession: (opts) => ipcRenderer.invoke('orbchat:select-session', opts && typeof opts === 'object' ? opts : {}),
   listModels: () => ipcRenderer.invoke('orbchat:models'),
-  setModel: (model) => ipcRenderer.invoke('orbchat:set-model', { model: String(model == null ? '' : model) }),
+  setModel: (model, provider) => ipcRenderer.invoke('orbchat:set-model', {
+    model: String(model == null ? '' : model),
+    provider: String(provider == null ? '' : provider),
+  }),
   send: (text) => ipcRenderer.invoke('orbchat:send', { text: String(text == null ? '' : text) }),
   abort: () => ipcRenderer.invoke('orbchat:abort'),
   approve: (requestId, choice) => ipcRenderer.invoke('orbchat:approve', { requestId, choice }),

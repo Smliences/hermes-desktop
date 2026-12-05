@@ -14,7 +14,7 @@ let gwData = null;
 function showGateway() {
   const page = $('#gateway-page');
   if (!page) return;
-  if (!page.hidden) { page.hidden = true; return; }
+  if (!page.hidden) { closeGatewayPage(); return; }
   ['#plugins-page', '#skills-page', '#market-page'].forEach((s) => { const p = $(s); if (p) p.hidden = true; });
   try { closeKanbanPage(); } catch {}
   try { closeGroupsPage(); } catch {}
@@ -199,7 +199,7 @@ function gwRunAction(op) {
     const api = window.hermesAPI;
     if (!api || !api.gwAction) { toast('需要在桌面端运行', 2200); return; }
     gwActionBusy = true;
-    const btns = ['#gw-start', '#gw-stop', '#gw-restart'].map((s) => $(s)).filter(Boolean);
+    const btns = Array.from(document.querySelectorAll('#gateway-page [data-act="start"], #gateway-page [data-act="stop"], #gateway-page [data-act="restart"]'));
     btns.forEach((b) => { b.disabled = true; });
     toast(`正在${label} Gateway…`, 2000);
     try {

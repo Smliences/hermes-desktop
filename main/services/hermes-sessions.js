@@ -72,8 +72,9 @@ async function listSessions({ limit = 50, search = '', profileName = '' } = {}) 
   const gw = activeGateway();
   const isCurrentProf = !profileName || profileName === profile.current();
 
+  const curProf = profile.current();
   const gwP = (gw && !search && isCurrentProf)
-    ? gw.rpc('session.list', { limit: cap }, 5000)
+    ? gw.rpc('session.list', { limit: cap, ...(curProf ? { profile: curProf } : {}) }, 5000)
         .then((res) => {
           const raw = Array.isArray(res) ? res : (Array.isArray(res && res.sessions) ? res.sessions : null);
           if (!raw || !raw.length) return [];
@@ -187,7 +188,8 @@ async function loadHistory(sessionId, { limit = 200 } = {}) {
   const gw = activeGateway();
   if (gw && /^[A-Za-z0-9_.:-]{1,128}$/.test(sid)) {
     try {
-      const res = await gw.rpc('session.history', { session_id: sid, limit: cap }, 6000);
+      const curProf = profile.current();
+      const res = await gw.rpc('session.history', { session_id: sid, limit: cap, ...(curProf ? { profile: curProf } : {}) }, 6000);
       const msgs = Array.isArray(res) ? res : (Array.isArray(res && res.messages) ? res.messages : null);
       if (msgs && msgs.length > 0) {
         return msgs.map((r, i) => {
@@ -248,11 +250,15 @@ async function sessionStats(sessionId) {
   const zero = { input_tokens: 0, output_tokens: 0, message_count: 0, last_ts: 0 };
   const id = String(sessionId || '');
   if (!/^[A-Za-z0-9_.:-]{1,128}$/.test(id)) return zero;
+  const cols = await sessionColumns();
+  const lastExpr = cols.has('last_activity_at')
+    ? 'COALESCE(NULLIF(s.last_activity_at,0), NULLIF(s.ended_at,0), s.started_at, 0)'
+    : 'COALESCE(NULLIF(s.ended_at,0), s.started_at, 0)';
   const rows = await sqliteExec(
     `SELECT COALESCE(s.input_tokens,0) AS input_tokens,
             COALESCE(s.output_tokens,0) AS output_tokens,
             COALESCE(s.message_count,0) AS message_count,
-            COALESCE(NULLIF(s.last_activity_at,0), NULLIF(s.ended_at,0), s.started_at, 0) AS last_ts
+            ${lastExpr} AS last_ts
      FROM sessions s WHERE s.id = ${lit(id)} LIMIT 1`
   );
   return rows[0] || zero;
@@ -439,7 +445,8 @@ async function sessionUsage(sessionId) {
   const gw = activeGateway();
   if (gw) {
     try {
-      const res = await gw.rpc('session.usage', { session_id: id }, 4000);
+      const curProf = profile.current();
+      const res = await gw.rpc('session.usage', { session_id: id, ...(curProf ? { profile: curProf } : {}) }, 4000);
       const u = res && (res.usage || res);
       if (u && typeof u === 'object' && (u.input != null || u.input_tokens != null || u.total != null)) {
         const inp = Number(u.input ?? u.input_tokens) || 0;

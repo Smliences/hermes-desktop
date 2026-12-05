@@ -98,6 +98,7 @@ function toggleRail(force) {
   }
   if (!show) {
     rail.hidden = true;
+    if (pvReloadTimer) { clearTimeout(pvReloadTimer); pvReloadTimer = null; }
     if (!kanbanAnyVisible()) kanbanStopPolling();
     if (pvAvailable()) api.previewUnwatch();
     return;
@@ -114,7 +115,10 @@ function pvState(msg, isErr) {
   el.textContent = msg;
   el.classList.toggle('err', !!isErr);
 }
+let pvFrameTimer = null;
+let pvReadSeq = 0;
 function loadFrame(url, srcdoc) {
+  if (pvFrameTimer) { clearTimeout(pvFrameTimer); pvFrameTimer = null; }
   const f = $('#pv-frame');
   // 本地文件保留表单/模态/下载能力（禁止弹窗，对齐 CVE-2026-70608 边界）；
   // 远程页面收紧：只允许 allow-scripts，避免钓鱼式 iframe 导航。
@@ -126,7 +130,7 @@ function loadFrame(url, srcdoc) {
   if (srcdoc) f.setAttribute('srcdoc', srcdoc); else f.removeAttribute('srcdoc');
   // 后台窗口 rAF 会被节流，用定时器保证 file:// 变更一定触发重新导航
   f.src = 'about:blank';
-  setTimeout(() => { f.src = url; }, 24);
+  pvFrameTimer = setTimeout(() => { pvFrameTimer = null; f.src = url; }, 24);
 }
 /** 五个渲染面互斥：只显示当前视图，其余 hidden，避免 iframe 在背后继续跑脚本。 */
 function pvShow(sel) {
@@ -137,14 +141,21 @@ function pvShow(sel) {
 }
 /** 文本类才走 IPC 读原文；同一文件缓存，文件变更时由 reloadPreview 清掉。 */
 async function pvReadText() {
-  if (!pv.filePath || typeof api.previewRead !== 'function') return '';
-  if (pv.textLoadedFor === pv.filePath) return pv.text;
+  if (!pv.filePath || typeof api.previewRead !== 'function') return { ok: true, text: '', stale: false };
+  if (pv.textLoadedFor === pv.filePath) return { ok: true, text: pv.text, stale: false };
+  const seq = ++pvReadSeq;
+  const targetPath = pv.filePath;
   let r;
-  try { r = await api.previewRead(pv.filePath, pv.baseDir || undefined); }
-  catch (err) { pvState('读取失败：' + String((err && err.message) || err), true); return ''; }
-  if (!r || !r.ok) { pvState((r && r.error) || '读取失败', true); return ''; }
-  pv.text = String(r.text || ''); pv.textLoadedFor = pv.filePath;
-  return pv.text;
+  try { r = await api.previewRead(targetPath, pv.baseDir || undefined); }
+  catch (err) {
+    if (seq !== pvReadSeq || pv.filePath !== targetPath) return { ok: false, text: '', stale: true };
+    pvState('读取失败：' + String((err && err.message) || err), true);
+    return { ok: false, text: '', stale: false };
+  }
+  if (seq !== pvReadSeq || pv.filePath !== targetPath) return { ok: false, text: '', stale: true };
+  if (!r || !r.ok) { pvState((r && r.error) || '读取失败', true); return { ok: false, text: '', stale: false }; }
+  pv.text = String(r.text || ''); pv.textLoadedFor = targetPath;
+  return { ok: true, text: pv.text, stale: false };
 }
 /** Markdown 复用聊天流的转义渲染器；其它文本套代码块，带语言标签与复制按钮。 */
 function pvDocHtml(text) {
@@ -229,11 +240,13 @@ async function renderPreviewContent() {
   updatePvTools();
   // 文本视图要读原文；iframe / img 类型完全不碰内容，只给 URL
   if (pv.view === 'source' || pv.view === 'table' || pv.type === 'doc') {
-    const text = await pvReadText();
+    const res = await pvReadText();
+    if (res.stale) return false;
+    const text = res.text;
     if (pv.view === 'source') { pvShow('#pv-raw'); $('#pv-raw').textContent = text || '（无可显示的文本）'; }
     else if (pv.view === 'table') { pvShow('#pv-table'); $('#pv-table').innerHTML = pvTableHtml(text); }
     else { pvShow('#pv-doc'); $('#pv-doc').innerHTML = pvDocHtml(text); }
-    return;
+    return res.ok;
   }
   if (pv.type === 'image') {
     pvShow('#pv-image');
@@ -242,10 +255,11 @@ async function renderPreviewContent() {
     const img = $('#pv-img');
     img.alt = pv.label || '预览图片';
     img.src = pv.url;
-    return;
+    return true;
   }
   pvShow('#pv-frame');
   loadFrame(pv.url, pv.srcdoc);
+  return true;
 }
 async function setPreview(res) {
   if (!res || !res.ok) { pvState((res && res.error) || '加载失败', true); return false; }
@@ -298,6 +312,7 @@ async function loadPreviewInput(raw, baseDirOverride) {
 }
 async function reloadPreview() {
   if (!pv.url) { pvState('请先打开一个文件', true); return; }
+  let ok = true;
   if (/^https?:\/\//i.test(pv.url)) {
     loadFrame(pv.url + (pv.url.includes('?') ? '&' : '?') + '_hermes=' + Date.now(), pv.srcdoc);
   } else {
@@ -306,9 +321,9 @@ async function reloadPreview() {
       const img = $('#pv-img');
       const sep = pv.url.includes('?') ? '&' : '?';
       img.src = pv.url + sep + 't=' + Date.now();
-    } else await renderPreviewContent();
+    } else ok = await renderPreviewContent();
   }
-  pvState('已刷新');
+  if (ok !== false) pvState('已刷新');
 }
 $('#btn-rail-toggle').onclick = () => toggleRail();
 $('#btn-rail-close').onclick = () => toggleRail(false);
@@ -327,8 +342,12 @@ $('#rail-tabs').addEventListener('keydown', (e) => {
 /** 进完整看板前收起 rail：同一份 KB.board 不该并排显示两份，也把 400px 还给 5 列。 */
 function openFullKanban(status) {
   toggleRail(false);
-  if (status !== undefined) KB.status = status;
   showKanban(true);
+  if (status !== undefined && KB.status !== status) {
+    KB.status = status;
+    if (typeof kbSavePrefs === 'function') kbSavePrefs();
+    if (typeof renderKanbanBody === 'function') renderKanbanBody();
+  }
 }
 // 刷新按钮：转起来说明「确实在请求」，否则点了没反馈会让人连点三下
 $('#rkb-refresh').onclick = async () => {
@@ -460,6 +479,9 @@ async function goPvHistory(delta) {
   finally { pvHistory.navigating = false; updatePvNavBtns(); }
 }
 async function clearPreview() {
+  if (pvFrameTimer) { clearTimeout(pvFrameTimer); pvFrameTimer = null; }
+  if (pvReloadTimer) { clearTimeout(pvReloadTimer); pvReloadTimer = null; }
+  pvReadSeq += 1;
   pv.url = ''; pv.filePath = ''; pv.label = ''; pv.kind = ''; pv.type = '';
   pv.ext = ''; pv.srcdoc = ''; pv.text = ''; pv.textLoadedFor = ''; pv.view = ''; pv.imgActual = false;
   $('#pv-path').value = '';

@@ -254,34 +254,46 @@ class GatewayTurn {
         if ((modelChanged || providerChanged || reasoningChanged) && syncModel) {
           const eff = normR(nextReasoning);
           if (isHostGateway) {
-            const payload = { model: syncModel };
-            if (syncProvider) payload.provider = syncProvider;
-            if (eff && eff !== 'none') payload.reasoning = eff;
-            const doMutate = () => gw.rpc('session.mutate', {
+            const doMutate = (operation, payload) => gw.rpc('session.mutate', {
               session_id: this.liveId,
-              request_id: `req_model_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+              request_id: `req_${operation}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
               expected_revision: Number.isInteger(this.revision) ? this.revision : 0,
               expected_generation: Number.isInteger(this.executionGeneration) ? this.executionGeneration : 0,
-              operation: 'model',
+              operation,
               payload,
             }, 30000);
-            try {
+            const runWithRetry = async (operation, payload) => {
               let mr;
               try {
-                mr = await doMutate();
+                mr = await doMutate(operation, payload);
               } catch (err) {
                 const msg = String((err && err.message) || err || '');
                 if (/revision_conflict|stale_generation/i.test(msg)) {
                   const snap = await gw.rpc('session.resume', { session_id: this.liveId, ...(profile.current() ? { profile: profile.current() } : {}) }, 15000);
                   if (Number.isInteger(snap?.revision)) this.revision = snap.revision;
                   if (Number.isInteger(snap?.execution_generation)) this.executionGeneration = snap.execution_generation;
-                  mr = await doMutate();
+                  mr = await doMutate(operation, payload);
                 } else {
                   throw err;
                 }
               }
               if (Number.isInteger(mr?.revision)) this.revision = mr.revision;
               if (Number.isInteger(mr?.execution_generation)) this.executionGeneration = mr.execution_generation;
+              return mr;
+            };
+            try {
+              const onlyResetReasoning = !modelChanged && !providerChanged && reasoningChanged && (!eff || eff === 'none');
+              if (onlyResetReasoning) {
+                await runWithRetry('reasoning', { effort: eff === 'none' ? 'none' : null });
+              } else {
+                const payload = { model: syncModel };
+                if (syncProvider) payload.provider = syncProvider;
+                if (eff && eff !== 'none') payload.reasoning = eff;
+                await runWithRetry('model', payload);
+                if (reasoningChanged && (!eff || eff === 'none')) {
+                  await runWithRetry('reasoning', { effort: eff === 'none' ? 'none' : null }).catch(() => {});
+                }
+              }
               if (tab) {
                 tab.revision = this.revision;
                 tab.executionGeneration = this.executionGeneration;
@@ -1220,7 +1232,7 @@ class ChatChannel {
           gapTab.liveId = '';
         }
         if (gapTab.current && !gapTab.current.finished) {
-          gapTab.current.emit({ type: 'notice', text: '连接恢复期间部分流式事件已过期，下次操作将按会话快照同步' });
+          gapTab.current._emit({ type: 'notice', text: '连接恢复期间部分流式事件已过期，下次操作将按会话快照同步' });
         }
       }
       return;

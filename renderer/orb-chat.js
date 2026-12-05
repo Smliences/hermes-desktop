@@ -622,11 +622,13 @@ function renderSessionPopover(data) {
   }
 }
 
+let modelPopSeq = 0;
 async function toggleModelPopover(force) {
   if (!els.modelPopover) return;
   const open = typeof force === 'boolean' ? force : els.modelPopover.hidden;
   closeAllPopovers();
   if (!open) return;
+  const seq = ++modelPopSeq;
   popoverOpener = els.barInfo;
   bindPopoverNav(els.modelPopover);
   els.modelPopover.hidden = false;
@@ -637,7 +639,7 @@ async function toggleModelPopover(force) {
   els.modelPopover.appendChild(loading);
   try {
     const data = await api.listModels();
-    if (!els.modelPopover || els.modelPopover.hidden) return;
+    if (seq !== modelPopSeq || !els.modelPopover || els.modelPopover.hidden) return;
     els.modelPopover.textContent = '';
     const models = Array.isArray(data && data.models) ? data.models : [];
     const current = (data && data.current) || S.model || '';
@@ -666,17 +668,17 @@ async function toggleModelPopover(force) {
       if (active) btn.appendChild(checkSvg());
       btn.addEventListener('click', async () => {
         closeAllPopovers();
-        const r = await api.setModel(m.key);
+        const r = await api.setModel(m.key, m.provider || '');
         if (r && r.ok === false) { setStatus(r.error || '切换模型失败', true); return; }
         S.model = m.key;
         syncMeta();
-        setStatus('模型 → ' + m.key);
+        setStatus('模型 → ' + (m.provider ? `${m.provider} / ${m.key}` : m.key));
       });
       els.modelPopover.appendChild(btn);
     }
     focusPopoverItem(els.modelPopover);
   } catch {
-    if (els.modelPopover) {
+    if (seq === modelPopSeq && els.modelPopover && !els.modelPopover.hidden) {
       els.modelPopover.textContent = '';
       const err = document.createElement('div');
       err.className = 'oc-pop-empty';
@@ -795,14 +797,37 @@ function onEvent(evt) {
       setStatus('');
       break;
     }
+    case 'interim': {
+      const txt = String(evt.text || '');
+      if (txt) {
+        const last = lastAi();
+        if (last && !last.done) {
+          if (!last.text) last.text = txt;
+          last.done = true;
+        } else {
+          pushItem({ kind: 'ai', text: txt, done: true, ts: Date.now() });
+        }
+        bump();
+      }
+      break;
+    }
     case 'result': {
       const last = lastAi();
+      const failed = evt.exit_code !== 0 && !!evt.error;
       if (last && !last.done) {
-        last.done = true;
-        last.ts = last.ts || Date.now();
         if (!last.text && evt.text) last.text = String(evt.text);
+        if (failed && !last.text) {
+          const idx = S.items.indexOf(last);
+          if (idx >= 0) S.items.splice(idx, 1);
+        } else {
+          last.done = true;
+          last.ts = last.ts || Date.now();
+        }
       } else if (!last && evt.text) {
         pushItem({ kind: 'ai', text: String(evt.text), done: true, ts: Date.now() });
+      }
+      if (failed) {
+        pushItem({ kind: 'error', text: String(evt.error || '请求失败') });
       }
       S.running = false;
       setStatus('');

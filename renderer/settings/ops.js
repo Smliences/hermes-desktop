@@ -108,11 +108,12 @@ async function renderToolsPanel(panel, cat) {
   others = arr(r.otherPlatforms);
   staleNow = !!r.stale;
   draw(r.sections);
-  // 后台刷新完成：重取一次（主进程内存已最新，毫秒返回）并原地重绘
-  subscribeCatalog((p) => {
-    if (!p || p.kind !== 'tools' || !panel.isConnected) return;
+  // 后台刷新完成：重取一次（主进程内存已最新，毫秒返回）并原地重绘（用 alive() 守卫，避免切出分类后误重绘）
+  const unsubTools = subscribeCatalog((p) => {
+    if (!alive()) { try { if (typeof unsubTools === 'function') unsubTools(); } catch {} return; }
+    if (!p || p.kind !== 'tools') return;
     api.toolsList().then((rr) => {
-      if (!rr || !rr.ok || !panel.isConnected) return;
+      if (!rr || !rr.ok || !alive()) return;
       others = arr(rr.otherPlatforms);
       staleNow = !!rr.stale;
       draw(rr.sections);
@@ -796,10 +797,14 @@ async function renderCronPanel(panel, cat) {
     return card;
   }
 
+  let cronBusy = false;
   async function write(fn, okMsg, failMsg) {
     if (!isNativeCLI()) { toast('演示模式不可用', 1800); return false; }
+    if (cronBusy) { toast('已有定时任务操作正在执行，请稍候…', 1800); return false; }
+    cronBusy = true;
     let r;
     try { r = await fn(); } catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
+    finally { cronBusy = false; }
     if (!alive()) return false;
     if (!r || !r.ok) { toast(`${failMsg}：${(r && r.error) || '未知错误'}`, 3400); return false; }
     if (Array.isArray(r.jobs)) { jobs = r.jobs; draw(); }

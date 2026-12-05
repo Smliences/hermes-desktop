@@ -45,7 +45,7 @@ function kbValidateModalField(el) {
   }
   if (el.id === 'kb-b-slug' && KB.modal === 'board') {
     if (!v) return '请填写看板英文标识（slug）';
-    if (!/^[a-z0-9][a-z0-9_-]*$/i.test(v)) return '仅支持字母、数字、- 和 _，且需以字母或数字开头';
+    if (!/^[a-z0-9][a-z0-9_-]*$/.test(v)) return '仅支持小写字母、数字、- 和 _，且需以小写字母或数字开头';
     return '';
   }
   if (el.id === 'kb-p-name' && (KB.modal === 'project' || KB.modal === 'project-rename' || KB.modal === 'project-settings')) {

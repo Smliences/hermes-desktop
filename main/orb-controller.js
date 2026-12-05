@@ -33,6 +33,7 @@ function createOrbController(deps) {
   let orbChat = null;
   let orbAccess = null;      // 全局快捷键 + 偏好（app 级资源，只创建一次；托盘已移除）
   let orbActive = false;     // 主窗口是否已收起（球态），与球是否可见解耦
+  let orbUserHidden = false; // 常驻球模式下用户显式点「隐藏悬浮球」后的抑制标记
   let orbTimer = null;
   let orbChatLastRunning = null;  // 上一次推给小窗的回合态，避免每次 syncOrb 重复推
   let allowNativeMinimize = false;
@@ -112,7 +113,9 @@ function createOrbController(deps) {
         if (orb.isVisible()) orb.hide();
       } else if (!chatOpen && (hotkeyOnly || !orbActive)) {
         if (orb.isVisible()) orb.hide();
-      } else if (orbActive && !hotkeyOnly && !orb.isVisible()) {
+      } else if (!chatOpen && orbUserHidden) {
+        if (orb.isVisible()) orb.hide();
+      } else if (orbActive && !hotkeyOnly && !orbUserHidden && !orb.isVisible()) {
         orb.show(orbSnapshot());
       }
     }
@@ -253,6 +256,7 @@ function createOrbController(deps) {
     }
     const o = ensureOrb();
     orbActive = true;
+    orbUserHidden = false;
     // hotkey 模式：主窗口收起后桌面不常驻球，球随小窗一起出现。
     if (orbAccess && orbAccess.prefs().mode === 'hotkey') o.hide();
     else orb.show(orbSnapshot());
@@ -265,6 +269,7 @@ function createOrbController(deps) {
 
   /** 全局快捷键 / 点球都要先把球亮出来，小窗才有可依附的锚点。 */
   function revealBallForChat() {
+    orbUserHidden = false;
     const o = ensureOrb();
     if (!o.isVisible()) o.show(orbSnapshot());
   }
@@ -272,6 +277,7 @@ function createOrbController(deps) {
   /** 只隐球，不恢复主窗口：always 模式下用户也能把桌面清干净，
    *  全局快捷键随时把球 + 小窗一起叫回来。 */
   function hideOrbBall() {
+    orbUserHidden = true;
     if (launchTimer) { clearTimeout(launchTimer); launchTimer = null; }
     if (orbChat) orbChat.close();
     if (orb) orb.hide();
@@ -281,6 +287,7 @@ function createOrbController(deps) {
   /** 球右键菜单切换常驻 / 快捷键模式：不重建窗口、不碰主窗口几何。 */
   function applyOrbMode(mode) {
     if (mode === 'always' && orbActive) {
+      orbUserHidden = false;
       const o = ensureOrb();
       if (!o.isVisible()) o.show(orbSnapshot());
     }
@@ -356,9 +363,11 @@ function createOrbController(deps) {
     const rows = [];
     const seen = new Set();
     const cliDefault = ms && ms.defaultModel ? String(ms.defaultModel) : '';
+    const cliProvider = ms && ms.provider ? String(ms.provider) : '';
     if (cliDefault) {
-      rows.push({ key: cliDefault, name: cliDefault, tag: 'CLI 默认' });
-      seen.add(cliDefault);
+      rows.push({ key: cliDefault, name: cliDefault, tag: cliProvider ? `CLI 默认 · ${cliProvider}` : 'CLI 默认', provider: cliProvider });
+      seen.add(`${cliProvider}\0${cliDefault}`);
+      if (!cliProvider) seen.add(`\0${cliDefault}`);
     }
     const list = (ms && Array.isArray(ms.models) && ms.models.length) ? ms.models : fallback;
     for (const m of (Array.isArray(list) ? list : [])) {
@@ -410,7 +419,7 @@ function createOrbController(deps) {
         hudPinnedNew = false;
         const tabId = orbCtx.tabId;
         const cfg = loadConfig();
-        ops.submitTurn(tabId, { query: text, sessionId: orbCtx.sessionId || null, model: cfg.model || undefined, reasoning: cfg.reasoning, yolo: !!cfg.yolo, cwd: orbCtx.cwd || undefined });
+        ops.submitTurn(tabId, { query: text, sessionId: orbCtx.sessionId || null, model: cfg.model || undefined, provider: cfg.modelProvider || undefined, reasoning: cfg.reasoning, yolo: !!cfg.yolo, cwd: orbCtx.cwd || undefined });
         // 主窗口只是 hide，渲染层还活着：告诉它补一条用户消息，
         // 否则小窗聊的内容回主窗后「只有回答、没有提问」。
         safeSend('orb:user-message', { tabId, text });
@@ -440,14 +449,15 @@ function createOrbController(deps) {
         return { ok: true };
       },
       onListModels: listOrbModels,
-      onSetModel: (modelKey) => {
+      onSetModel: (modelKey, providerKey) => {
         const m = String(modelKey || '').trim();
+        const p = String(providerKey == null ? '' : providerKey).trim();
         if (!m) return { ok: false, error: '模型为空' };
-        saveConfig({ model: m });
+        saveConfig({ model: m, modelProvider: p });
         if (orbCtx) orbCtx.model = m;
-        safeSend('app:menu-action', { type: 'set-model', model: m });
+        safeSend('app:menu-action', { type: 'set-model', model: m, provider: p });
         if (orbChat && orbChat.isOpen()) orbChat.pushSync();
-        return { ok: true, model: m };
+        return { ok: true, model: m, provider: p };
       },
       // 点球 / Esc / × / 拖球 / 展开都会走 open() 或 close()，统一在这里回推球态，
       // 免得漏掉某条路径让球一直亮着内环。

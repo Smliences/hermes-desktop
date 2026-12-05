@@ -225,9 +225,10 @@ function testServer(name) {
     const r = await exec(['mcp', 'test', name], { timeout: SLOW_TIMEOUT_MS });
     const parsed = parseMcpTest(r.text);
     return {
-      ok: true,
-      name,
       ...parsed,
+      ok: true,
+      connected: !!parsed.ok,
+      name,
       exitFailed: !r.ok,
       error: r.ok ? '' : (r.error || ''),
     };

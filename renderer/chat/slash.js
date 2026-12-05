@@ -199,6 +199,7 @@ async function runSlashCommand(row, argText, typedName) {
 
   // 命令被改写成一轮 prompt：撤掉占位卡，走正常提交（显示命令原文，提交改写后的内容）
   if (res && res.ok && (res.type === 'send' || res.type === 'skill') && res.text) {
+    if (!state.tabs.includes(tab)) return;
     const idx = tab.items.indexOf(item);
     if (idx >= 0) tab.items.splice(idx, 1);
     if (tab.id === state.activeTabId) renderChat();
@@ -258,17 +259,20 @@ function paletteCatalog() {
     });
   }
   // 3. 切换模型
-  const models = typeof modelRows === 'function' ? modelRows() : [];
-  for (const m of models.slice(0, 12)) {
+  const models = typeof modelRows === 'function'
+    ? modelRows(typeof cliModelState !== 'undefined' ? cliModelState : null, null, state.config && state.config.model)
+    : [];
+  for (const m of models.slice(0, 20)) {
     if (!m || !m.key) continue;
-    const isCur = m.key === (state.config && state.config.model);
+    const isCur = m.key === (state.config && state.config.model)
+      && (!m.provider || !state.config || !state.config.modelProvider || m.provider === state.config.modelProvider);
     out.push({
       group: '切换模型',
       cmd: m.name || m.key,
-      desc: isCur ? '当前使用中' : (m.tag || '设为默认模型'),
-      tag: isCur ? '当前' : '模型',
-      kw: `model 模型 ${m.key} ${m.name || ''} ${m.tag || ''}`,
-      run: () => { if (typeof setModel === 'function') setModel(m.key); },
+      desc: isCur ? '当前使用中' : (m.tag || m.provider || '设为默认模型'),
+      tag: isCur ? '当前' : (m.provider || '模型'),
+      kw: `model 模型 ${m.key} ${m.name || ''} ${m.provider || ''} ${m.tag || ''}`,
+      run: () => { if (typeof setModel === 'function') setModel(m.model || m.key, m.provider || ''); },
     });
   }
   // 4. 切换 Profile
@@ -372,6 +376,8 @@ $('#palette-input').addEventListener('keydown', (e) => {
     if (paletteItems.length) paletteSel = (paletteSel - 1 + paletteItems.length) % paletteItems.length;
     renderPalette($('#palette-input').value.trim()); e.preventDefault();
   } else if (e.key === 'Enter') {
+    if (e.isComposing || e.keyCode === 229) return;
+    e.preventDefault();
     const c = paletteItems[paletteSel]; togglePalette(false); c && c.run();
   } else if (e.key === 'Escape') {
     e.preventDefault(); e.stopPropagation(); togglePalette(false);
