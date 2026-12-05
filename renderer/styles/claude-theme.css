@@ -303,52 +303,59 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
   color: var(--text);
 }
 .cr-btn { color: var(--text-2); font-size: 12.5px; border-radius: 9999px; }
-.cr-btn:hover { background: var(--glass-bg); color: var(--text); }
+.cr-btn:hover { background: var(--nav-hover); color: var(--text); }
 .cr-btn.cr-model {
   padding: 0 11px;
-  border: 1px solid var(--glass-border);
-  background: var(--glass-bg);
-  box-shadow: var(--glass-shadow);
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
   color: var(--text);
   font-weight: 500;
+  transition: background .15s var(--ease), color .14s var(--ease);
 }
 .cr-btn.cr-model:hover {
-  background: var(--glass-bg-hover);
-  border-color: var(--glass-border-hover);
-  box-shadow: var(--glass-shadow-hover);
+  background: var(--nav-hover);
+  border-color: transparent;
+  box-shadow: none;
 }
 .cr-pill {
   font-size: 12.5px;
   border-radius: 9999px;
-  background: var(--glass-well-bg);
+  background: transparent;
   border: 1px solid transparent;
-  transition: background .16s var(--ease), border-color .16s var(--ease), box-shadow .16s var(--ease), color .14s var(--ease);
+  box-shadow: none;
+  backdrop-filter: none;
+  transition: background .15s var(--ease), color .14s var(--ease);
 }
 .cr-pill:hover {
-  background: var(--glass-bg);
-  border-color: var(--glass-border);
-  box-shadow: var(--glass-shadow);
+  background: var(--nav-hover);
+  border-color: transparent;
+  box-shadow: none;
   color: var(--text);
 }
 .cr-project .us-trigger {
   font-size: 12.5px;
   border-radius: 9999px;
-  background: var(--glass-well-bg);
+  background: transparent;
   border: 1px solid transparent;
+  box-shadow: none;
+  backdrop-filter: none;
 }
 .cr-project .us-trigger:hover {
-  background: var(--glass-bg);
-  border-color: var(--glass-border);
-  box-shadow: var(--glass-shadow);
+  background: var(--nav-hover);
+  border-color: transparent;
+  box-shadow: none;
   color: var(--text);
 }
 #chip-yolo.on {
   color: var(--text);
-  background: var(--glass-bg);
-  border-color: var(--glass-border);
-  box-shadow: var(--glass-shadow);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  font-weight: 500;
 }
-#chip-yolo.on:hover { background: var(--glass-bg-hover); color: var(--text); }
+#chip-yolo.on:hover { background: var(--nav-hover); color: var(--text); }
 .chip { background: var(--fill-2); color: var(--text-2); }
 /* 空输入=L1.5 柔和磨砂槽，有内容=通透液态玻璃圆钮（与群聊发送钮同源） */
 .send-btn {
