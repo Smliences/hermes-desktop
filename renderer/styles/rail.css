@@ -1,8 +1,11 @@
-/* ══════════ 右侧 rail：预览 | 终端 ══════════ */
+/* ══════════ 右侧 rail：预览 | 看板（独立 12px 圆角浮卡，与 #main 留 8px 分屏缝隙） ══════════ */
 #rail {
   width: var(--rail-w, 400px); flex-shrink: 0; display: flex; flex-direction: column;
-  border-left: 1px solid var(--line); background: var(--sidebar-fill);
   position: relative; /* 左缘调宽手柄的定位基准 */
+  margin-left: 8px;
+  border: 1px solid var(--card-border); border-radius: 12px;
+  background: var(--canvas); box-shadow: var(--card-shadow);
+  overflow: hidden;
 }
 /* 左缘调宽手柄：与左侧栏手柄同套发丝描边语言，默认宽度仍是定版的 400px。
    默认完全透明不抢层级，hover / 键盘焦点 / 拖拽时才亮起陶土细线与中部抓握点。 */

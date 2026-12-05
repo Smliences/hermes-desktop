@@ -25,68 +25,76 @@
     "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
 
-  /* ---- alias: light（DSH 极净浅色主题） ---- */
-  --canvas: #ffffff;      /* 纯净白主画布 */
-  --text: #18181b;        /* 深炭黑正文 */
-  --text-2: #3f3f46;
-  --text-3: #71717a;
-  --caption: #71717a;     /* WCAG AA >= 4.5:1 */
-  --line: #e9eaee;        /* 极细发丝分割线 */
-  --line-2: #d8dbe2;      /* 控件发丝描边 */
-  --hover: #18181b0a;
-  --active: #18181b14;
-  --fill-2: #f2f3f6;
-  --fill-3: #e6e8ee;
-  --blue: #4d6bfe;        /* 品牌蓝强调（4.54:1 with white） */
-  --blue-text: #3b57e8;   /* 文本/链接强调蓝（高对比 AA） */
+  /* ---- alias: light（macOS 原生浮层浅色主题） ---- */
+  --frame-bg: #eceff4;    /* 外层窗口雾灰底托 */
+  --canvas: #ffffff;      /* 纯净白浮卡主画布 */
+  --card-border: rgba(15, 23, 42, 0.08);
+  --card-shadow: 0 4px 20px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --text: #16181d;        /* 深炭黑正文 */
+  --text-2: #4b5263;
+  --text-3: #788092;
+  --caption: #71788a;     /* WCAG AA >= 4.5:1 */
+  --line: rgba(15, 23, 42, 0.07);        /* 极细发丝分割线 */
+  --line-2: rgba(15, 23, 42, 0.12);      /* 控件发丝描边 */
+  --hover: rgba(15, 23, 42, 0.045);
+  --active: rgba(15, 23, 42, 0.08);
+  --fill-2: #f2f4f8;
+  --fill-3: #e5e8f0;
+  --blue: #007aff;        /* Apple 品牌蓝 */
+  --blue-text: #0066d6;   /* 文本/链接强调蓝（高对比 AA） */
   --on-blue: #ffffff;     /* 品牌蓝实底前景色 */
-  --accent: #4d6bfe;      /* 焦点环 / 指示条 / 强调色 */
-  --blue-soft: #eef2ff;   /* 品牌蓝柔底 */
+  --accent: #007aff;      /* 焦点环 / 指示条 / 强调色 */
+  --blue-soft: rgba(0, 122, 255, 0.11);  /* 品牌蓝柔底 */
   --red: #dc2626;
   --red-soft: #fef2f2;
   --green: #16a34a;
   --yellow: #b45309;
-  --sidebar-fill: #f6f7f9;
-  --nav-hover: #eceef3;
-  --nav-active: #e6e8ee;
-  --bubble: #f1f2f5;      /* 用户消息：柔和中性浅灰气泡 */
-  --meta-fg: #71717a;
-  --meta-line: #eff0f4;
-  --elev-sm: 0 1px 2px #09090b08, 0 4px 12px #09090b0a;
-  --elev: 0 2px 6px #09090b0a, 0 12px 32px #09090b14;
+  --sidebar-fill: #eceff4;
+  --nav-hover: rgba(15, 23, 42, 0.055);
+  --nav-active: #ffffff;
+  --nav-active-shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(15, 23, 42, 0.04);
+  --bubble: #f1f3f7;      /* 用户消息：柔和中性浅灰气泡 */
+  --meta-fg: #71788a;
+  --meta-line: rgba(15, 23, 42, 0.06);
+  --elev-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 12px rgba(15, 23, 42, 0.06);
+  --elev: 0 4px 12px rgba(15, 23, 42, 0.08), 0 16px 36px rgba(15, 23, 42, 0.12);
   --radius: 8px;
   --radius-lg: 12px;
 }
 
 [data-theme="dark"] {
-  --canvas: #141416;      /* DSH 深邃哑光炭黑主画布 */
-  --text: #ececef;        /* 温润亮灰白正文 */
-  --text-2: #c8c8ce;
-  --text-3: #8c8c96;
-  --caption: #85858f;     /* >= 4.5:1 */
-  --line: #252529;
-  --line-2: #34343b;
-  --hover: #ffffff0e;
-  --active: #ffffff18;
-  --fill-2: #242428;      /* 输入卡 / 行内代码胶囊面 */
-  --fill-3: #2f2f35;      /* 新会话按钮 / 悬浮面 */
-  --blue: #4d6bfe;        /* 品牌蓝（配合 #ffffff 达 4.54:1） */
-  --blue-text: #7c96ff;   /* 深色画布文本/链接强调蓝（>= 6.5:1） */
+  --frame-bg: #15161b;    /* 深石墨外层底托 */
+  --canvas: #1e2027;      /* 浮起主画布表面 */
+  --card-border: rgba(255, 255, 255, 0.08);
+  --card-shadow: 0 8px 28px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --text: #f1f2f6;        /* 温润亮灰白正文 */
+  --text-2: #bcc0cc;
+  --text-3: #838899;
+  --caption: #828798;     /* >= 4.5:1 */
+  --line: rgba(255, 255, 255, 0.07);
+  --line-2: rgba(255, 255, 255, 0.12);
+  --hover: rgba(255, 255, 255, 0.06);
+  --active: rgba(255, 255, 255, 0.10);
+  --fill-2: #262932;      /* 输入卡 / 行内代码胶囊面 */
+  --fill-3: #303440;      /* 新会话按钮 / 悬浮面 */
+  --blue: #3b82f6;        /* Apple Dark 蓝 */
+  --blue-text: #7cb3ff;   /* 深色画布文本/链接强调蓝（>= 6.5:1） */
   --on-blue: #ffffff;
-  --accent: #5e7bff;
-  --blue-soft: #222a44;
+  --accent: #3b82f6;
+  --blue-soft: rgba(59, 130, 246, 0.18);
   --red: #f87171;
-  --red-soft: #3b1e22;
+  --red-soft: rgba(248, 113, 113, 0.18);
   --green: #4ade80;
   --yellow: #fbbf24;
-  --sidebar-fill: #1e1e21; /* DSH 略亮哑光侧栏，与深主画布形成原生层级 */
-  --nav-hover: #28282d;
-  --nav-active: #2e2e34;  /* DSH 平滑深灰圆角选中态 */
-  --bubble: #26262a;      /* DSH 哑光深灰用户气泡（无蓝偏） */
-  --meta-fg: #8a8a93;
-  --meta-line: #252529;
-  --elev-sm: 0 1px 2px #00000040, 0 4px 14px #00000052;
-  --elev: 0 2px 8px #00000059, 0 14px 36px #00000073;
+  --sidebar-fill: #15161b; /* 融入底托的深石墨侧栏 */
+  --nav-hover: rgba(255, 255, 255, 0.06);
+  --nav-active: rgba(255, 255, 255, 0.10);
+  --nav-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --bubble: #2a2d37;      /* 哑光深灰用户气泡 */
+  --meta-fg: #828798;
+  --meta-line: rgba(255, 255, 255, 0.07);
+  --elev-sm: 0 2px 6px rgba(0, 0, 0, 0.34), 0 6px 16px rgba(0, 0, 0, 0.36);
+  --elev: 0 4px 14px rgba(0, 0, 0, 0.48), 0 18px 40px rgba(0, 0, 0, 0.56);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -101,9 +109,10 @@ button { font-family: var(--sans); cursor: pointer; border: none; background: no
 input, textarea { font-family: var(--sans); }
 ::selection { background: var(--blue-soft); color: var(--text); }
 
-/* 窗框：铺满原生窗口（macOS 自带圆角与阴影，不再内嵌描边框） */
+/* 窗框：macOS 原生浮层底托，四周留 8px 呼吸边距承托内嵌圆角浮卡 */
 #frame {
-  display: flex; background: var(--canvas);
+  display: flex; background: var(--frame-bg);
+  padding: 8px;
   overflow: hidden;
 }
 
@@ -147,15 +156,16 @@ input, textarea { font-family: var(--sans); }
   width: 0; border-right-width: 0; opacity: 0; pointer-events: none;
 }
 
-/* ══════════ 侧栏 ══════════ */
+/* ══════════ 侧栏（融入底托，无硬竖分割线） ══════════ */
 #sidebar {
   width: var(--sb-w, 317px); flex-shrink: 0; display: flex; flex-direction: column;
-  background: var(--sidebar-fill); border-right: 1px solid var(--line);
-  transition: width .2s ease, opacity .16s ease;
+  background: transparent; border-right: none;
+  margin-right: 8px;
+  transition: width .2s ease, opacity .16s ease, margin-right .2s ease;
   overflow: hidden;
   position: relative;
 }
-#sidebar.collapsed { width: 0; border-right-width: 0; opacity: 0; pointer-events: none; }
+#sidebar.collapsed { width: 0; margin-right: 0; border-right-width: 0; opacity: 0; pointer-events: none; }
 /* 启动首帧按偏好恢复 / 隐藏窗口切换，不播放一次宽度动画 */
 #frame.sb-init #iconrail, #frame.sb-init #sidebar,
 #frame.sb-noanim #iconrail, #frame.sb-noanim #sidebar { transition: none !important; }
@@ -173,10 +183,10 @@ input, textarea { font-family: var(--sans); }
 body.resizing { cursor: col-resize; user-select: none; }
 body.resizing #sidebar { transition: none; }
 body.resizing iframe { pointer-events: none; }
-/* WB 式侧栏头：第一行与红绿灯同轴（行高 40，与 #chat-head 对齐） */
+/* WB 式侧栏头：第一行与红绿灯同轴（含 #frame 8px 上边距，高度 34px 精准对齐） */
 .sb-head {
-  height: 40px; flex: 0 0 40px; display: flex; align-items: center;
-  padding: 0 8px 0 74px;
+  height: 34px; flex: 0 0 34px; display: flex; align-items: center;
+  padding: 0 6px 0 68px;
   -webkit-app-region: drag; user-select: none;
 }
 /* 第二行品牌文字：左沿与下面菜单项的图标对齐（.sb-menu 10px + .sb-item 10px）。
@@ -452,9 +462,16 @@ body.resizing iframe { pointer-events: none; }
 .sb-gear svg { width: 16px; height: 16px; }
 .sb-gear:hover { background: var(--nav-hover); color: var(--text); }
 
-/* ══════════ 主区 ══════════ */
-#main { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; background: var(--canvas); }
-/* DSH 双行顶栏：第一行标题 + 项目/模式 + 右侧工具，第二行简洁蓝底线页签 */
+/* ══════════ 主区（macOS 12px 圆角内嵌浮卡） ══════════ */
+#main {
+  flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative;
+  background: var(--canvas);
+  border-radius: 12px;
+  border: 1px solid var(--card-border);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+}
+/* 双行顶栏：第一行标题 + 项目/模式 + 右侧工具，第二行简洁蓝底线页签 */
 #chat-head {
   display: flex; flex-direction: column;
   flex: 0 0 auto; padding: 0 20px;
@@ -463,9 +480,9 @@ body.resizing iframe { pointer-events: none; }
   -webkit-app-region: drag; user-select: none;
   transition: border-color .16s var(--ease), padding-left .18s var(--ease);
 }
-/* 侧栏完全隐藏时，主区顶栏避让 macOS 左上角红绿灯（x: 16~68） */
-#frame:not(.sb-open) #chat-head { padding-left: 78px; }
-#frame:not(.sb-open) #page-lead { left: 78px; }
+/* 侧栏完全隐藏时，主区浮卡顶栏避让 macOS 左上角红绿灯（含 #frame 8px 左边距） */
+#frame:not(.sb-open) #chat-head { padding-left: 72px; }
+#frame:not(.sb-open) #page-lead { left: 72px; }
 #main.empty #chat-head { border-bottom-color: transparent; }
 .head-top {
   display: flex; align-items: center; gap: 10px;

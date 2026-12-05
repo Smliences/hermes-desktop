@@ -11,10 +11,12 @@
 .pp-title, .pp-detail-title, .set-title, .gw-hero-state, .pv-empty-title,
 .md h1, .md h2, .md h3 { font-family: var(--sans); font-weight: 600; letter-spacing: -.01em; }
 .md h1, .md h2, .md h3 { color: var(--text); }
-/* Claude 用发丝描边而非投影分层；浮层保留极轻投影即可 */
-#frame, #main, .subpage { background: var(--canvas); }
-#iconrail, #sidebar, #rail, .set-nav { background: var(--sidebar-fill); }
-#iconrail, #sidebar, .set-nav, .sb-bottom, .set-body, .set-foot, .rail-head {
+/* macOS 原生浮层分层：#frame 承托底托，#main 与 #rail 作为圆角浮卡浮起 */
+#frame { background: var(--frame-bg); }
+#main, .subpage, #rail { background: var(--canvas); }
+#iconrail, #sidebar { background: transparent; }
+.set-nav { background: var(--sidebar-fill); }
+#iconrail, .set-nav, .sb-bottom, .set-body, .set-foot, .rail-head {
   border-color: var(--line);
 }
 /* 键盘可达性：全局统一陶土焦点环，WCAG AA 可见焦点 */
@@ -38,29 +40,35 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
 .sb-item.active, .sb-item.on {
   background: var(--nav-active); color: var(--text);
   border-color: transparent;
+  box-shadow: var(--nav-active-shadow);
   font-weight: 500;
 }
 .new-session-btn {
-  background: var(--fill-3); color: var(--text);
-  border: 1px solid transparent;
+  background: var(--canvas); color: var(--text);
+  border: 1px solid var(--card-border);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
   font-weight: 500;
 }
 .new-session-btn:hover {
-  background: color-mix(in srgb, var(--text) 13%, var(--sidebar-fill));
+  background: var(--canvas);
+  border-color: var(--line-2);
+  box-shadow: var(--elev-sm);
 }
 [data-theme="dark"] .new-session-btn {
-  background: var(--fill-3); color: var(--text);
-  border-color: transparent;
+  background: rgba(255, 255, 255, 0.075); color: var(--text);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 [data-theme="dark"] .new-session-btn:hover {
-  background: color-mix(in srgb, var(--text) 14%, var(--sidebar-fill));
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.12);
 }
 .sb-pill { background: var(--text); color: var(--canvas); font-family: var(--mono); }
 #session-search { background: var(--fill-2); color: var(--text); }
 #session-search:focus { background: var(--canvas); box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 12%, transparent); }
 #session-list li.active {
-  background: color-mix(in srgb, var(--accent) 10%, var(--nav-active)); color: var(--text);
-  box-shadow: inset 2px 0 0 var(--accent);
+  background: var(--nav-active); color: var(--text);
+  box-shadow: var(--nav-active-shadow);
 }
 #session-list li.active .s-title { font-weight: 500; }
 #session-list mark { background: color-mix(in srgb, var(--yellow) 34%, transparent); }
@@ -159,10 +167,12 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
 #composer {
   border-color: var(--line-2); border-radius: var(--r-xl);
   background: var(--canvas);
+  box-shadow: var(--elev-sm);
 }
 [data-theme="dark"] #composer {
   background: var(--fill-2);
   border-color: var(--line-2);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 #composer:focus-within {
   border-color: color-mix(in srgb, var(--blue) 45%, var(--line-2));
