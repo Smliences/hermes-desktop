@@ -4,6 +4,7 @@ const { BrowserWindow, ipcMain, shell, dialog, clipboard } = require('electron')
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const http = require('http');
 
 const { resolveHermesBin } = require('./services/hermes-chat');
 const sessions = require('./services/hermes-sessions');
@@ -60,6 +61,52 @@ function registerIpcHandlers(deps) {
     return fn(...args);
   };
 
+  // 官方模型目录缓存（按 profile 隔离，15s 内复用；支持 refresh 强制穿透后端 1h 缓存）
+  let modelOptionsCache = { profile: '', ts: 0, payload: null };
+  function invalidateModelOptionsCache() {
+    modelOptionsCache = { profile: '', ts: 0, payload: null };
+  }
+  function fetchBackendModelOptions(profileName, refresh) {
+    return new Promise((resolve) => {
+      const info = chat.backendInfo();
+      if (!info || !info.port) return resolve(null);
+      const qs = new URLSearchParams();
+      if (profileName) qs.set('profile', profileName);
+      if (refresh) qs.set('refresh', 'true');
+      const reqPath = `/api/model/options${qs.toString() ? '?' + qs.toString() : ''}`;
+      const headers = { Accept: 'application/json' };
+      if (info.token) headers['X-Hermes-Session-Token'] = info.token;
+      let settled = false;
+      const done = (v) => { if (settled) return; settled = true; clearTimeout(timer); resolve(v); };
+      const req = http.request({ hostname: '127.0.0.1', port: info.port, path: reqPath, method: 'GET', headers }, (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          if (res.statusCode < 200 || res.statusCode >= 300) return done(null);
+          try { done(JSON.parse(Buffer.concat(chunks).toString('utf8'))); } catch { done(null); }
+        });
+      });
+      const timer = setTimeout(() => { try { req.destroy(); } catch {} done(null); }, refresh ? 12000 : 4000);
+      req.on('error', () => done(null));
+      req.end();
+    });
+  }
+  async function loadOfficialModelState(opts) {
+    const refresh = !!(opts && opts.refresh);
+    const local = hermesConfig.modelState();
+    const curProf = profile.current() || 'default';
+    const now = Date.now();
+    if (!refresh && modelOptionsCache.payload && modelOptionsCache.profile === curProf && (now - modelOptionsCache.ts) < 15000) {
+      return hermesConfig.mergeOfficialModelState(local, modelOptionsCache.payload);
+    }
+    const official = await fetchBackendModelOptions(curProf, refresh);
+    if (official && Array.isArray(official.providers) && official.providers.length) {
+      modelOptionsCache = { profile: curProf, ts: Date.now(), payload: official };
+      return hermesConfig.mergeOfficialModelState(local, official);
+    }
+    return local;
+  }
+
   // ---------------- 对话 / 环境 / 回合 ----------------
 
   handle('hermes:env', async () => {
@@ -97,7 +144,7 @@ function registerIpcHandlers(deps) {
         && !orbCtl.isOrbChatOpen();
     };
     chat.submit(tabId, {
-      query: p.query, sessionId: p.sessionId, model: p.model, reasoning: p.reasoning,
+      query: p.query, sessionId: p.sessionId, model: p.model, provider: p.provider, reasoning: p.reasoning,
       yolo: p.yolo, toolsets: p.toolsets, skills: p.skills,
       attachments: p.attachments, image: p.image, cwd: p.cwd,
     }, {
@@ -481,6 +528,7 @@ function registerIpcHandlers(deps) {
       hermesMcp.invalidate();
       hermesMarket.invalidate();
       hermesCommands.invalidate(); // 命令目录按 profile 隔离，切了就作废
+      invalidateModelOptionsCache(); // 模型目录按 profile 隔离，切了就作废
       yamlCfg.rewatch();
       if (!chat.backend || chat.backend.mode !== 'host-gateway') chat.startBackend();
       clearTimeout(warmTimers.plugins); clearTimeout(warmTimers.skills);
@@ -495,11 +543,26 @@ function registerIpcHandlers(deps) {
 
   // ---------------- Hermes CLI 配置 / 工具集 / MCP / Cron / 诊断 ----------------
 
-  handle('hermes-config:providers', () => hermesConfig.listProviders());
-  handle('hermes-config:models', () => hermesConfig.listModels());
-  // 只读：把 CLI config.yaml 的默认模型 / models.json 列表一起交给渲染层。
+  handle('hermes-config:providers', async () => {
+    const ms = await loadOfficialModelState();
+    if (ms && Array.isArray(ms.providers) && ms.providers.length) {
+      return {
+        ok: true,
+        providers: ms.providers.map((p) => ({ id: p.slug, name: p.label || p.slug, slug: p.slug, baseUrl: p.baseUrl || '', authenticated: p.authenticated !== false, modelCount: Array.isArray(p.models) ? p.models.length : 0 })),
+      };
+    }
+    return hermesConfig.listProviders();
+  });
+  handle('hermes-config:models', async () => {
+    const ms = await loadOfficialModelState();
+    if (ms && Array.isArray(ms.models) && ms.models.length) {
+      return { ok: true, models: ms.models };
+    }
+    return hermesConfig.listModels();
+  });
+  // 只读：对齐官方 /api/model/options（已鉴权提供商 + 模型目录），离线/未就绪时自动回退到本地 config.yaml providers + models.json。
   // 桌面端自己的 config.json 由 env.config.model 给出，两者比较出「配置漂移」。
-  handle('hermes-config:model-state', () => hermesConfig.modelState());
+  handle('hermes-config:model-state', (_e, opts) => loadOfficialModelState(opts));
   // 上游思考输出：只读状态 + 受控写入（display.show_reasoning）。
   // 写入是**改 CLI 配置**，只有渲染层二次确认卡的回调会调它；桌面端不自动写。
   handle('hermes-config:reasoning-display', () => hermesConfig.reasoningDisplay());

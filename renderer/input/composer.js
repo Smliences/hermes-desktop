@@ -128,7 +128,8 @@ async function send(text, displayText, targetTab) {
   if (typeof renderSessions === 'function') renderSessions();
   const payload = {
     tabId: tab.id, query: text, sessionId: tab.sessionId || undefined,
-    model: state.config.model || undefined, reasoning: state.config.reasoning,
+    model: state.config.model || undefined, provider: state.config.modelProvider || undefined,
+    reasoning: state.config.reasoning,
     yolo: state.config.yolo || undefined,
     // 项目内新建的页签带着项目根：首轮 session.create 以此为 cwd，CLI 按
     // git 仓库根把会话归属到项目（每轮都传无害，resume 不再使用它）

@@ -362,12 +362,15 @@ function createOrbController(deps) {
     }
     const list = (ms && Array.isArray(ms.models) && ms.models.length) ? ms.models : fallback;
     for (const m of (Array.isArray(list) ? list : [])) {
-      if (!m || !m.model || seen.has(m.model)) continue;
-      seen.add(m.model);
-      rows.push({ key: String(m.model), name: String(m.name || m.model), tag: String(m.provider || '') });
+      if (!m || !m.model) continue;
+      const prov = String(m.provider || '');
+      const uniq = `${prov}\0${m.model}`;
+      if (seen.has(uniq)) continue;
+      seen.add(uniq);
+      rows.push({ key: String(m.model), name: String(m.name || m.model), tag: String(m.providerLabel || prov), provider: prov });
     }
     const cur = String(cfg.model || '');
-    if (cur && !seen.has(cur)) rows.push({ key: cur, name: cur, tag: '当前配置' });
+    if (cur && !rows.some((r) => r.key === cur)) rows.push({ key: cur, name: cur, tag: '当前配置' });
     return { current: cur || cliDefault, models: rows };
   }
 

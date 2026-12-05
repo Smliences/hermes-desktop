@@ -54,8 +54,185 @@ function parseModelBlock(text) {
 }
 
 /**
- * 模型状态快照（纯只读，零子进程）：CLI 默认模型来自 config.yaml，
- * 已配置模型来自 models.json。桌面端 userData/config.json 不在这里读，
+ * 只读解析 config.yaml 顶层 `providers:` 块，提取每个自定义 provider 的
+ * slug / label / baseUrl / models（支持 `- id: xxx` 与 `- xxx` 两种列表项）。
+ */
+function parseProvidersBlock(text) {
+  const providers = [];
+  let inBlock = false;
+  let cur = null;
+  let inModels = false;
+  let modelsIndent = -1;
+  for (const raw of String(text == null ? '' : text).split(/\r?\n/)) {
+    if (/^providers\s*:\s*(?:#.*)?$/.test(raw)) { inBlock = true; cur = null; inModels = false; continue; }
+    if (inBlock && /^\S/.test(raw)) { inBlock = false; cur = null; inModels = false; continue; }
+    if (!inBlock) continue;
+    const line = raw.replace(/\t/g, '  ');
+    if (!line.trim() || /^\s*#/.test(line)) continue;
+    const indent = line.match(/^(\s*)/)[1].length;
+    // 2 格缩进：<slug>:
+    const provMatch = indent === 2 ? line.match(/^  ([A-Za-z0-9._-]+)\s*:\s*(?:#.*)?$/) : null;
+    if (provMatch) {
+      cur = { slug: provMatch[1], label: provMatch[1], baseUrl: '', authenticated: true, models: [] };
+      providers.push(cur);
+      inModels = false;
+      modelsIndent = -1;
+      continue;
+    }
+    if (!cur) continue;
+    if (inModels && indent <= modelsIndent && !/^\s*-\s/.test(line)) {
+      inModels = false;
+    }
+    if (!inModels) {
+      let m = line.match(/^\s{4}name\s*:\s*(.+)$/);
+      if (m) { const v = scalar(m[1]); if (v) cur.label = v; continue; }
+      m = line.match(/^\s{4}(?:api|base_url)\s*:\s*(.+)$/);
+      if (m) { const v = scalar(m[1]); if (v) cur.baseUrl = v; continue; }
+      m = line.match(/^\s{4}models\s*:\s*(.*)$/);
+      if (m) {
+        const rest = m[1].replace(/\s+#.*$/, '').trim();
+        if (rest.startsWith('[') && rest.endsWith(']')) {
+          const items = rest.slice(1, -1).split(',').map((s) => scalar(s)).filter(Boolean);
+          for (const id of items) {
+            if (!cur.models.includes(id)) cur.models.push(id);
+          }
+          inModels = false;
+        } else {
+          inModels = true;
+          modelsIndent = indent;
+        }
+        continue;
+      }
+      continue;
+    }
+    // models 列表内：`- id: xxx` 或 `- xxx`
+    let item = line.match(/^\s*-\s+id\s*:\s*(.+)$/);
+    if (item) {
+      const id = scalar(item[1]);
+      if (id && !cur.models.includes(id)) cur.models.push(id);
+      continue;
+    }
+    item = line.match(/^\s*-\s+([^:#\s][^#]*?)\s*(?:#.*)?$/);
+    if (item) {
+      const rawVal = item[1].trim();
+      if (!/^[A-Za-z0-9_]+\s*:/.test(rawVal)) {
+        const id = scalar(rawVal);
+        if (id && !cur.models.includes(id)) cur.models.push(id);
+      }
+    }
+  }
+  return providers;
+}
+
+function orderProvidersOfficial(providers, currentProvider) {
+  const cur = String(currentProvider || '');
+  const withModels = [];
+  const withoutModels = [];
+  for (const p of providers) {
+    if (!p || !p.slug) continue;
+    if (Array.isArray(p.models) && p.models.length > 0) withModels.push(p);
+    else withoutModels.push(p);
+  }
+  if (cur) {
+    const idx = withModels.findIndex((p) => p.slug === cur);
+    if (idx > 0) {
+      const [hit] = withModels.splice(idx, 1);
+      withModels.unshift(hit);
+    }
+  }
+  return [...withModels, ...withoutModels];
+}
+
+function flattenProvidersToModels(providers) {
+  const out = [];
+  const seen = new Set();
+  for (const p of providers) {
+    if (!p || !p.slug) continue;
+    for (const rawM of (Array.isArray(p.models) ? p.models : [])) {
+      const m = typeof rawM === 'string' ? rawM : String((rawM && (rawM.id || rawM.model || rawM.name)) || '');
+      if (!m) continue;
+      const key = `${p.slug}\0${m}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({
+        id: `${p.slug}:${m}`,
+        name: m,
+        provider: p.slug,
+        providerLabel: p.label || p.slug,
+        model: m,
+        baseUrl: p.baseUrl || '',
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * 合并官方 `GET /api/model/options`（或 JSON-RPC `model.options`）与本地快照。
+ * 对齐官方 ModelPickerDialog：只保留已鉴权/已配置提供商，有模型的置顶，当前提供商优先。
+ */
+function mergeOfficialModelState(localState, officialPayload) {
+  const base = localState && typeof localState === 'object' ? localState : {};
+  const raw = officialPayload && typeof officialPayload === 'object' ? officialPayload : {};
+  const defaultModel = String(raw.model || raw.current_model || base.defaultModel || '');
+  const provider = String(raw.provider || raw.current_provider || base.provider || '');
+  const baseUrl = String(raw.base_url || raw.current_base_url || base.baseUrl || '');
+
+  const provMap = new Map();
+  const upsert = (slug, label, authenticated, url, models) => {
+    if (!slug) return;
+    let entry = provMap.get(slug);
+    if (!entry) {
+      entry = { slug, label: label || slug, authenticated: authenticated !== false, baseUrl: url || '', models: [] };
+      provMap.set(slug, entry);
+    } else {
+      if (label && entry.label === entry.slug) entry.label = label;
+      if (url && !entry.baseUrl) entry.baseUrl = url;
+      if (authenticated === true) entry.authenticated = true;
+    }
+    for (const rawM of (Array.isArray(models) ? models : [])) {
+      const id = typeof rawM === 'string' ? rawM : String((rawM && (rawM.id || rawM.model || rawM.name)) || '');
+      if (id && !entry.models.includes(id)) entry.models.push(id);
+    }
+  };
+
+  const offProvs = Array.isArray(raw.providers) ? raw.providers : [];
+  for (const p of offProvs) {
+    if (!p || typeof p !== 'object' || !p.slug) continue;
+    // 默认仅收录已配置/已鉴权或确实携带模型的提供商（避免几十个 0 模型的未配置提供商淹没下拉）
+    const pModels = Array.isArray(p.models) ? p.models : [];
+    if (p.authenticated === false && !pModels.length) continue;
+    upsert(String(p.slug), String(p.label || p.name || p.slug), p.authenticated !== false, String(p.base_url || p.baseUrl || ''), pModels);
+  }
+  // 补齐当前生效模型（防止自定义/临时模型不在预设列表中）
+  if (provider && defaultModel) {
+    upsert(provider, provider, true, baseUrl, [defaultModel]);
+  }
+  // 若官方接口未返回 providers，则回退到本地解析的 providers
+  if (provMap.size === 0 && Array.isArray(base.providers)) {
+    for (const p of base.providers) {
+      upsert(p.slug, p.label, p.authenticated, p.baseUrl, p.models);
+    }
+  }
+
+  const providers = orderProvidersOfficial(Array.from(provMap.values()), provider);
+  const models = flattenProvidersToModels(providers);
+  return {
+    ...base,
+    ok: !!(defaultModel || models.length || providers.length),
+    defaultModel,
+    provider,
+    baseUrl,
+    providers,
+    models,
+    inModelsList: !!defaultModel && models.some((m) => m.model === defaultModel),
+    source: offProvs.length ? 'gateway' : (base.source || 'local'),
+  };
+}
+
+/**
+ * 模型状态快照（纯只读，零子进程）：CLI 默认模型与 providers 来自 config.yaml，
+ * 已配置模型补充自 models.json。桌面端 userData/config.json 不在这里读，
  * 由渲染层拿 env.config.model 自行比较，避免服务层耦合 Electron userData。
  */
 function modelState() {
@@ -64,22 +241,50 @@ function modelState() {
   let text;
   try { text = fs.readFileSync(configPath, 'utf8'); }
   catch (err) {
-    return { ok: false, defaultModel: '', provider: '', models: [], inModelsList: false,
-      configPath, modelsPath, error: 'config.yaml 不可读：' + String((err && err.message) || err) };
+    return { ok: false, defaultModel: '', provider: '', baseUrl: '', providers: [], models: [], inModelsList: false,
+      configPath, modelsPath, source: 'local', error: 'config.yaml 不可读：' + String((err && err.message) || err) };
   }
   const parsed = parseModelBlock(text);
+  const yamlProviders = parseProvidersBlock(text);
   const rawModels = readJson(modelsPath);
-  const models = (Array.isArray(rawModels) ? rawModels : [])
+  const jsonModels = (Array.isArray(rawModels) ? rawModels : [])
     .filter((m) => m && typeof m === 'object' && typeof m.model === 'string' && m.model)
-    .map((m) => ({ id: m.id, name: m.name || m.model, provider: m.provider || '', model: m.model }));
+    .map((m) => ({ id: m.id, name: m.name || m.model, provider: m.provider || '', model: m.model, baseUrl: m.baseUrl || '' }));
+
+  // 合并 config.yaml providers 与 models.json（config.yaml 优先）
+  const provMap = new Map();
+  for (const p of yamlProviders) {
+    provMap.set(p.slug, { ...p, models: [...p.models] });
+  }
+  for (const m of jsonModels) {
+    const slug = m.provider || 'default';
+    let entry = provMap.get(slug);
+    if (!entry) {
+      entry = { slug, label: slug, baseUrl: m.baseUrl || '', authenticated: true, models: [] };
+      provMap.set(slug, entry);
+    }
+    if (!entry.models.includes(m.model)) entry.models.push(m.model);
+  }
+  if (parsed.provider && parsed.defaultModel) {
+    let entry = provMap.get(parsed.provider);
+    if (!entry) {
+      entry = { slug: parsed.provider, label: parsed.provider, baseUrl: parsed.baseUrl || '', authenticated: true, models: [] };
+      provMap.set(parsed.provider, entry);
+    }
+    if (!entry.models.includes(parsed.defaultModel)) entry.models.unshift(parsed.defaultModel);
+  }
+
+  const providers = orderProvidersOfficial(Array.from(provMap.values()), parsed.provider);
+  const models = flattenProvidersToModels(providers);
   return {
-    ok: !!parsed.defaultModel,
+    ok: !!(parsed.defaultModel || models.length),
     defaultModel: parsed.defaultModel,
     provider: parsed.provider,
     baseUrl: parsed.baseUrl,
+    providers,
     models,
     inModelsList: !!parsed.defaultModel && models.some((m) => m.model === parsed.defaultModel),
-    configPath, modelsPath,
+    configPath, modelsPath, source: 'local',
   };
 }
 
@@ -240,7 +445,8 @@ async function setKanbanSwitch(key, on) {
 }
 
 module.exports = {
-  listProviders, listModels, configPaths, hermesHome, parseModelBlock, modelState,
+  listProviders, listModels, configPaths, hermesHome, parseModelBlock, parseProvidersBlock,
+  mergeOfficialModelState, modelState,
   parseKanbanSwitches, kanbanSwitches, setKanbanSwitch, KANBAN_BOOL_KEYS,
   reasoningDisplay, parseReasoningDisplay, setReasoningDisplay,
 };

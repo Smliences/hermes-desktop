@@ -428,6 +428,55 @@ async function run() {
       assert.strictEqual(r.models[0].model, 'test-model');
     } finally { fs.unlinkSync(p); }
   });
+  await t('parseProvidersBlock 解析 config.yaml providers 下的对象与裸字符串模型', () => {
+    const yaml = [
+      'model:',
+      '  provider: blue',
+      '  default: deepseek-v4.1-flash',
+      'providers:',
+      '  apigoto:',
+      '    api: https://api.apigoto.com/v1',
+      '    models:',
+      '      - id: deepseek-v4-pro',
+      '        context_length: 512000',
+      '      - id: deepseek-flash',
+      '  aixforge:',
+      '    name: "AIX Forge"',
+      '    api: https://api.aixforge.com/v1',
+      '    models:',
+      '      - deepseek-v4-flash',
+      '      - deepseek-v4-pro',
+      'display:',
+      '  show_reasoning: true',
+    ].join('\n');
+    const provs = hermesConfig.parseProvidersBlock(yaml);
+    assert.strictEqual(provs.length, 2);
+    assert.strictEqual(provs[0].slug, 'apigoto');
+    assert.deepStrictEqual(provs[0].models, ['deepseek-v4-pro', 'deepseek-flash']);
+    assert.strictEqual(provs[1].slug, 'aixforge');
+    assert.strictEqual(provs[1].label, 'AIX Forge');
+    assert.deepStrictEqual(provs[1].models, ['deepseek-v4-flash', 'deepseek-v4-pro']);
+  });
+  await t('mergeOfficialModelState 对齐官方排序并保留不同 provider 的同名模型', () => {
+    const merged = hermesConfig.mergeOfficialModelState(
+      { ok: true, defaultModel: 'm-local', provider: 'local', providers: [], models: [] },
+      {
+        model: 'deepseek-v4-pro',
+        provider: 'deepseek',
+        providers: [
+          { slug: 'empty-prov', name: 'Empty', authenticated: false, models: [] },
+          { slug: 'apigoto', name: 'APIGoto', authenticated: true, models: ['deepseek-v4-pro', 'deepseek-flash'] },
+          { slug: 'deepseek', name: 'DeepSeek', authenticated: true, models: ['deepseek-v4-pro'] },
+        ],
+      }
+    );
+    assert.strictEqual(merged.source, 'gateway');
+    assert.strictEqual(merged.defaultModel, 'deepseek-v4-pro');
+    assert.strictEqual(merged.provider, 'deepseek');
+    assert.strictEqual(merged.providers.length, 2, '未配置且无模型的提供商应被过滤');
+    assert.strictEqual(merged.providers[0].slug, 'deepseek', '当前生效提供商应置顶');
+    assert.strictEqual(merged.models.length, 3, '不同 provider 下同名模型不应被合并丢失');
+  });
 
   section('9. 只读诊断通道（设置页记忆 / 健康检查共用）');
   const diag = loaded['hermes-diagnostics.js'];

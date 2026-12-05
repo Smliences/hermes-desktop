@@ -373,7 +373,8 @@ function buildDefaultModelBlock(ms, models) {
   select.className = 'dm-select';
   select.setAttribute('aria-label', '选择要设为默认模型的模型');
   const dmOptions = () => select.setOptions(rows.map((r) => ({
-    value: r.key, label: r.tag ? `${r.name} · ${r.tag}` : r.name,
+    value: r.provider ? `${r.provider}\0${r.key}` : r.key,
+    label: r.tag ? `${r.name} · ${r.tag}` : r.name,
   })));
   dmOptions();
   label.appendChild(select);
@@ -393,31 +394,41 @@ function buildDefaultModelBlock(ms, models) {
 
   function sync() {
     const cur = state.config.model || '';
-    const same = !!cliDefault && cur === cliDefault;
-    curRow.v.textContent = cur || '未设置';
+    const curProv = state.config.modelProvider || '';
+    const same = !!cliDefault && cur === cliDefault && (!curProv || !ms || !ms.provider || curProv === ms.provider);
+    curRow.v.textContent = cur ? (curProv ? `${curProv} / ${cur}` : cur) : '未设置';
     curRow.tag.textContent = cur ? '已生效' : '未设置';
     curRow.tag.className = 'dm-tag' + (cur ? ' on' : '');
-    cliRow.v.textContent = cliDefault || '不可读取';
+    cliRow.v.textContent = cliDefault ? ((ms && ms.provider) ? `${ms.provider} / ${cliDefault}` : cliDefault) : '不可读取';
     cliRow.tag.textContent = cliDefault ? (same ? '一致' : '不同') : '未知';
     cliRow.tag.className = 'dm-tag' + (same ? ' on' : (cliDefault ? ' warn' : ''));
-    if (cur && !rows.some((r) => r.key === cur)) {
-      rows.push({ key: cur, name: cur + ' · 当前配置' });
+    const curVal = curProv ? `${curProv}\0${cur}` : cur;
+    if (cur && !rows.some((r) => (r.provider ? `${r.provider}\0${r.key}` : r.key) === curVal || r.key === cur)) {
+      rows.push({ key: cur, provider: curProv, name: cur + ' · 当前配置' });
       dmOptions();
     }
-    select.value = cur || cliDefault || (rows[0] ? rows[0].key : '');
+    const matched = rows.find((r) => (r.provider ? `${r.provider}\0${r.key}` : r.key) === curVal)
+      || rows.find((r) => r.key === cur)
+      || rows.find((r) => r.key === cliDefault)
+      || rows[0];
+    select.value = matched ? (matched.provider ? `${matched.provider}\0${matched.key}` : matched.key) : '';
     setBtn.disabled = !select.value;
     follow.disabled = !cliDefault || same;
   }
   setBtn.onclick = () => {
-    const v = select.value;
-    if (!v) return;
+    const raw = select.value;
+    if (!raw) return;
+    const idx = raw.indexOf('\0');
+    const prov = idx >= 0 ? raw.slice(0, idx) : '';
+    const v = idx >= 0 ? raw.slice(idx + 1) : raw;
+    state.config.modelProvider = prov;
     setModel(v);
     sync();
-    a11y('默认模型已设为 ' + v);
+    a11y('默认模型已设为 ' + (prov ? `${prov} / ${v}` : v));
   };
   follow.onclick = () => {
     if (!cliDefault) return;
-    select.value = cliDefault;
+    state.config.modelProvider = (ms && ms.provider) || '';
     setModel(cliDefault);
     sync();
     a11y('已跟随 CLI 默认模型 ' + cliDefault);
@@ -456,7 +467,10 @@ async function renderModelPanel(panel, cat) {
     list.appendChild(empty);
   } else {
     providers.forEach((p) => {
-      const count = models.filter((m) => m.provider === p.name).length;
+      const slug = p.slug || p.name;
+      const count = typeof p.modelCount === 'number'
+        ? p.modelCount
+        : models.filter((m) => m.provider === slug || m.provider === p.name).length;
       const row = document.createElement('div'); row.className = 'set-provider';
       row.innerHTML = `
         <span class="set-provider-dot"></span>
