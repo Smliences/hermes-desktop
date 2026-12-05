@@ -435,6 +435,10 @@ function openChipMenu(anchor, rows, selectedKey, onPick) {
   const subOpen = (rowEl) => {
     const src = rows.find((x) => String(x.key) === String(rowEl.dataset.key));
     if (!src || !Array.isArray(src.sub)) return;
+    // 先清掉其它已展开行的 aria-expanded，避免鼠标依次滑过多个提供商时全留在高亮态
+    menu.querySelectorAll('.wb-menu-row[aria-expanded="true"]').forEach((r) => {
+      if (r !== rowEl) r.setAttribute('aria-expanded', 'false');
+    });
     const sub = ensureChipSubmenu();
     sub.innerHTML = `<div class="wb-menu-list">${src.sub.map((c) => {
       const cSel = c.selected === true || String(c.key) === String(src.subSelected !== undefined ? src.subSelected : src.subValue);
