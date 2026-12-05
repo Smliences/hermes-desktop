@@ -689,16 +689,18 @@ body.dropping #composer { border-color: var(--accent); box-shadow: 0 0 0 2px col
 }
 .alb-close:hover { background: var(--fill-2); }
 
-/* ── 长对话提问快速跳转悬浮胶囊 + 大纲浮层（避开双行顶栏） ── */
+/* ── 长对话提问快速跳转悬浮胶囊 + 大纲浮层（避开双行顶栏，层叠低于 .subpage 的 z-index: 6） ── */
 .prompt-nav {
-  position: absolute; top: 82px; right: 16px; z-index: 18;
+  position: absolute; top: 82px; right: 16px; z-index: 4;
   display: inline-flex; align-items: center; gap: 1px;
   padding: 2px; border-radius: 999px;
-  background: color-mix(in srgb, var(--fill-2) 86%, transparent);
-  border: 1px solid var(--line);
-  box-shadow: var(--elev-sm);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(14px) saturate(160%);
   user-select: none;
 }
+#main:has(.subpage:not([hidden])) #prompt-nav { display: none; }
 .pnav-btn {
   width: 24px; height: 24px; border-radius: 50%;
   display: grid; place-items: center; color: var(--text-3);
