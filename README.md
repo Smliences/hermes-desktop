@@ -31,7 +31,7 @@
 
 ## 下载与安装
 
-- **macOS (x64)**：前往 [Releases v0.1.0](https://github.com/Smliences/hermes-desktop/releases/tag/v0.1.0) 下载 `Hermes.Desktop.Client-0.1.0.dmg`。
+- **macOS (x64)**：前往 [Releases v0.2.0](https://github.com/Smliences/hermes-desktop/releases/tag/v0.2.0) 下载 `Hermes.Desktop.Client-0.2.0.dmg`。
 - **Gatekeeper 提示**：当前为本地未签名构建包，首次打开若提示「无法验证开发者」，请前往 **系统设置 → 隐私与安全性** 点击 **仍要打开**。
 
 ### 前置依赖：`hermes` CLI
@@ -65,8 +65,9 @@
 
 | 快捷键 | 功能 |
 |---|---|
-| `⌥⇧H` (`Option + Shift + H`) | 全局唤起 / 收起悬浮球 HUD 聊天窗 |
-| `⌥⇧J` (`Option + Shift + J`) | 双向切换主窗口与悬浮球（或唤起 HUD） |
+| `⌘⇧M` | 收起主窗口成桌面悬浮球（保留 Dock 与 `⌘+Tab` 切换入口） |
+| `⌥⇧H` (`Option + Shift + H`) | 主窗收起后全局唤起 / 收起悬浮球 HUD 聊天窗 |
+| `⌥⇧J` (`Option + Shift + J`) | 在悬浮球 HUD 内快速切回主窗口 |
 | `⌘ / Ctrl + K` | 打开分组命令面板 |
 | `⌘ / Ctrl + B` | 显示 / 隐藏左侧栏 |
 | `⌘ / Ctrl + T` | 新建会话页签 |

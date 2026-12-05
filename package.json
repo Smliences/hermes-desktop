@@ -1,7 +1,7 @@
 {
   "name": "hermes-desktop-client",
   "productName": "Hermes Desktop Client",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "dsh 风格的 Hermes Agent CLI 桌面客户端",
   "main": "main/main.js",
   "author": "WorkBuddy User",

@@ -31,7 +31,7 @@ An Electron desktop client for the local `hermes` CLI (Nous Research Hermes Agen
 
 ## Download & Install
 
-- **macOS (x64)**: Download `Hermes.Desktop.Client-0.1.0.dmg` from [Releases v0.1.0](https://github.com/Smliences/hermes-desktop/releases/tag/v0.1.0).
+- **macOS (x64)**: Download `Hermes.Desktop.Client-0.2.0.dmg` from [Releases v0.2.0](https://github.com/Smliences/hermes-desktop/releases/tag/v0.2.0).
 - **Gatekeeper Note**: This is an unsigned local build. On first launch, go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
 ### Prerequisite: `hermes` CLI
@@ -65,8 +65,9 @@ This app is a desktop shell around **Nous Research Hermes Agent** (`hermes` CLI)
 
 | Shortcut | Action |
 |---|---|
-| `⌥⇧H` (`Option + Shift + H`) | Global toggle for floating Orb HUD |
-| `⌥⇧J` (`Option + Shift + J`) | Toggle between Main Window and Orb / HUD |
+| `⌘⇧M` | Collapse main window to floating Orb (stays in Dock & `⌘+Tab`) |
+| `⌥⇧H` (`Option + Shift + H`) | Global toggle for floating Orb HUD when main window is minimized |
+| `⌥⇧J` (`Option + Shift + J`) | Expand from floating Orb HUD back to main window |
 | `⌘ / Ctrl + K` | Open grouped Command Palette |
 | `⌘ / Ctrl + B` | Toggle left sidebar |
 | `⌘ / Ctrl + T` | New chat tab |
