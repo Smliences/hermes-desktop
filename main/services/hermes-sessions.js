@@ -94,7 +94,7 @@ async function listSessions({ limit = 50, search = '', profileName = '' } = {}) 
             archived: r.archived ? 1 : 0,
             hidden: r.hidden ? 1 : 0,
             running: !!r.running,
-          })).filter((x) => x.id);
+          })).filter((x) => x.id && !x.hidden && !x.archived && x.source !== 'bot_room');
         })
         .catch(() => [])
     : Promise.resolve([]);
@@ -113,11 +113,15 @@ async function listSessions({ limit = 50, search = '', profileName = '' } = {}) 
     const archivedExpr = cols.has('archived') ? 'COALESCE(s.archived,0)' : '0';
     const hiddenExpr = cols.has('hidden') ? 'COALESCE(s.hidden,0)' : '0';
     // 只按标题/ID 过滤；正文命中走 FTS（searchMessages），避免 messages LIKE 全表扫（实测 849ms）
-    const where = search
-      ? `WHERE s.id LIKE ${lit('%' + search + '%')}
-           OR COALESCE(s.title,'') LIKE ${lit('%' + search + '%')}`
-           + (cols.has('display_name') ? ` OR COALESCE(s.display_name,'') LIKE ${lit('%' + search + '%')}` : '')
-      : '';
+    // 同时过滤掉官方标记为 hidden / archived 以及群聊内部 bot_room 会话，不污染普通侧栏。
+    const conds = [];
+    if (cols.has('hidden')) conds.push('COALESCE(s.hidden,0) = 0');
+    if (cols.has('archived')) conds.push('COALESCE(s.archived,0) = 0');
+    if (cols.has('source')) conds.push("COALESCE(s.source,'') <> 'bot_room'");
+    if (search) {
+      conds.push(`(s.id LIKE ${lit('%' + search + '%')} OR COALESCE(s.title,'') LIKE ${lit('%' + search + '%')}${cols.has('display_name') ? ` OR COALESCE(s.display_name,'') LIKE ${lit('%' + search + '%')}` : ''})`);
+    }
+    const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
     const rows = await sqliteExec(
       `SELECT s.id, COALESCE(NULLIF(s.title,''), ${dispExpr}
                 (SELECT NULLIF(substr(trim(m.content),1,28),'') FROM messages m

@@ -264,6 +264,8 @@ async function run() {
         'CREATE TABLE messages(id INTEGER PRIMARY KEY, session_id TEXT, role TEXT, content TEXT);',
         "INSERT INTO sessions VALUES('hist-1','历史会话一','','','deepseek-v4.1-flash',4,100,200,1000,1010,1010,'','desktop',0,0,0);",
         "INSERT INTO sessions VALUES('hist-2','历史会话二','','','deepseek-v4.1-flash',2,50,80,900,910,910,'','cli',0,0,0);",
+        "INSERT INTO sessions VALUES('grp-hidden','Group: grp_1','','','deepseek-v4.1-flash',2,50,80,1500,1510,1510,'','bot_room',0,0,1);",
+        "INSERT INTO sessions VALUES('arch-1','归档会话','','','deepseek-v4.1-flash',2,50,80,1400,1410,1410,'','desktop',0,1,0);",
       ].join('')], { stdio: 'ignore' });
       const prev = process.env.HERMES_DB;
       process.env.HERMES_DB = mergeDB;
@@ -282,6 +284,8 @@ async function run() {
         const rows = await sessions.listSessions({ limit: 20 });
         assert.ok(rows.some((r) => r.id === 'live-only-1' && r.running === true), '应合并 gateway live 会话');
         assert.ok(rows.some((r) => r.id === 'hist-1') && rows.some((r) => r.id === 'hist-2'), '不得覆盖丢弃 SQLite 持久化历史会话');
+        assert.ok(!rows.some((r) => r.id === 'grp-hidden'), '应过滤群聊内部 bot_room / hidden 会话');
+        assert.ok(!rows.some((r) => r.id === 'arch-1'), '应过滤已归档会话');
       } finally {
         sessions.setGatewayGetter(null);
         process.env.HERMES_DB = prev;
