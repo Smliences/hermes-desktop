@@ -21,9 +21,9 @@
    用户 2026-11-11 曾要求挪到底部信息行，随即改回上方 —— 以「上方」为准。 */
 .turn-meta {
   display: flex; align-items: center; gap: 6px;
-  padding: 0 0 8px; margin: 2px 0 12px;
+  padding: 0 0 6px; margin: 0 0 10px;
   border-bottom: 1px solid var(--meta-line);
-  font-size: var(--fs-sm); line-height: 22px;
+  font-size: var(--fs-sm); line-height: 20px;
   color: var(--meta-fg); font-variant-numeric: tabular-nums;
 }
 /* 轮次头：dsh a-head 规格（小标 + 名字） */
@@ -120,7 +120,7 @@
    运行中的状态词走渐变扫光（background-clip:text + 2.2s 往复），这是 WB 的做法，
    不是转圈图标 —— 扫光在原地闪，行高不会跳。
    折叠只切 .card-content.hidden；箭头默认朝右（rotate(-90deg)），展开转正。 */
-.tool-stream { display: flex; flex-direction: column; margin: 4px 0 0; min-width: 0; }
+.tool-stream { display: flex; flex-direction: column; margin: 2px 0 2px; min-width: 0; }
 /* 行间距 12px：WB 的 .cb-task-tool-item{margin-bottom:12px}。实测也是这个数 ——
    顶层行 14×1.75=24.5 → min-height 25 + 容器 padding-bottom 2 + 12 = 39（截图量到 38.5），
    子行 13×1.5=19.5 + 12 = 31.5（量到 32）。两条独立路径都对上，不是估的。 */
@@ -128,7 +128,7 @@
 /* 顶层单步工具：轻量卡片态（hover 浮起、展开/运行/失败时给发丝描边，与 .step-group 同语言） */
 .tool-stream > .tool-item {
   border: 1px solid transparent; border-radius: var(--r-md);
-  padding: 2px 6px; margin: 0 -6px 10px;
+  padding: 2px 6px; margin: 0 -6px 6px;
   transition: border-color .15s, background-color .15s;
 }
 .tool-stream > .tool-item:hover {

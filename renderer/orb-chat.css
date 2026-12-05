@@ -16,23 +16,24 @@
   --drawer-text: #111827;
   --drawer-text-2: #1f2937;
   --drawer-muted: #6b7280;
-  --drawer-bubble: #eff4ff;
-  --drawer-bubble-border: rgba(77, 107, 254, 0.16);
-  --drawer-code: rgba(17, 24, 39, 0.055);
+  --drawer-bubble: #f1f2f5;
+  --drawer-bubble-border: rgba(24, 24, 27, 0.06);
+  --drawer-code: #f2f3f6;
   --drawer-pre-bg: #f6f7f9;
   --drawer-pre-border: rgba(17, 24, 39, 0.08);
   --drawer-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
-  --text: #111827;
-  --text-2: #1f2937;
-  --text-3: #374151;
-  --caption: #4b5563;
+  --text: #18181b;
+  --text-2: #3f3f46;
+  --text-3: #71717a;
+  --caption: #71717a;
   --line: rgba(20, 20, 19, 0.08);
   --line-2: rgba(20, 20, 19, 0.14);
-  --fill-2: rgba(243, 244, 246, 0.92);
-  --fill-3: rgba(229, 231, 235, 0.96);
-  --bubble: #eff4ff;
-  --hover: rgba(17, 24, 39, 0.06);
+  --fill-2: rgba(242, 243, 246, 0.94);
+  --fill-3: rgba(230, 232, 238, 0.96);
+  --bubble: #f1f2f5;
+  --hover: rgba(24, 24, 27, 0.05);
   --blue: #4d6bfe;
+  --blue-text: #3b57e8;
   --on-blue: #ffffff;
   --accent: #4d6bfe;
   --blue-soft: rgba(77, 107, 254, 0.12);
@@ -47,29 +48,31 @@
 }
 
 [data-theme="dark"] {
-  --canvas: rgba(28, 28, 33, 0.98);
-  --canvas-solid: rgba(32, 32, 36, 0.98);
-  --drawer-bg: rgba(24, 24, 27, 0.96);
-  --drawer-border: rgba(255, 255, 255, 0.10);
-  --drawer-text: #f4f4f5;
-  --drawer-text-2: #e4e4e7;
-  --drawer-muted: #a1a1aa;
-  --drawer-bubble: rgba(77, 107, 254, 0.18);
-  --drawer-bubble-border: rgba(77, 107, 254, 0.30);
-  --drawer-code: rgba(255, 255, 255, 0.10);
-  --drawer-pre-bg: #121216;
-  --drawer-pre-border: rgba(255, 255, 255, 0.10);
-  --drawer-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
-  --text: #f4f4f5;
-  --text-2: #e4e4e7;
-  --text-3: #d4d4d8;
-  --caption: #a1a1aa;
+  --canvas: rgba(26, 26, 30, 0.98);
+  --canvas-solid: rgba(30, 30, 34, 0.98);
+  --drawer-bg: rgba(20, 20, 22, 0.97);
+  --drawer-border: rgba(255, 255, 255, 0.09);
+  --drawer-text: #ececef;
+  --drawer-text-2: #c8c8ce;
+  --drawer-muted: #8c8c96;
+  --drawer-bubble: #26262a;
+  --drawer-bubble-border: rgba(255, 255, 255, 0.07);
+  --drawer-code: #242428;
+  --drawer-pre-bg: #18181b;
+  --drawer-pre-border: rgba(255, 255, 255, 0.08);
+  --drawer-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  --text: #ececef;
+  --text-2: #c8c8ce;
+  --text-3: #8c8c96;
+  --caption: #85858f;
   --line: rgba(255, 255, 255, 0.08);
   --line-2: rgba(255, 255, 255, 0.14);
-  --fill-2: rgba(39, 39, 46, 0.94);
-  --fill-3: rgba(52, 52, 60, 0.96);
-  --hover: rgba(255, 255, 255, 0.08);
+  --fill-2: rgba(36, 36, 40, 0.95);
+  --fill-3: rgba(47, 47, 53, 0.96);
+  --bubble: #26262a;
+  --hover: rgba(255, 255, 255, 0.07);
   --blue: #4d6bfe;
+  --blue-text: #7c96ff;
   --on-blue: #ffffff;
   --accent: #4d6bfe;
   --blue-soft: rgba(77, 107, 254, 0.18);
@@ -267,11 +270,11 @@ body[data-attach="left"] .oc-composer.hud-topbar {
   flex-direction: row;
   align-items: center;
   gap: 4px;
-  padding: 4px 46px 4px 10px;
+  padding: 4px 48px 4px 10px;
 }
 
 body[data-attach="left"] .hud-bar-inner {
-  padding: 4px 10px 4px 46px;
+  padding: 4px 10px 4px 48px;
 }
 
 /* 展开与收起动画期间锁住内层排布宽度，避免输入框伸缩时按钮换行或文字抖动 */
@@ -502,6 +505,15 @@ body[data-dir="up"][data-drawer-collapsed="true"] .oc-drawer-toggle svg {
   gap: 4px;
 }
 
+.hud-bar-sep {
+  flex: 0 0 auto;
+  width: 1px;
+  height: 14px;
+  margin: 0 2px;
+  background: var(--line-2);
+  opacity: 0.85;
+}
+
 .oc-bar-chip {
   display: inline-flex;
   align-items: center;
@@ -592,6 +604,10 @@ body[data-dir="up"][data-drawer-collapsed="true"] .oc-drawer-toggle svg {
     inset 0 1px 1px rgba(255, 255, 255, 0.96),
     inset 0 -5px 8px rgba(77, 107, 254, 0.09);
   filter: drop-shadow(0 2px 5px rgba(15, 23, 42, 0.14));
+}
+[data-theme="dark"] .hud-orb-face.oc-glyph {
+  border-color: rgba(255, 255, 255, 0.18);
+  filter: brightness(0.93) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.36));
 }
 .oc-glyph::before {
   content: '';
@@ -1017,8 +1033,7 @@ body[data-running="true"][data-side="bottom"] .oc-rail {
   letter-spacing: 0.004em;
 }
 .oc-body strong { color: var(--drawer-text); font-weight: 600; }
-.oc-body a { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
-[data-theme="dark"] .oc-body a { color: #93c5fd; }
+.oc-body a { color: var(--blue-text); text-decoration: underline; text-underline-offset: 2px; }
 .oc-body ul, .oc-body ol { margin: 5px 0; padding-left: 20px; }
 .oc-body li { margin: 3px 0; }
 .oc-body li::marker { color: var(--drawer-muted); }

@@ -27,14 +27,14 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 input::placeholder, textarea::placeholder { color: var(--text-3); opacity: 1; }
 ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 16%, transparent); }
 ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--text) 28%, transparent); }
-button:active:not(:disabled) { filter: brightness(.96); }
+button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
 
 /* ── 2. 侧栏：选中态陶土竖条、入口常显、hover 更明确 ── */
 #sidebar, #iconrail { border-right-color: var(--line); }
 .ir-btn, .sb-hbtn, .main-ibtn, .sb-gear, .pp-icon-btn { color: var(--text-3); }
 .ir-btn:hover, .sb-hbtn:hover, .main-ibtn:hover, .sb-gear:hover, .pp-icon-btn:hover,
 .sb-item:hover, .set-nav-item:hover { background: var(--nav-hover); color: var(--text); }
-.main-ibtn.on { background: var(--blue-soft); color: var(--blue); }
+.main-ibtn.on { background: var(--blue-soft); color: var(--blue-text); }
 .sb-item.active, .sb-item.on {
   background: var(--nav-active); color: var(--text);
   border-color: transparent;
@@ -59,21 +59,20 @@ button:active:not(:disabled) { filter: brightness(.96); }
 #session-search { background: var(--fill-2); color: var(--text); }
 #session-search:focus { background: var(--canvas); box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 12%, transparent); }
 #session-list li.active {
-  background: var(--nav-active); color: var(--text);
-  box-shadow: none;
+  background: color-mix(in srgb, var(--accent) 10%, var(--nav-active)); color: var(--text);
+  box-shadow: inset 2px 0 0 var(--accent);
 }
 #session-list li.active .s-title { font-weight: 500; }
 #session-list mark { background: color-mix(in srgb, var(--yellow) 34%, transparent); }
-/* 交互修复：搜索/空间管理入口此前完全隐藏，触控与键盘用户无法发现 */
-/* 交互修复：⋯ 菜单常显，且不再用 display:none 抽掉时间字段造成 hover 跳动 */
-#session-list .s-actions { opacity: .42; transition: opacity .14s; }
-#session-list li:hover .s-actions, #session-list .s-actions:focus-within { opacity: 1; }
-#session-list li:hover .s-meta { display: block; }
+/* 交互优化：日期与 ⋯ 同槽位交叉淡入淡出，默认清爽无省略号噪音，hover/聚焦零跳动 */
+#session-list .s-actions { opacity: 0; pointer-events: none; transition: opacity .14s var(--ease), background .12s var(--ease), color .12s var(--ease); }
+#session-list li:hover .s-actions, #session-list li:focus-within .s-actions { opacity: 1; pointer-events: auto; }
+#session-list li:hover .s-meta, #session-list li:focus-within .s-meta { opacity: 0; pointer-events: none; }
 .storage-pop, .session-menu, .palette-box, .settings-box, .pf-menu {
   background: var(--canvas); border-color: var(--line-2); box-shadow: var(--elev);
 }
 .storage-grid div { background: var(--fill-2); }
-.storage-copy { color: var(--blue); }
+.storage-copy { color: var(--blue-text); }
 /* 拖拽手柄：此前只有一条透明线，hover 才出现且是灰色，改为陶土细线 */
 #sb-resize:hover::after, body.resizing #sb-resize::after { background: var(--accent); }
 
@@ -112,7 +111,7 @@ button:active:not(:disabled) { filter: brightness(.96); }
 .s-rename-input { border-color: var(--blue); background: var(--canvas); color: var(--text); }
 .pp-menu, #chip-menu, .set-menu { background: var(--canvas); border-color: var(--line-2); box-shadow: var(--elev); }
 .pp-menu button:hover, .set-menu button:hover, .wb-menu-row:hover, .session-menu button:hover { background: var(--fill-2); }
-.wb-menu-check, .set-menu button.active { color: var(--blue); }
+.wb-menu-check, .set-menu button.active { color: var(--blue-text); }
 .wb-menu-tag { background: var(--fill-3); color: var(--text-3); }
 
 /* ── 4. 消息流 / Markdown：DSH 中性哑光气泡、圆角行内代码胶囊、极简工具行 ── */
@@ -130,7 +129,7 @@ button:active:not(:disabled) { filter: brightness(.96); }
 .tool-detail { border-radius: var(--r-sm); }
 /* 行高跟着正文色号走：16px 字 ≈ 26px 行高 */
 .msg-assistant .content, .md p { line-height: calc(var(--msg-font-size) * 1.625); }
-.md a, .md-code-copy:hover { color: var(--blue); }
+.md a, .md-code-copy:hover { color: var(--blue-text); }
 .md code { background: var(--fill-2); color: var(--text); }
 .md pre { background: var(--fill-2); color: var(--text-2); }
 .md blockquote { border-left-color: var(--accent); color: var(--text-2); }
@@ -179,11 +178,12 @@ button:active:not(:disabled) { filter: brightness(.96); }
 #chip-yolo.on { color: var(--text-2); background: transparent; }
 #chip-yolo.on:hover { background: var(--fill-3); color: var(--text); }
 .chip { background: var(--fill-2); color: var(--text-2); }
-/* 空输入=柔蓝灰圆键（DSH 风格），有内容=品牌蓝实心圆钮 */
-.send-btn { background: color-mix(in srgb, var(--blue) 28%, var(--fill-3)); color: color-mix(in srgb, var(--on-blue) 78%, var(--text-3)); }
-.send-btn:hover { background: color-mix(in srgb, var(--blue) 42%, var(--fill-3)); color: var(--on-blue); }
+/* 空输入=中性灰明确禁用态，有内容=品牌蓝实心圆钮 */
+.send-btn { background: var(--fill-3); color: var(--text-3); }
+.send-btn:hover { background: var(--fill-3); color: var(--text-2); }
 .send-btn.ready { background: var(--blue); color: var(--on-blue); }
 .send-btn.ready:hover { background: color-mix(in srgb, var(--blue) 86%, var(--text)); color: var(--on-blue); }
+.send-btn.ready:active { transform: scale(.96); }
 .stop-btn { background: var(--fill-3); color: var(--text-2); }
 #status-strip { color: var(--text-3); }
 #st-model { color: var(--text-2); }
@@ -198,10 +198,14 @@ button:active:not(:disabled) { filter: brightness(.96); }
 .gw-live.on { background: var(--green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 18%, transparent); }
 .gw-stat, .gw-card, .gw-prof-card, .gw-empty, .gw-grid > * { border-color: var(--line); }
 .gw-stat b { font-family: var(--serif); font-weight: 600; }
+.gw-card, .cat-card, .mk-card {
+  transition: border-color .14s var(--ease), transform .14s var(--ease), box-shadow .14s var(--ease);
+}
 .gw-card:hover, .mk-card:hover, .cat-card:hover, .set-provider:hover,
 .set-card:hover, .pp-row:hover { border-color: var(--line-2); }
 .gw-card { background: var(--canvas); }
-.gw-card-actions button:hover { color: var(--blue); }
+.gw-card:hover { transform: translateY(-1px); box-shadow: var(--elev-sm); }
+.gw-card-actions button:hover { color: var(--blue-text); }
 .gw-badge.ok { color: var(--green); background: color-mix(in srgb, var(--green) 11%, transparent); border-color: color-mix(in srgb, var(--green) 30%, transparent); }
 .gw-badge.part { color: var(--yellow); background: color-mix(in srgb, var(--yellow) 12%, transparent); border-color: color-mix(in srgb, var(--yellow) 30%, transparent); }
 .gw-badge.off { color: var(--red); background: var(--red-soft); border-color: color-mix(in srgb, var(--red) 26%, transparent); }
@@ -223,13 +227,14 @@ button:active:not(:disabled) { filter: brightness(.96); }
 }
 .cat-card:hover, .mk-card:hover {
   border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
-  box-shadow: none;
+  transform: translateY(-1px);
+  box-shadow: var(--elev-sm);
 }
 .cat-card.off { opacity: .62; }
 .cat-badge.ok { color: var(--green); background: color-mix(in srgb, var(--green) 11%, transparent); border-color: color-mix(in srgb, var(--green) 28%, transparent); }
 .cat-badge.off { color: var(--text-3); background: var(--fill-2); border-color: var(--line-2); }
 .cat-tag, .mk-trust { border-color: var(--line-2); color: var(--text-3); }
-.cat-card.expanded .cat-foot span { color: var(--blue); }
+.cat-card.expanded .cat-foot span { color: var(--blue-text); }
 .cat-group-label span { background: var(--fill-2); color: var(--text-3); }
 .cat-ico { border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent); }
 .mk-ico, .gw-card-ico { color: var(--blue); }
@@ -238,9 +243,9 @@ button:active:not(:disabled) { filter: brightness(.96); }
 .mk-tabs { border-bottom-color: var(--line); }
 .mk-tab.active { color: var(--text); border-bottom-color: var(--accent); font-weight: 500; }
 .mk-chip:hover { background: var(--fill-2); color: var(--text); }
-.mk-status.busy { color: var(--blue); }
+.mk-status.busy { color: var(--blue-text); }
 .mk-status.err, .mk-btn.danger { color: var(--red); }
-.mk-trust.safe, .mk-installed { background: var(--blue-soft); color: var(--blue); border-color: transparent; }
+.mk-trust.safe, .mk-installed { background: var(--blue-soft); color: var(--blue-text); border-color: transparent; }
 .mk-actions, .mk-detail { border-top-color: var(--line); }
 .mk-confirm { background: var(--fill-2); border-color: var(--line-2); }
 .mk-empty, .mk-error { border-color: var(--line-2); color: var(--text-3); }
@@ -254,7 +259,7 @@ button:active:not(:disabled) { filter: brightness(.96); }
 .plg-switch::before { content: ''; position: absolute; inset: -8px; }
 .set-card.active { border-color: var(--accent); background: var(--blue-soft); }
 .set-provider-dot { background: var(--green); }
-.set-nav-item.active { background: var(--blue-soft); color: var(--blue); box-shadow: inset 2px 0 0 var(--accent); }
+.set-nav-item.active { background: var(--blue-soft); color: var(--blue-text); box-shadow: inset 2px 0 0 var(--accent); }
 .set-row { border-bottom-color: var(--line); }
 .set-stepper { background: var(--fill-2); }
 .pf-chip { background: color-mix(in srgb, var(--canvas) 72%, var(--fill-2)); border-color: var(--line); color: var(--text-2); }
@@ -265,10 +270,10 @@ button:active:not(:disabled) { filter: brightness(.96); }
 .pf-menu { background: var(--canvas); border-color: var(--line-2); box-shadow: var(--elev); }
 .pf-menu-item:hover { background: var(--fill-2); }
 .pf-menu-item.is-current { background: var(--blue-soft); }
-.pf-menu-item .pf-mi-tag, .pf-badge { color: var(--blue); border-color: var(--blue); }
+.pf-menu-item .pf-mi-tag, .pf-badge { color: var(--blue-text); border-color: var(--blue-text); }
 .pf-card.active { border-color: var(--accent); background: var(--blue-soft); }
 .pf-note { border-left-color: var(--accent); }
-.pf-badge { border: 1px solid var(--blue); }
+.pf-badge { border: 1px solid var(--blue-text); }
 
 /* ── 7. 右侧 rail / 预览 / 终端 ── */
 .rail-head { border-bottom-color: var(--line); }
@@ -304,4 +309,5 @@ button:active:not(:disabled) { filter: brightness(.96); }
   .skel-ava, .skel-line { animation: none !important; }
   .md .cursor { opacity: .85; }
   .skel-ava, .skel-line, .s-dot.running, .scroll-bottom-pill .sb-pulse { opacity: .75; }
+  button:active:not(:disabled), .cat-card:hover, .mk-card:hover, .gw-card:hover { transform: none !important; }
 }
