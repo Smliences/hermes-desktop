@@ -260,34 +260,111 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
 
 /* ── 5. Composer / 状态条（L2 柔和液态玻璃输入卡 + 清晰发送圆钮） ── */
 #composer {
-  border-color: var(--glass-card-border); border-radius: var(--r-xl);
+  border-color: var(--glass-card-border); border-radius: 20px;
   background: var(--glass-card-bg);
   box-shadow: var(--glass-card-shadow);
-  backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(165%);
+}
+#main.empty #composer {
+  box-shadow: 0 14px 36px -8px rgba(15, 23, 42, 0.10), 0 2px 6px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 1);
 }
 [data-theme="dark"] #composer {
   background: var(--glass-card-bg);
   border-color: var(--glass-card-border);
   box-shadow: var(--glass-card-shadow);
 }
+[data-theme="dark"] #main.empty #composer {
+  box-shadow: 0 18px 42px -8px rgba(0, 0, 0, 0.50), inset 0 1px 0.5px rgba(255, 255, 255, 0.18);
+}
 #composer:focus-within {
   border-color: var(--glass-focus-border);
   box-shadow: var(--glass-focus-ring);
 }
-.cr-btn { color: var(--text-2); font-size: 12.5px; }
-.cr-btn:hover { background: var(--fill-3); color: var(--text); }
-.cr-pill { font-size: 12.5px; }
-.cr-pill:hover { background: var(--fill-3); color: var(--text); }
-.cr-project .us-trigger { font-size: 12.5px; }
-.cr-project .us-trigger:hover { background: var(--fill-3); color: var(--text); }
-#chip-yolo.on { color: var(--text-2); background: transparent; }
-#chip-yolo.on:hover { background: var(--fill-3); color: var(--text); }
+.cr-icon {
+  border-radius: 9999px;
+  background: var(--glass-well-bg);
+  border: 1px solid transparent;
+  transition: background .16s var(--ease), border-color .16s var(--ease), box-shadow .16s var(--ease), color .14s var(--ease);
+}
+.cr-icon:hover {
+  background: var(--glass-bg);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  color: var(--text);
+}
+.cr-btn { color: var(--text-2); font-size: 12.5px; border-radius: 9999px; }
+.cr-btn:hover { background: var(--glass-bg); color: var(--text); }
+.cr-btn.cr-model {
+  padding: 0 11px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  box-shadow: var(--glass-shadow);
+  color: var(--text);
+  font-weight: 500;
+}
+.cr-btn.cr-model:hover {
+  background: var(--glass-bg-hover);
+  border-color: var(--glass-border-hover);
+  box-shadow: var(--glass-shadow-hover);
+}
+.cr-pill {
+  font-size: 12.5px;
+  border-radius: 9999px;
+  background: var(--glass-well-bg);
+  border: 1px solid transparent;
+  transition: background .16s var(--ease), border-color .16s var(--ease), box-shadow .16s var(--ease), color .14s var(--ease);
+}
+.cr-pill:hover {
+  background: var(--glass-bg);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  color: var(--text);
+}
+.cr-project .us-trigger {
+  font-size: 12.5px;
+  border-radius: 9999px;
+  background: var(--glass-well-bg);
+  border: 1px solid transparent;
+}
+.cr-project .us-trigger:hover {
+  background: var(--glass-bg);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  color: var(--text);
+}
+#chip-yolo.on {
+  color: var(--text);
+  background: var(--glass-bg);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+#chip-yolo.on:hover { background: var(--glass-bg-hover); color: var(--text); }
 .chip { background: var(--fill-2); color: var(--text-2); }
-/* 空输入=中性灰明确禁用态，有内容=品牌蓝实心圆钮 */
-.send-btn { background: var(--fill-3); color: var(--text-3); }
-.send-btn:hover { background: var(--fill-3); color: var(--text-2); }
-.send-btn.ready { background: var(--blue); color: var(--on-blue); }
-.send-btn.ready:hover { background: color-mix(in srgb, var(--blue) 86%, var(--text)); color: var(--on-blue); }
+/* 空输入=柔和磨砂禁态，有内容=中性高对比实心圆钮 */
+.send-btn {
+  background: var(--glass-well-bg);
+  color: var(--text-3);
+  border-radius: 9999px;
+}
+.send-btn:hover { background: var(--nav-hover); color: var(--text-2); }
+.send-btn.ready {
+  background: linear-gradient(180deg, #1f2937 0%, #111827 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+.send-btn.ready:hover {
+  background: linear-gradient(180deg, #273244 0%, #161f2e 100%);
+  color: #ffffff;
+}
+[data-theme="dark"] .send-btn.ready {
+  background: linear-gradient(180deg, #f3f4f6 0%, #d8dce4 100%);
+  color: #111827;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+[data-theme="dark"] .send-btn.ready:hover {
+  background: linear-gradient(180deg, #ffffff 0%, #e5e8ef 100%);
+  color: #111827;
+}
 .send-btn.ready:active { transform: scale(.96); }
 .stop-btn { background: var(--fill-3); color: var(--text-2); }
 #status-strip { color: var(--text-3); }

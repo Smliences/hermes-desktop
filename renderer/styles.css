@@ -604,8 +604,26 @@ body.resizing iframe { pointer-events: none; }
 /* 会话列（dsh msg-wrap：768 + 24 gutter） */
 #chat { max-width: 768px; margin: 0 auto; padding: 0 24px 16px; }
 
-/* 空会话（新会话落地页）：极简问候语 + 输入框垂直居中，零多余元素 */
-#main.empty::before { display: none; }
+/* 空会话（新会话落地页）：居中淡雅小女孩水印背景 + 极简问候语 + 居中玻璃输入台 */
+#main.empty::before {
+  content: '';
+  position: absolute;
+  left: 50%; top: 44%;
+  transform: translate(-50%, -50%);
+  width: clamp(290px, 34vw, 390px);
+  height: clamp(290px, 34vw, 390px);
+  background: url('assets/hermes-logo.png') no-repeat center / contain;
+  opacity: 0.065;
+  filter: contrast(1.05);
+  -webkit-mask-image: radial-gradient(circle at 50% 48%, #000 42%, transparent 78%);
+  mask-image: radial-gradient(circle at 50% 48%, #000 42%, transparent 78%);
+  pointer-events: none;
+  z-index: 0;
+}
+[data-theme="dark"] #main.empty::before {
+  opacity: 0.065;
+  filter: invert(0.94) contrast(1.06);
+}
 #main.empty > #chat-head,
 #main.empty > #chat-scroll,
 #main.empty > #composer-wrap,
@@ -613,8 +631,31 @@ body.resizing iframe { pointer-events: none; }
 #main.empty #chat-scroll { flex: 0 0 auto; overflow: hidden; margin-top: auto; padding: 0; }
 #main.empty #chat { padding: 0; }
 #main.empty #composer-wrap { margin: 0; }
-#main.empty #composer textarea { min-height: 60px; }
+#main.empty #composer textarea { min-height: 64px; }
 #main.empty #status-strip { margin-top: auto; }
+
+/* 落地页极简快捷入口：仅空会话展示，平时隐藏零占位 */
+.landing-links {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 14px;
+}
+#main.empty .landing-links { display: flex; }
+.landing-links button {
+  height: 28px; padding: 0 11px; border: 1px solid transparent; border-radius: 9999px;
+  background: transparent; color: var(--text-3);
+  font-size: 12px; font-weight: 450; cursor: pointer;
+  transition: color .15s var(--ease), background .16s var(--ease), border-color .16s var(--ease), box-shadow .16s var(--ease);
+}
+.landing-links button:hover {
+  color: var(--text);
+  background: var(--glass-bg);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+.landing-links button:active { transform: scale(.97); }
 
 /* 落地页：极致简约，只留清爽问候标题与居中悬浮输入卡 */
 .landing { width: 100%; user-select: none; container-type: inline-size; }

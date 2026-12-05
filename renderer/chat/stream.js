@@ -31,12 +31,14 @@ function renderLanding() {
       </div>
     </div>`;
 }
-$('#landing').addEventListener('click', (e) => {
+function handleLandingClick(e) {
   const chip = e.target.closest && e.target.closest('[data-landing]');
   if (!chip) return;
   const fn = LANDING_ACTIONS[chip.dataset.landing];
   if (fn) fn();
-});
+}
+$('#landing').addEventListener('click', handleLandingClick);
+if ($('#landing-links')) $('#landing-links').addEventListener('click', handleLandingClick);
 
 let traceFilter = 'all';
 function renderChat() {
