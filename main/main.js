@@ -236,13 +236,6 @@ function boot() {
       if (response === 0) mainWindow.reload();
       else if (response === 1) mainWindow.close();
     });
-    mainWindow.webContents.on('before-input-event', (event, input) => {
-      if (input.type === 'keyDown' && input.alt && input.shift && !input.meta && !input.control
-        && (input.code === 'KeyJ' || (typeof input.key === 'string' && input.key.toLowerCase() === 'j'))) {
-        event.preventDefault();
-        enterOrb();
-      }
-    });
     mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
     if (isDev) mainWindow.webContents.openDevTools({ mode: 'detach' });
     mainWindow.webContents.setWindowOpenHandler(({ url }) => {

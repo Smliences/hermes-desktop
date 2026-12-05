@@ -96,7 +96,7 @@
   --frame-bg: #15161b;    /* 深石墨外层底托 */
   --canvas: #1e2027;      /* 浮起主画布表面 */
   --card-border: rgba(255, 255, 255, 0.08);
-  --card-shadow: 0 8px 28px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --card-shadow: 0 4px 18px rgba(0, 0, 0, 0.32);
   --text: #f1f2f6;        /* 温润亮灰白正文 */
   --text-2: #bcc0cc;
   --text-3: #838899;

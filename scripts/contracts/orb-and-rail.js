@@ -310,14 +310,17 @@ module.exports = function runSuite(ctx) {
     assert.ok(/\.oc-input:focus-visible/.test(ocCssSrc), 'HUD 输入框应显式抑制默认 focus-visible 描边');
   });
 
-  t('Option+Shift+J（KeyJ）双向切换：主窗口内最小化收球，HUD 输入框内回到主窗口', () => {
+  t('Option+Shift+J（KeyJ）：HUD 内回到主窗，主窗不再绑定最小化收球，且主窗展开时快捷键不弹小球', () => {
     assert.ok(/function isExpandShortcut/.test(ocJsSrc), '缺少 Option+Shift+J 判定函数');
     assert.ok(/event\.altKey[\s\S]{0,80}event\.shiftKey[\s\S]{0,120}KeyJ/.test(ocJsSrc),
       'macOS Option+Shift+J 会产生死键字符，必须用 event.code === KeyJ 匹配');
     assert.ok(/isExpandShortcut\(event\)[\s\S]{0,120}api\.expand\(\)/.test(ocJsSrc),
       '命中 Option+Shift+J 时未调用 api.expand() 回到主窗');
-    assert.ok(/e\.code === 'KeyJ'[\s\S]{0,160}api\.enterOrb\(\)/.test(appSrc),
-      '主窗口渲染层应监听 Option+Shift+J（KeyJ）并调用 api.enterOrb() 最小化收起');
+    assert.ok(!/e\.code === 'KeyJ'[\s\S]{0,160}api\.enterOrb\(\)/.test(appSrc),
+      '主窗口渲染层不应再用 Option+Shift+J 触发最小化收球');
+    const toggleBody = mainSrc.slice(mainSrc.indexOf('function toggleOrbChat'), mainSrc.indexOf('function leaveOrb'));
+    assert.ok(/!orbActive && mainExpanded/.test(toggleBody),
+      '主窗口未缩小时，全局快捷键不应把小球弹出来');
   });
 
   t('球对辅助技术可读：aria-pressed / 动态标签 / 状态播报 / 减少动态效果', () => {
