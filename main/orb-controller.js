@@ -461,6 +461,11 @@ function createOrbController(deps) {
       if (launchTimer) { clearTimeout(launchTimer); launchTimer = null; }
       return oc.close();
     }
+    const mainWindow = getMainWindow();
+    const mainExpanded = Boolean(
+      mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized()
+    );
+    if (!orbActive && mainExpanded) return false;
     if (launchTimer) { clearTimeout(launchTimer); launchTimer = null; }
     ensureRecentHudSession();
     revealBallForChat();

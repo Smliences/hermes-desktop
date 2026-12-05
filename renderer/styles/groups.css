@@ -741,6 +741,16 @@
   border-color: var(--glass-focus-border);
   box-shadow: var(--glass-focus-ring);
 }
+[data-theme="dark"] .grp-composer {
+  background: linear-gradient(180deg, var(--fill-2) 0%, color-mix(in srgb, var(--fill-2) 82%, var(--canvas)) 100%);
+  border-color: var(--line-2);
+  box-shadow: var(--elev-sm);
+  backdrop-filter: none;
+}
+[data-theme="dark"] .grp-composer:focus-within {
+  border-color: var(--glass-focus-border);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 8%, transparent), var(--elev-sm);
+}
 
 .grp-quick-mentions {
   display: flex;

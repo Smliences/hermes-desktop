@@ -547,14 +547,19 @@ body.kb-dragging .kb-col[data-group]:not([data-group="archived"]) {
 .kb-col[data-group="done"] .kb-card,
 .kb-col[data-group="archived"] .kb-card {
   padding: 8px 10px 7px;
-  background: color-mix(in srgb, var(--canvas) 78%, var(--fill-2));
-  box-shadow: none;
+  background: var(--glass-card-bg);
+  border-color: var(--glass-card-border);
+  box-shadow: var(--glass-card-shadow);
+  opacity: .88;
 }
 .kb-col[data-group="done"] .kb-card:hover,
 .kb-col[data-group="done"] .kb-card.sel,
 .kb-col[data-group="archived"] .kb-card:hover,
 .kb-col[data-group="archived"] .kb-card.sel {
-  background: var(--canvas);
+  background: var(--glass-card-bg-hover);
+  border-color: var(--glass-border-hover);
+  box-shadow: var(--glass-card-shadow-hover);
+  opacity: 1;
 }
 .kb-col[data-group="done"] .kb-pri,
 .kb-col[data-group="archived"] .kb-pri { top: 7px; right: 9px; }

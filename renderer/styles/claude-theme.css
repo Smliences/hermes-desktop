@@ -219,6 +219,11 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   border-radius: var(--r-lg); color: var(--text);
 }
+[data-theme="dark"] .msg-user .bubble {
+  background: var(--bubble);
+  border-color: var(--line);
+  box-shadow: none;
+}
 .turn-head { opacity: .88; }
 .turn-name { font-family: var(--sans); font-size: 13px; font-weight: 600; letter-spacing: -.01em; }
 .turn-meta { font-size: 12px; color: var(--caption); }
@@ -269,12 +274,17 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
   box-shadow: 0 14px 36px -8px rgba(15, 23, 42, 0.10), 0 2px 6px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 1);
 }
 [data-theme="dark"] #composer {
-  background: var(--glass-card-bg);
-  border-color: var(--glass-card-border);
-  box-shadow: var(--glass-card-shadow);
+  background: linear-gradient(180deg, var(--fill-2) 0%, color-mix(in srgb, var(--fill-2) 82%, var(--canvas)) 100%);
+  border-color: var(--line-2);
+  box-shadow: var(--elev-sm);
+  backdrop-filter: none;
 }
 [data-theme="dark"] #main.empty #composer {
-  box-shadow: 0 18px 42px -8px rgba(0, 0, 0, 0.50), inset 0 1px 0.5px rgba(255, 255, 255, 0.18);
+  box-shadow: var(--elev-sm);
+}
+[data-theme="dark"] #composer:focus-within {
+  border-color: var(--glass-focus-border);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 8%, transparent), var(--elev-sm);
 }
 #composer:focus-within {
   border-color: var(--glass-focus-border);
@@ -293,52 +303,59 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
   color: var(--text);
 }
 .cr-btn { color: var(--text-2); font-size: 12.5px; border-radius: 9999px; }
-.cr-btn:hover { background: var(--glass-bg); color: var(--text); }
+.cr-btn:hover { background: var(--nav-hover); color: var(--text); }
 .cr-btn.cr-model {
   padding: 0 11px;
-  border: 1px solid var(--glass-border);
-  background: var(--glass-bg);
-  box-shadow: var(--glass-shadow);
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
   color: var(--text);
   font-weight: 500;
+  transition: background .15s var(--ease), color .14s var(--ease);
 }
 .cr-btn.cr-model:hover {
-  background: var(--glass-bg-hover);
-  border-color: var(--glass-border-hover);
-  box-shadow: var(--glass-shadow-hover);
+  background: var(--nav-hover);
+  border-color: transparent;
+  box-shadow: none;
 }
 .cr-pill {
   font-size: 12.5px;
   border-radius: 9999px;
-  background: var(--glass-well-bg);
+  background: transparent;
   border: 1px solid transparent;
-  transition: background .16s var(--ease), border-color .16s var(--ease), box-shadow .16s var(--ease), color .14s var(--ease);
+  box-shadow: none;
+  backdrop-filter: none;
+  transition: background .15s var(--ease), color .14s var(--ease);
 }
 .cr-pill:hover {
-  background: var(--glass-bg);
-  border-color: var(--glass-border);
-  box-shadow: var(--glass-shadow);
+  background: var(--nav-hover);
+  border-color: transparent;
+  box-shadow: none;
   color: var(--text);
 }
 .cr-project .us-trigger {
   font-size: 12.5px;
   border-radius: 9999px;
-  background: var(--glass-well-bg);
+  background: transparent;
   border: 1px solid transparent;
+  box-shadow: none;
+  backdrop-filter: none;
 }
 .cr-project .us-trigger:hover {
-  background: var(--glass-bg);
-  border-color: var(--glass-border);
-  box-shadow: var(--glass-shadow);
+  background: var(--nav-hover);
+  border-color: transparent;
+  box-shadow: none;
   color: var(--text);
 }
 #chip-yolo.on {
   color: var(--text);
-  background: var(--glass-bg);
-  border-color: var(--glass-border);
-  box-shadow: var(--glass-shadow);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  font-weight: 500;
 }
-#chip-yolo.on:hover { background: var(--glass-bg-hover); color: var(--text); }
+#chip-yolo.on:hover { background: var(--nav-hover); color: var(--text); }
 .chip { background: var(--fill-2); color: var(--text-2); }
 /* 空输入=L1.5 柔和磨砂槽，有内容=通透液态玻璃圆钮（与群聊发送钮同源） */
 .send-btn {

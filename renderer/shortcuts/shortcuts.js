@@ -315,13 +315,6 @@ window.addEventListener('keydown', (e) => {
     c.onDone(combo, '');
     return;
   }
-  // 主窗口内按 Option+Shift+J（⌥⇧J）收起最小化为悬浮球（用 e.code 兼容 macOS 死键字符 Ô）
-  if (e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey && (e.code === 'KeyJ' || (e.key && e.key.toLowerCase() === 'j'))) {
-    e.preventDefault();
-    e.stopPropagation();
-    if (api && typeof api.enterOrb === 'function') api.enterOrb();
-    return;
-  }
   // 长对话内按 Option+↑ / Option+↓ 快速跳上/下一条用户提问
   if (e.altKey && !e.shiftKey && !e.metaKey && !e.ctrlKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
     const nav = $('#prompt-nav');
@@ -611,7 +604,7 @@ function helpGroups() {
     ['会话', [[k('newTab'), '新建页签'], [k('palette'), '命令面板'],
       [k('viewChat') + ' / ' + k('viewTrace'), '对话 / 轨迹视图'],
       [k('sidebar'), '显示或隐藏侧边栏'], [k('focusSearch'), '聚焦会话搜索'],
-      ['⌘⇧M / ⌥⇧J', '主窗 ↔ 桌面悬浮球/输入框快速切换'],
+      ['⌘⇧M', '收起成桌面悬浮球'],
       ['Esc', '关闭浮层；无浮层时停止本回合']]],
     ['输入', [['Enter', '发送'], ['Shift Enter', '换行'], [k('send'), '发送（任意焦点）'],
       ['↑ / ↓', '复用上一条 / 下一条提问'], ['/help', '斜杠命令列表']]],

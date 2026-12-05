@@ -175,7 +175,7 @@ function createOrb(opts) {
     win.setMenu(null);
     win.setAlwaysOnTop(true, 'pop-up-menu', 1);
     // 跨桌面空间 + 全屏应用之上都可见：悬浮球的意义就在这里
-    try { win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch { /* 非 macOS */ }
+    try { win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true }); } catch { /* 非 macOS */ }
     win.loadFile(path.join(__dirname, '..', 'renderer', 'orb.html'));
     win.once('ready-to-show', () => {
       if (!win || win.isDestroyed()) return;
