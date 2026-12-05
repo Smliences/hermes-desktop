@@ -520,21 +520,64 @@
 .pf-chip {
   margin-left: auto; flex-shrink: 0;
   display: inline-flex; align-items: center; gap: 5px;
-  max-width: 126px; height: 26px; padding: 0 7px 0 8px;
-  border: 1px solid transparent; border-radius: 8px;
-  background: transparent;
-  color: var(--text-2); font: 500 12px/1 var(--sans);
-  box-shadow: none;
+  max-width: 126px; height: 28px; padding: 0 9px 0 10px;
+  border: 1px solid rgba(15, 23, 42, 0.10); border-radius: 9999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 247, 252, 0.86) 100%);
+  color: var(--text); font: 500 12px/1 var(--sans);
+  box-shadow:
+    0 4px 12px -2px rgba(15, 23, 42, 0.10),
+    0 1px 2px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 #ffffff,
+    inset 0 -1px 1px rgba(15, 23, 42, 0.05);
+  backdrop-filter: blur(16px) saturate(180%);
   cursor: pointer; -webkit-app-region: no-drag; z-index: 3;
-  transition: background .14s, border-color .14s, color .14s, box-shadow .14s;
+  transition: transform .22s cubic-bezier(.16, 1, .3, 1), background .2s ease, border-color .2s ease, box-shadow .22s ease, color .14s ease;
 }
 .pf-chip:hover {
-  color: var(--text); border-color: var(--line); background: var(--nav-active);
-  box-shadow: var(--nav-active-shadow);
+  color: var(--text);
+  border-color: rgba(15, 23, 42, 0.18);
+  transform: translateY(-1px);
+  box-shadow:
+    0 6px 16px -2px rgba(15, 23, 42, 0.14),
+    0 1px 3px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 #ffffff;
+}
+.pf-chip:active {
+  transform: translateY(0.5px) scale(.97);
 }
 .pf-chip.open, .pf-chip[aria-expanded="true"] {
-  color: var(--text); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: var(--nav-active);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--text); border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent),
+    0 4px 12px -2px rgba(15, 23, 42, 0.12),
+    inset 0 1px 0 #ffffff;
+}
+[data-theme="dark"] .pf-chip {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.04) 100%);
+  color: var(--text);
+  box-shadow:
+    0 4px 14px -2px rgba(0, 0, 0, 0.42),
+    0 1px 2px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.34),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.35);
+}
+[data-theme="dark"] .pf-chip:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.17) 0%, rgba(255, 255, 255, 0.06) 100%);
+  box-shadow:
+    0 8px 20px -2px rgba(0, 0, 0, 0.50),
+    0 2px 4px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.46),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.35);
+}
+[data-theme="dark"] .pf-chip.open,
+[data-theme="dark"] .pf-chip[aria-expanded="true"] {
+  border-color: color-mix(in srgb, var(--accent) 65%, rgba(255, 255, 255, 0.2));
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--accent) 26%, transparent),
+    0 6px 16px -2px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.36);
 }
 .pf-dot {
   width: 6px; height: 6px; border-radius: 50%; background: var(--green); flex-shrink: 0;
