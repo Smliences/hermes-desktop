@@ -31,7 +31,7 @@
 
 ## 下载与安装
 
-- **macOS (x64)**：前往 [Releases v0.2.1](https://github.com/Smliences/hermes-desktop/releases/tag/v0.2.1) 下载 `Hermes.Desktop.Client-0.2.1.dmg`。
+- **macOS (x64)**：前往 [Releases v0.2.2](https://github.com/Smliences/hermes-desktop/releases/tag/v0.2.2) 下载 `Hermes.Desktop.Client-0.2.2.dmg`。
 - **Gatekeeper 提示**：当前为本地未签名构建包，首次打开若提示「无法验证开发者」，请前往 **系统设置 → 隐私与安全性** 点击 **仍要打开**。
 
 ### 前置依赖：`hermes` CLI

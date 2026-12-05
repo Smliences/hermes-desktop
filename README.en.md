@@ -31,7 +31,7 @@ An Electron desktop client for the local `hermes` CLI (Nous Research Hermes Agen
 
 ## Download & Install
 
-- **macOS (x64)**: Download `Hermes.Desktop.Client-0.2.1.dmg` from [Releases v0.2.1](https://github.com/Smliences/hermes-desktop/releases/tag/v0.2.1).
+- **macOS (x64)**: Download `Hermes.Desktop.Client-0.2.2.dmg` from [Releases v0.2.2](https://github.com/Smliences/hermes-desktop/releases/tag/v0.2.2).
 - **Gatekeeper Note**: This is an unsigned local build. On first launch, go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
 ### Prerequisite: `hermes` CLI
