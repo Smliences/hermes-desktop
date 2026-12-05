@@ -650,7 +650,7 @@ function grpRenderStage(opts = {}) {
   grpRenderDrawer();
 }
 
-function grpRenderDrawer() {
+function grpRenderDrawer(forceForm = false) {
   const drawer = $('#grp-drawer');
   if (!drawer) return;
   drawer.hidden = !GRP.drawerOpen || !GRP.room;
@@ -659,35 +659,38 @@ function grpRenderDrawer() {
   const room = GRP.room;
   const ctx = GRP.context || { purpose: '', notes: '', routing: 'everyone', leadMemberId: '' };
   const members = Array.isArray(room.members) ? room.members : [];
+  const skipForm = !forceForm && !!GRP.drawerDirty && GRP._drawerDirtyRoom === room.roomId;
 
-  const renameInput = $('#grp-set-name');
-  if (renameInput && document.activeElement !== renameInput) renameInput.value = room.name || '';
+  if (!skipForm) {
+    const renameInput = $('#grp-set-name');
+    if (renameInput && document.activeElement !== renameInput) renameInput.value = room.name || '';
 
-  const purposeEl = $('#grp-set-purpose');
-  if (purposeEl && document.activeElement !== purposeEl) purposeEl.value = ctx.purpose || '';
+    const purposeEl = $('#grp-set-purpose');
+    if (purposeEl && document.activeElement !== purposeEl) purposeEl.value = ctx.purpose || '';
 
-  const notesEl = $('#grp-set-notes');
-  if (notesEl && document.activeElement !== notesEl) notesEl.value = ctx.notes || '';
+    const notesEl = $('#grp-set-notes');
+    if (notesEl && document.activeElement !== notesEl) notesEl.value = ctx.notes || '';
 
-  // 路由分段按钮
-  drawer.querySelectorAll('[data-grp-routing]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.grpRouting === (ctx.routing || 'everyone'));
-  });
+    // 路由分段按钮
+    drawer.querySelectorAll('[data-grp-routing]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.grpRouting === (ctx.routing || 'everyone'));
+    });
 
-  const leadWrap = $('#grp-lead-wrap');
-  const leadSel = $('#grp-set-lead');
-  if (leadWrap && leadSel) {
-    leadWrap.hidden = ctx.routing !== 'lead';
-    const curVal = ctx.leadMemberId || (members[0] ? members[0].memberId : '');
-    const items = members.map((m) => ({
-      value: m.memberId,
-      label: `@${m.handle} (${m.profile})`,
-    }));
-    if (typeof leadSel.setOptions === 'function') {
-      leadSel.setOptions(items, '选择主控成员');
-      leadSel.value = curVal;
-    } else {
-      leadSel.value = curVal;
+    const leadWrap = $('#grp-lead-wrap');
+    const leadSel = $('#grp-set-lead');
+    if (leadWrap && leadSel) {
+      leadWrap.hidden = ctx.routing !== 'lead';
+      const curVal = ctx.leadMemberId || (members[0] ? members[0].memberId : '');
+      const items = members.map((m) => ({
+        value: m.memberId,
+        label: `@${m.handle} (${m.profile})`,
+      }));
+      if (typeof leadSel.setOptions === 'function') {
+        leadSel.setOptions(items, '选择主控成员');
+        leadSel.value = curVal;
+      } else {
+        leadSel.value = curVal;
+      }
     }
   }
 
@@ -809,6 +812,7 @@ async function grpSendMessage() {
   if (!text) return;
   if (typeof api.groupsSend !== 'function') return;
 
+  const targetRoomId = GRP.room.roomId;
   GRP.sending = true;
   const sendBtn = $('#grp-send-btn');
   if (sendBtn) sendBtn.disabled = true;
@@ -818,21 +822,21 @@ async function grpSendMessage() {
   grpCloseMention();
 
   try {
-    const res = await api.groupsSend({ roomId: GRP.room.roomId, text, threadId: 'main' });
+    const res = await api.groupsSend({ roomId: targetRoomId, text, threadId: 'main' });
+    const sameRoom = !!(GRP.room && GRP.room.roomId === targetRoomId);
     if (!res || !res.ok) {
-      inp.value = savedDraft;
-      grpAutoResizeInput();
+      if (sameRoom) { inp.value = savedDraft; grpAutoResizeInput(); }
       toast((res && res.error) || '发送失败', 2600);
       return;
     }
     GRP.lastSendAt = Date.now();
+    if (!sameRoom) return;
     if (res.event && res.event.seq) grpMergeEvents([res.event]);
     grpRenderStage({ scrollBottom: true });
     await grpSyncActiveRoom({ quiet: true });
     grpSchedulePoll();
   } catch (e) {
-    inp.value = savedDraft;
-    grpAutoResizeInput();
+    if (GRP.room && GRP.room.roomId === targetRoomId) { inp.value = savedDraft; grpAutoResizeInput(); }
     toast(`发送失败：${(e && e.message) || e}`, 2600);
   } finally {
     GRP.sending = false;
@@ -842,69 +846,65 @@ async function grpSendMessage() {
 
 async function grpStopRoom() {
   if (!GRP.room || typeof api.groupsStop !== 'function') return;
-  const res = await api.groupsStop({ roomId: GRP.room.roomId });
-  if (!res || !res.ok) {
-    toast((res && res.error) || '停止失败', 2400);
-    return;
-  }
-  toast('已发送停止请求', 1600);
-  await grpSyncActiveRoom({ quiet: true });
-  grpSchedulePoll();
+  try {
+    const res = await api.groupsStop({ roomId: GRP.room.roomId });
+    if (!res || !res.ok) { toast((res && res.error) || '停止失败', 2400); return; }
+    toast('已发送停止请求', 1600);
+    await grpSyncActiveRoom({ quiet: true });
+    grpSchedulePoll();
+  } catch (e) { toast(`停止失败：${(e && e.message) || e}`, 2400); }
 }
 
 async function grpContinueDiscussion(discussionEventId) {
   if (!GRP.room || !discussionEventId || typeof api.groupsContinue !== 'function') return;
-  const res = await api.groupsContinue({ roomId: GRP.room.roomId, discussionEventId });
-  if (!res || !res.ok) {
-    toast((res && res.error) || '继续讨论失败', 2600);
-    return;
-  }
-  GRP.lastSendAt = Date.now();
-  toast('已延展讨论轮次', 1600);
-  await grpSyncActiveRoom({ quiet: true });
-  grpSchedulePoll();
+  try {
+    const res = await api.groupsContinue({ roomId: GRP.room.roomId, discussionEventId });
+    if (!res || !res.ok) { toast((res && res.error) || '继续讨论失败', 2600); return; }
+    GRP.lastSendAt = Date.now();
+    toast('已延展讨论轮次', 1600);
+    await grpSyncActiveRoom({ quiet: true });
+    grpSchedulePoll();
+  } catch (e) { toast(`继续讨论失败：${(e && e.message) || e}`, 2600); }
 }
 
 async function grpApproveAction(idx, choice) {
   const acts = (GRP.driverStatus && GRP.driverStatus.pendingActions) || [];
   const act = acts[idx];
   if (!act || !GRP.room || typeof api.groupsApprove !== 'function') return;
-  const res = await api.groupsApprove({
-    roomId: GRP.room.roomId,
-    memberId: act.memberId,
-    taskId: act.taskId,
-    executionGeneration: act.executionGeneration,
-    requestId: act.requestId,
-    choice,
-  });
-  if (!res || !res.ok) {
-    toast((res && res.error) || '审批提交失败', 2600);
-    return;
-  }
-  toast(choice === 'once' ? '已允许本次操作' : '已拒绝该操作', 1600);
-  GRP.lastSendAt = Date.now();
-  await grpSyncActiveRoom({ quiet: true });
-  grpSchedulePoll();
+  try {
+    const res = await api.groupsApprove({
+      roomId: GRP.room.roomId,
+      memberId: act.memberId,
+      taskId: act.taskId,
+      executionGeneration: act.executionGeneration,
+      requestId: act.requestId,
+      choice,
+    });
+    if (!res || !res.ok) { toast((res && res.error) || '审批提交失败', 2600); return; }
+    toast(choice === 'once' ? '已允许本次操作' : '已拒绝该操作', 1600);
+    GRP.lastSendAt = Date.now();
+    await grpSyncActiveRoom({ quiet: true });
+    grpSchedulePoll();
+  } catch (e) { toast(`审批提交失败：${(e && e.message) || e}`, 2600); }
 }
 
 async function grpRetryAction(idx) {
   const acts = (GRP.driverStatus && GRP.driverStatus.pendingActions) || [];
   const act = acts[idx];
   if (!act || !GRP.room || typeof api.groupsRetry !== 'function') return;
-  const res = await api.groupsRetry({
-    roomId: GRP.room.roomId,
-    taskId: act.taskId,
-    memberId: act.memberId || undefined,
-    executionGeneration: act.executionGeneration || undefined,
-  });
-  if (!res || !res.ok) {
-    toast((res && res.error) || '重试失败', 2600);
-    return;
-  }
-  toast('已重新派发成员回合', 1600);
-  GRP.lastSendAt = Date.now();
-  await grpSyncActiveRoom({ quiet: true });
-  grpSchedulePoll();
+  try {
+    const res = await api.groupsRetry({
+      roomId: GRP.room.roomId,
+      taskId: act.taskId,
+      memberId: act.memberId || undefined,
+      executionGeneration: act.executionGeneration || undefined,
+    });
+    if (!res || !res.ok) { toast((res && res.error) || '重试失败', 2600); return; }
+    toast('已重新派发成员回合', 1600);
+    GRP.lastSendAt = Date.now();
+    await grpSyncActiveRoom({ quiet: true });
+    grpSchedulePoll();
+  } catch (e) { toast(`重试失败：${(e && e.message) || e}`, 2600); }
 }
 
 async function grpSaveRename() {
@@ -912,10 +912,13 @@ async function grpSaveRename() {
   if (!inp || !GRP.room || typeof api.groupsRename !== 'function') return;
   const name = inp.value.trim();
   if (!name) { toast('群聊名称不能为空', 2000); return; }
-  const res = await api.groupsRename({ roomId: GRP.room.roomId, name });
-  if (!res || !res.ok) { toast((res && res.error) || '重命名失败', 2400); return; }
-  toast('群聊名称已更新', 1600);
-  await grpSyncActiveRoom({ quiet: true });
+  try {
+    const res = await api.groupsRename({ roomId: GRP.room.roomId, name });
+    if (!res || !res.ok) { toast((res && res.error) || '重命名失败', 2400); return; }
+    GRP.drawerDirty = false;
+    toast('群聊名称已更新', 1600);
+    await grpSyncActiveRoom({ quiet: true });
+  } catch (e) { toast(`重命名失败：${(e && e.message) || e}`, 2400); }
 }
 
 async function grpSaveContext() {
@@ -926,36 +929,39 @@ async function grpSaveContext() {
   const routing = (activeSeg && activeSeg.dataset.grpRouting) || 'everyone';
   const leadSel = $('#grp-set-lead');
   const leadMemberId = routing === 'lead' ? ((leadSel && leadSel.value) || '') : '';
-  const res = await api.groupsContext({
-    roomId: GRP.room.roomId,
-    purpose,
-    notes,
-    routing,
-    leadMemberId,
-  });
-  if (!res || !res.ok) { toast((res && res.error) || '保存群聊设定失败', 2600); return; }
-  toast('群聊设定已保存', 1600);
-  await grpSyncActiveRoom({ quiet: true });
+  try {
+    const res = await api.groupsContext({
+      roomId: GRP.room.roomId,
+      purpose,
+      notes,
+      routing,
+      leadMemberId,
+    });
+    if (!res || !res.ok) { toast((res && res.error) || '保存群聊设定失败', 2600); return; }
+    GRP.drawerDirty = false;
+    toast('群聊设定已保存', 1600);
+    await grpSyncActiveRoom({ quiet: true });
+  } catch (e) { toast(`保存群聊设定失败：${(e && e.message) || e}`, 2600); }
 }
 
 async function grpConfirmDisband() {
   if (!GRP.room || typeof api.groupsDisband !== 'function') return;
   const rid = GRP.room.roomId;
-  const res = await api.groupsDisband({ roomId: rid });
-  if (!res || !res.ok) {
-    toast((res && res.error) || '解散群聊失败', 2600);
-    return;
-  }
-  GRP.disbandConfirm = false;
-  GRP.drawerOpen = false;
-  GRP.rooms = GRP.rooms.filter((r) => r.roomId !== rid);
-  GRP.activeRoomId = '';
-  GRP.room = null;
-  GRP.events = [];
-  GRP.cursor = 0;
-  toast('群聊已解散', 1800);
-  if (GRP.rooms.length) await grpSelectRoom(GRP.rooms[0].roomId, { keepEvents: false });
-  else { grpRenderSidebar(); grpRenderStage(); }
+  try {
+    const res = await api.groupsDisband({ roomId: rid });
+    if (!res || !res.ok) { toast((res && res.error) || '解散群聊失败', 2600); return; }
+    GRP.disbandConfirm = false;
+    GRP.drawerOpen = false;
+    GRP.drawerDirty = false;
+    GRP.rooms = GRP.rooms.filter((r) => r.roomId !== rid);
+    GRP.activeRoomId = '';
+    GRP.room = null;
+    GRP.events = [];
+    GRP.cursor = 0;
+    toast('群聊已解散', 1800);
+    if (GRP.rooms.length) await grpSelectRoom(GRP.rooms[0].roomId, { keepEvents: false });
+    else { grpRenderSidebar(); grpRenderStage(); }
+  } catch (e) { toast(`解散群聊失败：${(e && e.message) || e}`, 2600); }
 }
 
 /* ---------- 创建群聊弹窗 ---------- */
@@ -1221,49 +1227,57 @@ async function grpSaveMemberModel(confirmExpensive = false) {
   const provMeta = providers.find((p) => p.slug === provider);
   const baseUrl = (provMeta && provMeta.baseUrl) || '';
 
+  const targetProfile = mm.activeProfile;
   mm.saving = true;
   mm.pendingConfirm = null;
   if (errEl) errEl.textContent = '';
   grpSyncModelDropdowns();
   try {
     const res = await api.groupsSetMemberModel({
-      profile: mm.activeProfile,
+      profile: targetProfile,
       provider,
       model,
       baseUrl,
       confirmExpensiveModel: confirmExpensive === true,
     });
     mm.saving = false;
+    const sameProfile = mm.open && mm.activeProfile === targetProfile;
     if (res && res.confirmRequired) {
-      mm.pendingConfirm = { message: res.confirmMessage || '该模型费用较高，请确认是否继续切换。' };
-      grpSyncModelDropdowns();
+      if (sameProfile) {
+        mm.pendingConfirm = { message: res.confirmMessage || '该模型费用较高，请确认是否继续切换。' };
+        grpSyncModelDropdowns();
+      }
       return;
     }
     if (!res || !res.ok) {
-      if (errEl) errEl.textContent = (res && res.error) || '保存模型失败';
-      grpSyncModelDropdowns();
+      if (sameProfile && errEl) errEl.textContent = (res && res.error) || '保存模型失败';
+      if (sameProfile) grpSyncModelDropdowns();
       return;
     }
-    GRP.profileModels[mm.activeProfile] = {
-      profile: mm.activeProfile,
+    GRP.profileModels[targetProfile] = {
+      profile: targetProfile,
       provider: res.provider || provider,
       model: res.model || model,
       baseUrl: res.baseUrl || baseUrl,
     };
-    if (mm.options) {
-      mm.options.provider = GRP.profileModels[mm.activeProfile].provider;
-      mm.options.model = GRP.profileModels[mm.activeProfile].model;
+    if (sameProfile) {
+      if (mm.options) {
+        mm.options.provider = GRP.profileModels[targetProfile].provider;
+        mm.options.model = GRP.profileModels[targetProfile].model;
+      }
+      mm.selectedProvider = GRP.profileModels[targetProfile].provider;
+      mm.selectedModel = GRP.profileModels[targetProfile].model;
+      grpSyncModelDropdowns();
     }
-    mm.selectedProvider = GRP.profileModels[mm.activeProfile].provider;
-    mm.selectedModel = GRP.profileModels[mm.activeProfile].model;
-    toast(`已将 ${mm.activeProfile} 的模型设为 ${mm.selectedModel}`, 2000);
-    grpSyncModelDropdowns();
+    toast(`已将 ${targetProfile} 的模型设为 ${GRP.profileModels[targetProfile].model}`, 2000);
     grpRenderStage();
     if (GRP.createOpen) grpRenderCreateModal();
   } catch (e) {
     mm.saving = false;
-    if (errEl) errEl.textContent = (e && e.message) || '保存模型失败';
-    grpSyncModelDropdowns();
+    if (mm.open && mm.activeProfile === targetProfile) {
+      if (errEl) errEl.textContent = (e && e.message) || '保存模型失败';
+      grpSyncModelDropdowns();
+    }
   }
 }
 
@@ -1468,7 +1482,9 @@ function setupGroups() {
     if (!seg) return;
     const mode = seg.dataset.grpRouting;
     GRP.context = { ...(GRP.context || {}), routing: mode };
-    grpRenderDrawer();
+    GRP.drawerDirty = true;
+    GRP._drawerDirtyRoom = GRP.room ? GRP.room.roomId : '';
+    grpRenderDrawer(true);
   };
   const disbandBtn = $('#grp-disband-btn');
   if (disbandBtn) disbandBtn.onclick = () => {
@@ -1579,6 +1595,18 @@ function setupGroups() {
     GRP.modelModal.pendingConfirm = null;
   };
 
+  // 标记设定抽屉表单为未保存（防止 700ms/4s 轮询冲掉用户刚改的路由/目标/备忘）
+  const drawerEl = $('#grp-drawer');
+  if (drawerEl) {
+    const markDirty = () => { GRP.drawerDirty = true; GRP._drawerDirtyRoom = GRP.room ? GRP.room.roomId : ''; };
+    for (const id of ['#grp-set-name', '#grp-set-purpose', '#grp-set-notes']) {
+      const el = $(id);
+      if (el) el.addEventListener('input', markDirty);
+    }
+    const leadSel = $('#grp-set-lead');
+    if (leadSel) leadSel.addEventListener('change', markDirty);
+  }
+
   // 全局键盘 Esc + 窗口可见性恢复轮询
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
@@ -1587,7 +1615,8 @@ function setupGroups() {
     if (GRP.mentionOpen) { grpCloseMention(); return; }
     if (GRP.modelModal.open) { grpCloseModelModal(); return; }
     if (GRP.createOpen) { grpCloseCreateModal(); return; }
-    if (GRP.drawerOpen) { GRP.drawerOpen = false; GRP.disbandConfirm = false; grpRenderStage(); return; }
+    if (GRP.drawerOpen) { GRP.drawerOpen = false; GRP.drawerDirty = false; GRP.disbandConfirm = false; grpRenderStage(); return; }
+    closeGroupsPage();
   });
   document.addEventListener('visibilitychange', () => {
     const page = $('#groups-page');

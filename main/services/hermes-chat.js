@@ -169,6 +169,7 @@ class GatewayTurn {
         this.liveId = tab.liveId;
         this.storedId = tab.storedId || this.storedId;
         this.executionGeneration = Number(tab.executionGeneration) || 0;
+        this.revision = Number(tab.revision) || 0;
         // 复用活会话时必须重建事件路由索引：回合结束会清理 liveByTab，
         // 漏掉这一步会让同一个会话的第二轮收不到任何后端事件。
         liveByTab.set(this.liveId, this.tabId);
@@ -181,7 +182,9 @@ class GatewayTurn {
           const r = await gw.rpc('session.resume', resumeParams, 30000);
           this.liveId = r?.session_id || '';
           if (Number.isInteger(r?.execution_generation)) this.executionGeneration = r.execution_generation;
+          if (Number.isInteger(r?.revision)) this.revision = r.revision;
           if (r?.info?.model) this.model = this.model || r.info.model;
+          if (r?.info?.provider && tab && !tab.provider) tab.provider = r.info.provider;
           if (this.liveId) liveByTab.set(this.liveId, this.tabId);
           // resume 的 info 里自带 usage 快照（模型 / token / 上下文占用），作为初值
           if (r && r.usage && typeof r.usage === 'object') {
@@ -217,42 +220,99 @@ class GatewayTurn {
         this.liveId = r.session_id;
         this.storedId = r.stored_session_id || this.storedId;
         if (Number.isInteger(r.execution_generation)) this.executionGeneration = r.execution_generation;
+        if (Number.isInteger(r.revision)) this.revision = r.revision;
         if (r.info?.model) this.model = this.model || r.info.model;
+        this.createdProvider = r.info?.provider || '';
         liveByTab.set(this.liveId, this.tabId);
       }
       if (tab) {
         tab.liveId = this.liveId;
         tab.storedId = this.storedId;
         tab.executionGeneration = this.executionGeneration;
+        tab.revision = Number.isInteger(this.revision) ? this.revision : (Number(tab.revision) || 0);
         if (createdNow) {
           tab.model = this.opts.model || this.model || '';
-          tab.provider = '';
+          tab.provider = this.createdProvider || '';
           tab.reasoning = this.opts.reasoning || '';
         }
       }
 
-      // ---- 模型/提供商/推理力度切换（对齐官方 /model <model> --provider <slug>）----
+      // ---- 模型/提供商/推理力度切换 ----
+      // canonical host-gateway 必须走 revision-fenced `session.mutate` (operation="model")；
+      // standalone serve 仍走 `slash.exec` `/model ...`。
       {
         const nextModel = this.opts.model || '';
         const nextProvider = this.opts.provider || '';
         const nextReasoning = this.opts.reasoning || '';
         const normR = (v) => (v && v !== 'default' ? v : '');
+        const baseProvider = createdNow ? (this.createdProvider || '') : prevProvider;
         const modelChanged = !createdNow && !!(nextModel && nextModel !== prevModel);
-        const providerChanged = !!(nextProvider && nextProvider !== (createdNow ? '' : prevProvider));
+        const providerChanged = !!(nextProvider && nextProvider !== baseProvider);
         const reasoningChanged = !createdNow && normR(nextReasoning) !== normR(prevReasoning);
         const syncModel = nextModel || this.model || prevModel;
-        const syncProvider = nextProvider || (createdNow ? '' : prevProvider);
+        const syncProvider = nextProvider || baseProvider;
         if ((modelChanged || providerChanged || reasoningChanged) && syncModel) {
           const eff = normR(nextReasoning);
-          const cmd = `/model ${syncModel}${syncProvider ? ` --provider ${syncProvider}` : ''}${eff ? ` --reasoning ${eff}` : ''}`;
-          try {
-            await gw.rpc('slash.exec', { session_id: this.liveId, command: cmd }, 30000);
-            if (tab) {
-              tab.model = syncModel;
-              tab.provider = syncProvider;
-              tab.reasoning = nextReasoning;
-            }
-          } catch { /* 切换失败时不写 tab 状态，下轮可重试 */ }
+          if (isHostGateway) {
+            const doMutate = (operation, payload) => gw.rpc('session.mutate', {
+              session_id: this.liveId,
+              request_id: `req_${operation}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+              expected_revision: Number.isInteger(this.revision) ? this.revision : 0,
+              expected_generation: Number.isInteger(this.executionGeneration) ? this.executionGeneration : 0,
+              operation,
+              payload,
+            }, 30000);
+            const runWithRetry = async (operation, payload) => {
+              let mr;
+              try {
+                mr = await doMutate(operation, payload);
+              } catch (err) {
+                const msg = String((err && err.message) || err || '');
+                if (/revision_conflict|stale_generation/i.test(msg)) {
+                  const snap = await gw.rpc('session.resume', { session_id: this.liveId, ...(profile.current() ? { profile: profile.current() } : {}) }, 15000);
+                  if (Number.isInteger(snap?.revision)) this.revision = snap.revision;
+                  if (Number.isInteger(snap?.execution_generation)) this.executionGeneration = snap.execution_generation;
+                  mr = await doMutate(operation, payload);
+                } else {
+                  throw err;
+                }
+              }
+              if (Number.isInteger(mr?.revision)) this.revision = mr.revision;
+              if (Number.isInteger(mr?.execution_generation)) this.executionGeneration = mr.execution_generation;
+              return mr;
+            };
+            try {
+              const onlyResetReasoning = !modelChanged && !providerChanged && reasoningChanged && (!eff || eff === 'none');
+              if (onlyResetReasoning) {
+                await runWithRetry('reasoning', { effort: eff === 'none' ? 'none' : null });
+              } else {
+                const payload = { model: syncModel };
+                if (syncProvider) payload.provider = syncProvider;
+                if (eff && eff !== 'none') payload.reasoning = eff;
+                await runWithRetry('model', payload);
+                if (reasoningChanged && (!eff || eff === 'none')) {
+                  await runWithRetry('reasoning', { effort: eff === 'none' ? 'none' : null }).catch(() => {});
+                }
+              }
+              if (tab) {
+                tab.revision = this.revision;
+                tab.executionGeneration = this.executionGeneration;
+                tab.model = syncModel;
+                tab.provider = syncProvider;
+                tab.reasoning = nextReasoning;
+              }
+            } catch { /* 切换失败时不写 tab 状态，下轮可重试 */ }
+          } else {
+            const cmd = `/model ${syncModel}${syncProvider ? ` --provider ${syncProvider}` : ''}${eff ? ` --reasoning ${eff}` : ''}`;
+            try {
+              await gw.rpc('slash.exec', { session_id: this.liveId, command: cmd }, 30000);
+              if (tab) {
+                tab.model = syncModel;
+                tab.provider = syncProvider;
+                tab.reasoning = nextReasoning;
+              }
+            } catch { /* 切换失败时不写 tab 状态，下轮可重试 */ }
+          }
         }
       }
 
@@ -1172,7 +1232,7 @@ class ChatChannel {
           gapTab.liveId = '';
         }
         if (gapTab.current && !gapTab.current.finished) {
-          gapTab.current.emit({ type: 'notice', text: '连接恢复期间部分流式事件已过期，下次操作将按会话快照同步' });
+          gapTab.current._emit({ type: 'notice', text: '连接恢复期间部分流式事件已过期，下次操作将按会话快照同步' });
         }
       }
       return;

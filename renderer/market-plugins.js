@@ -151,10 +151,20 @@ function withScrollKept(page, fn) {
 }
 async function loadLive(kind, page, { force = false, revalidate = false, quiet = false } = {}) {
   const api = window.hermesAPI;
-  const r = kind === 'plugins' ? await api.pluginsList({ force, revalidate })
-                              : await api.skillsList({ force, revalidate });
+  let r = null;
+  try {
+    r = kind === 'plugins' ? await api.pluginsList({ force, revalidate })
+                           : await api.skillsList({ force, revalidate });
+  } catch (err) {
+    r = { ok: false, error: (err && err.message) || String(err) };
+  }
   if (!r || !r.ok) {
-    if (!quiet) toast(`${kind === 'plugins' ? '插件' : '技能'}读取失败：${(r && r.error) || '未知错误'}`, 2800);
+    const errMsg = (r && r.error) || '未知错误';
+    if (!quiet) toast(`${kind === 'plugins' ? '插件' : '技能'}读取失败：${errMsg}`, 2800);
+    // 首次读取失败时不能把 liveData 一直留在 null（否则页面永远卡在骨架屏 loading）
+    if (!liveData[kind]) liveData[kind] = [];
+    liveMeta[kind] = { stale: false, ageMs: 0, warning: errMsg };
+    if (page && !page.hidden) withScrollKept(page, () => renderSubpageRows(page));
     return false;
   }
   liveMeta[kind] = { stale: !!r.stale, ageMs: r.ageMs || 0, warning: r.warning || '' };
@@ -207,6 +217,8 @@ function toggleSubpage(page, show) {
     document.querySelectorAll('.subpage').forEach((pg) => {
       if (pg === page) return;
       if (pg.id === 'groups-page') { try { closeGroupsPage(); } catch {} }
+      else if (pg.id === 'kanban-page') { try { closeKanbanPage(); } catch {} }
+      else if (pg.id === 'gateway-page') { try { closeGatewayPage(); } catch {} }
       else pg.hidden = true;
     });
     showSubpageList(page);
@@ -455,9 +467,12 @@ function setupSubpage(page) {
     // 强制重读要真跑一次 CLI/Python（6–8s），先把预期说清楚，别让人以为点空了
     if (isNativeCLI()) toast(`正在重新读取${label}，约需 6–8 秒…`, 2200);
     let ok = true;
-    if (isNativeCLI()) ok = await loadLive(kind, page, { force: true });
-    else showSubpageList(page);
-    if (sp) sp.hidden = true; if (g) g.hidden = false;
+    try {
+      if (isNativeCLI()) ok = await loadLive(kind, page, { force: true });
+      else showSubpageList(page);
+    } finally {
+      if (sp) sp.hidden = true; if (g) g.hidden = false;
+    }
     if (ok !== false) toast(`${label}列表已刷新`, 1200);
   };
   const toggleMenu = () => { const m = page.querySelector('.pp-menu'); if (m) m.hidden = !m.hidden; };
@@ -762,7 +777,12 @@ function mkSwitchKind(kind) {
 }
 function openMarket(kind, from) {
   mk.returnTo = from || (kind === 'skills' ? 'skills-page' : 'plugins-page');
-  document.querySelectorAll('.subpage').forEach((pg) => { pg.hidden = true; });
+  document.querySelectorAll('.subpage').forEach((pg) => {
+    if (pg.id === 'groups-page') { try { closeGroupsPage(); } catch {} }
+    else if (pg.id === 'kanban-page') { try { closeKanbanPage(); } catch {} }
+    else if (pg.id === 'gateway-page') { try { closeGatewayPage(); } catch {} }
+    else pg.hidden = true;
+  });
   $('#market-page').hidden = false;
   mkSwitchKind(kind || (mk.returnTo === 'skills-page' ? 'skills' : 'plugins'));
 }

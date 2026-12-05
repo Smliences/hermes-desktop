@@ -101,10 +101,11 @@ function renderTabs() {
   const pEl = $('#chat-proj-badge');
   if (pEl) {
     const cwd = tab && tab.cwd ? String(tab.cwd).trim() : '';
-    const proj = cwd && Array.isArray(state.projects)
-      ? state.projects.find((p) => p && p.path === cwd)
+    const normCwd = cwd.replace(/\/+$/, '');
+    const proj = normCwd && Array.isArray(state.projectsTree)
+      ? state.projectsTree.find((p) => p && String(p.path || '').replace(/\/+$/, '') === normCwd)
       : null;
-    const label = (proj && proj.name) || (cwd ? cwd.split('/').filter(Boolean).pop() : '');
+    const label = (proj && (proj.label || proj.name)) || (cwd ? cwd.split('/').filter(Boolean).pop() : '');
     if (label) {
       pEl.textContent = label;
       pEl.title = cwd || label;
@@ -770,6 +771,7 @@ async function init() {
       else if (act === 'kanban' && typeof showKanban === 'function') showKanban(true);
       else if (act && typeof act === 'object' && act.type === 'set-model') {
         state.config.model = String(act.model || '');
+        if (act.provider !== undefined) state.config.modelProvider = String(act.provider || '');
         dismissModelDrift();
         updateStatus();
       }

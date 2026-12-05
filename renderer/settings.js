@@ -682,7 +682,12 @@ function renderHealthPanel(panel, cat) {
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'hc-run'; btn.textContent = c.slow ? '运行深度体检' : '运行';
     btn.disabled = !isNativeCLI();
-    btn.onclick = () => { if (!healthRunning) runHealthCard(c, card); };
+    btn.onclick = async () => {
+      if (healthRunning) return;
+      healthRunning = true;
+      try { await runHealthCard(c, card); }
+      finally { healthRunning = false; }
+    };
     const out = document.createElement('pre'); out.className = 'hc-out'; out.hidden = true;
     card.append(btn, out);
     grid.appendChild(card);
@@ -696,15 +701,20 @@ function renderHealthPanel(panel, cat) {
     `不能据此判定配置损坏；请以输出里的具体条目为准。修复请在终端执行对应 CLI 命令。`;
   panel.appendChild(disclaimer);
 
+  const myEpoch = settingsPanelEpoch;
   runQuick.onclick = async () => {
     if (healthRunning) return;
     healthRunning = true; runQuick.disabled = true; runQuick.textContent = '运行中…';
-    for (const c of HEALTH_CHECKS.filter((x) => !x.slow)) {
-      const entry = cards.get(c.key);
-      if (entry) await runHealthCard(c, entry.card);
+    try {
+      for (const c of HEALTH_CHECKS.filter((x) => !x.slow)) {
+        if (settingsPanelEpoch !== myEpoch) return;
+        const entry = cards.get(c.key);
+        if (entry) await runHealthCard(c, entry.card);
+      }
+      if (settingsPanelEpoch === myEpoch) toast('快速检查完成', 1400);
+    } finally {
+      healthRunning = false; runQuick.disabled = false; runQuick.textContent = '运行快速检查（4 项）';
     }
-    healthRunning = false; runQuick.disabled = false; runQuick.textContent = '运行快速检查（4 项）';
-    toast('快速检查完成', 1400);
   };
 }
 

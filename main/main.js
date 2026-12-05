@@ -64,10 +64,10 @@ function boot() {
   chat.startBackend();
 
   // ---- 配置（userData/config.json）----
-  const CONFIG_SCHEMA = { model: 'string', reasoning: 'string', yolo: 'boolean' };
+  const CONFIG_SCHEMA = { model: 'string', modelProvider: 'string', reasoning: 'string', yolo: 'boolean' };
   function configPath() { return path.join(app.getPath('userData'), 'config.json'); }
   function loadConfig() {
-    const base = { model: '', reasoning: 'none', yolo: false };
+    const base = { model: '', modelProvider: '', reasoning: 'none', yolo: false };
     try { return { ...base, ...JSON.parse(fs.readFileSync(configPath(), 'utf8')) }; }
     catch { return base; }
   }

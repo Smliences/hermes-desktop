@@ -231,7 +231,7 @@ function setupKanban() {
   const dpRefresh = $('#kb-dp-workers-refresh'); if (dpRefresh) dpRefresh.onclick = () => kbDispatchLoadWorkers();
   const dpMax = $('#kb-dp-max');
   if (dpMax) {
-    dpMax.onchange = () => { kbDpClearConfirm(); kbDpState('', ''); };
+    dpMax.onchange = () => { kbDpClearConfirm(); kbDpState('', ''); if (typeof kbRenderCapacity === 'function') kbRenderCapacity(); };
     // 下拉里按 Esc 只收派发面板，不冒泡关掉整页
     guardFieldKey(dpMax, () => kbDispatchToggle(false));
   }

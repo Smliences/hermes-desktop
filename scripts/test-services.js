@@ -257,6 +257,40 @@ async function run() {
       assert.strictEqual(md.error_surface.retryable, false);
       assert.match(md.error, /HTTP 400/);
     });
+    await t('listSessions 连接 gateway 后保留 SQLite 全量历史并合并 live 会话', async () => {
+      const mergeDB = path.join(tmp, 'merge-state.db');
+      execFileSync('sqlite3', [mergeDB, [
+        'CREATE TABLE sessions(id TEXT PRIMARY KEY, title TEXT, display_name TEXT, title_source TEXT, model TEXT, message_count INTEGER, input_tokens INTEGER, output_tokens INTEGER, started_at REAL, ended_at REAL, last_activity_at REAL, end_reason TEXT, source TEXT, pinned INTEGER, archived INTEGER, hidden INTEGER);',
+        'CREATE TABLE messages(id INTEGER PRIMARY KEY, session_id TEXT, role TEXT, content TEXT);',
+        "INSERT INTO sessions VALUES('hist-1','历史会话一','','','deepseek-v4.1-flash',4,100,200,1000,1010,1010,'','desktop',0,0,0);",
+        "INSERT INTO sessions VALUES('hist-2','历史会话二','','','deepseek-v4.1-flash',2,50,80,900,910,910,'','cli',0,0,0);",
+        "INSERT INTO sessions VALUES('grp-hidden','Group: grp_1','','','deepseek-v4.1-flash',2,50,80,1500,1510,1510,'','bot_room',0,0,1);",
+        "INSERT INTO sessions VALUES('arch-1','归档会话','','','deepseek-v4.1-flash',2,50,80,1400,1410,1410,'','desktop',0,1,0);",
+      ].join('')], { stdio: 'ignore' });
+      const prev = process.env.HERMES_DB;
+      process.env.HERMES_DB = mergeDB;
+      sessions.setGatewayGetter(() => ({
+        connected: true,
+        rpc: async (method) => {
+          assert.strictEqual(method, 'session.list');
+          return {
+            sessions: [
+              { id: 'live-only-1', title: '新实时会话', started_at: 2000, message_count: 1, running: true },
+            ],
+          };
+        },
+      }));
+      try {
+        const rows = await sessions.listSessions({ limit: 20 });
+        assert.ok(rows.some((r) => r.id === 'live-only-1' && r.running === true), '应合并 gateway live 会话');
+        assert.ok(rows.some((r) => r.id === 'hist-1') && rows.some((r) => r.id === 'hist-2'), '不得覆盖丢弃 SQLite 持久化历史会话');
+        assert.ok(!rows.some((r) => r.id === 'grp-hidden'), '应过滤群聊内部 bot_room / hidden 会话');
+        assert.ok(!rows.some((r) => r.id === 'arch-1'), '应过滤已归档会话');
+      } finally {
+        sessions.setGatewayGetter(null);
+        process.env.HERMES_DB = prev;
+      }
+    });
     process.env.HERMES_DB = prevDB;
   } else {
     console.log('  – 跳过（系统无 sqlite3 CLI）');

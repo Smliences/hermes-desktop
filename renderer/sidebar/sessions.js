@@ -713,7 +713,12 @@ function startRename(s, li) {
     }
     await refreshSessions($('#session-search') ? $('#session-search').value.trim() : '');
   };
-  input.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') finish(false); };
+  input.onkeydown = (e) => {
+    e.stopPropagation();
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+    else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+  };
   input.onblur = () => finish(true);
   input.onclick = (e) => e.stopPropagation();
 }
@@ -779,6 +784,10 @@ async function openSession(sessionId) {
     if (typeof saveDraftFor === 'function') saveDraftFor(cur);
     cur.attachments = [];
     cur.queued = [];
+    delete cur.cwd;
+    cur.model = '';
+    cur.usage = null;
+    cur.lastResult = null;
     if (typeof renderAttach === 'function') renderAttach();
     if (typeof renderQueue === 'function') renderQueue();
   }
@@ -842,16 +851,22 @@ async function openSession(sessionId) {
       || (known ? sessionLabel(known) : '') || '未命名会话';
   } catch (e) { toast('加载历史失败: ' + ((e && e.message) || e)); }
   finally { if (gen === tab.loadGen) tab.loading = false; }
-  // 状态条用量初值（库内累计值；回合进行中会被 gateway 的实时 session.usage 覆盖）
-  try {
-    const us = await api.sessionUsage(sessionId);
-    if (us && us.ok && us.usage) {
-      tab.usage = { input: Number(us.usage.input) || 0, output: Number(us.usage.output) || 0,
-        cacheRead: Number(us.usage.cacheRead) || 0, total: Number(us.usage.total) || 0,
-        calls: Number(us.usage.calls) || 0, cost: Number(us.usage.cost) || 0 };
-      if (us.usage.model) tab.model = us.usage.model;
-    }
-  } catch {}
-  renderTabs(); renderChat(); renderSessions(); updateStatus();
+  if (gen !== tab.loadGen || !state.tabs.includes(tab)) return;
+  renderTabs();
+  if (tab.id === state.activeTabId) { renderChat(); updateStatus(); }
+  renderSessions();
   if (typeof renderAttach === 'function') renderAttach();
+  // 状态条用量初值改为非阻塞后台回写（带代次与存活校验，不拖慢首屏渲染也不串写）
+  if (typeof api.sessionUsage === 'function') {
+    api.sessionUsage(sessionId).then((us) => {
+      if (gen !== tab.loadGen || !state.tabs.includes(tab)) return;
+      if (us && us.ok && us.usage) {
+        tab.usage = { input: Number(us.usage.input) || 0, output: Number(us.usage.output) || 0,
+          cacheRead: Number(us.usage.cacheRead) || 0, total: Number(us.usage.total) || 0,
+          calls: Number(us.usage.calls) || 0, cost: Number(us.usage.cost) || 0 };
+        if (us.usage.model) tab.model = us.usage.model;
+        if (tab.id === state.activeTabId) updateStatus();
+      }
+    }).catch(() => {});
+  }
 }

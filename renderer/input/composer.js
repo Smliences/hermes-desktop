@@ -126,9 +126,15 @@ async function send(text, displayText, targetTab) {
     renderTabs();
   }
   if (typeof renderSessions === 'function') renderSessions();
+  let sendProvider = state.config.modelProvider || '';
+  if (!sendProvider && state.config.model && typeof cliModelState !== 'undefined' && cliModelState && Array.isArray(cliModelState.models)) {
+    const matches = cliModelState.models.filter((m) => m && m.model === state.config.model && m.provider);
+    const uniqProvs = [...new Set(matches.map((m) => m.provider))];
+    if (uniqProvs.length === 1) sendProvider = uniqProvs[0];
+  }
   const payload = {
     tabId: tab.id, query: text, sessionId: tab.sessionId || undefined,
-    model: state.config.model || undefined, provider: state.config.modelProvider || undefined,
+    model: state.config.model || undefined, provider: sendProvider || undefined,
     reasoning: state.config.reasoning,
     yolo: state.config.yolo || undefined,
     // 项目内新建的页签带着项目根：首轮 session.create 以此为 cwd，CLI 按

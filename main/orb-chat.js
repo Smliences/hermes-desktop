@@ -381,7 +381,9 @@ function createOrbChat(opts) {
   ));
 
   handle('orbchat:set-model', async (payload) => (
-    typeof opts.onSetModel === 'function' ? opts.onSetModel(String((payload && payload.model) || '')) : { ok: false, error: 'unsupported' }
+    typeof opts.onSetModel === 'function'
+      ? opts.onSetModel(String((payload && payload.model) || ''), String((payload && payload.provider) || ''))
+      : { ok: false, error: 'unsupported' }
   ));
 
   handle('orbchat:send', async (payload) => {
@@ -401,9 +403,9 @@ function createOrbChat(opts) {
     return ok ? { ok: true } : { ok: false, error: '审批已超时或已处理' };
   });
 
-  ipcMain.on('orbchat:close', (event) => { if (own(event)) close(); });
-  ipcMain.on('orbchat:expand', (event) => { if (own(event)) opts.onExpand(); });
-  ipcMain.on('orbchat:drag', (event, p) => {
+  const onOrbClose = (event) => { if (own(event)) close(); };
+  const onOrbExpand = (event) => { if (own(event)) opts.onExpand(); };
+  const onOrbDrag = (event, p) => {
     if (!own(event) || !p || !win || win.isDestroyed()) return;
     const nx = Number(p.x);
     const ny = Number(p.y);
@@ -436,8 +438,8 @@ function createOrbChat(opts) {
         push('orbchat:state', { dir, side: sideOfBall() });
       }
     }
-  });
-  ipcMain.on('orbchat:dragend', (event) => {
+  };
+  const onOrbDragEnd = (event) => {
     if (!own(event) || !win || win.isDestroyed() || closing) return;
     const b = win.getBounds();
     const area = screen.getDisplayMatching(b).workArea;
@@ -452,11 +454,16 @@ function createOrbChat(opts) {
       push('orbchat:state', { dir, side: sideOfBall() });
     }
     syncOrbToBar(true);
-  });
-  ipcMain.on('orbchat:draft', (event, text) => {
+  };
+  const onOrbDraft = (event, text) => {
     if (!own(event)) return;
     draft = String(text == null ? '' : text).slice(0, DRAFT_MAX);
-  });
+  };
+  ipcMain.on('orbchat:close', onOrbClose);
+  ipcMain.on('orbchat:expand', onOrbExpand);
+  ipcMain.on('orbchat:drag', onOrbDrag);
+  ipcMain.on('orbchat:dragend', onOrbDragEnd);
+  ipcMain.on('orbchat:draft', onOrbDraft);
 
   function open() {
     if (blurTimer) { clearTimeout(blurTimer); blurTimer = null; }
@@ -529,6 +536,7 @@ function createOrbChat(opts) {
     if (blurTimer) { clearTimeout(blurTimer); blurTimer = null; }
     if (shrinkTimer) { clearTimeout(shrinkTimer); shrinkTimer = null; }
     if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
+    if (moveSettleTimer) { clearTimeout(moveSettleTimer); moveSettleTimer = null; }
     closing = false;
     if (sizeTimer) { clearTimeout(sizeTimer); sizeTimer = null; }
     if (sizeDirty && savedSize && typeof opts.onSizeChange === 'function') {
@@ -538,6 +546,13 @@ function createOrbChat(opts) {
     try {
       screen.removeListener('display-removed', onDisplayChange);
       screen.removeListener('display-metrics-changed', onDisplayChange);
+    } catch {}
+    try {
+      ipcMain.removeListener('orbchat:close', onOrbClose);
+      ipcMain.removeListener('orbchat:expand', onOrbExpand);
+      ipcMain.removeListener('orbchat:drag', onOrbDrag);
+      ipcMain.removeListener('orbchat:dragend', onOrbDragEnd);
+      ipcMain.removeListener('orbchat:draft', onOrbDraft);
     } catch {}
     for (const ch of ['orbchat:bootstrap', 'orbchat:sessions', 'orbchat:select-session', 'orbchat:models', 'orbchat:set-model', 'orbchat:send', 'orbchat:abort', 'orbchat:approve']) {
       try { ipcMain.removeHandler(ch); } catch { /* ignore */ }

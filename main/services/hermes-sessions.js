@@ -64,64 +64,107 @@ async function sessionColumns(db) {
 }
 
 /** 列出最近会话。profileName 只接受合法且真实存在的名字，用于「球菜单」
- *  在不切换当前 profile 的前提下读其它实例的会话（纯只读、白名单路径）。 */
+ *  在不切换当前 profile 的前提下读其它实例的会话（纯只读、白名单路径）。
+ *  host-gateway 的 session.list 仅返回当前内存里的 live 会话，因此必须以
+ *  SQLite 持久化全量历史为底，只把 gateway 的实时会话合并进来，绝不覆盖丢弃历史。 */
 async function listSessions({ limit = 50, search = '', profileName = '' } = {}) {
   const cap = num(limit, 50, 200);
   const gw = activeGateway();
   const isCurrentProf = !profileName || profileName === profile.current();
-  if (gw && !search && isCurrentProf) {
-    try {
-      const res = await gw.rpc('session.list', { limit: cap }, 5000);
-      const raw = Array.isArray(res) ? res : (Array.isArray(res && res.sessions) ? res.sessions : null);
-      if (raw && raw.length > 0) {
-        return raw.slice(0, cap).map((r) => ({
-          id: r.id || r.session_id || '',
-          title: r.title || r.display_name || r.id || r.session_id || '',
-          title_source: r.title_source || '',
-          model: r.model || '',
-          message_count: Number(r.message_count) || 0,
-          input_tokens: Number(r.input_tokens) || 0,
-          output_tokens: Number(r.output_tokens) || 0,
-          started_at: Number(r.started_at) || 0,
-          ended_at: Number(r.ended_at) || 0,
-          last_active: Number(r.last_active || r.last_activity_at || r.ended_at || r.started_at) || 0,
-          end_reason: r.end_reason || '',
-          source: r.source || '',
-          pinned: r.pinned ? 1 : 0,
-          archived: r.archived ? 1 : 0,
-          hidden: r.hidden ? 1 : 0,
-        })).filter((x) => x.id);
-      }
-    } catch { /* gateway 不支持或超时时无声回落到本地 sqlite3 */ }
+
+  const curProf = profile.current();
+  const gwP = (gw && !search && isCurrentProf)
+    ? gw.rpc('session.list', { limit: cap, ...(curProf ? { profile: curProf } : {}) }, 5000)
+        .then((res) => {
+          const raw = Array.isArray(res) ? res : (Array.isArray(res && res.sessions) ? res.sessions : null);
+          if (!raw || !raw.length) return [];
+          return raw.slice(0, cap).map((r) => ({
+            id: r.id || r.session_id || '',
+            title: r.title || r.display_name || '',
+            title_source: r.title_source || '',
+            model: r.model || '',
+            message_count: Number(r.message_count) || 0,
+            input_tokens: Number(r.input_tokens) || 0,
+            output_tokens: Number(r.output_tokens) || 0,
+            started_at: Number(r.started_at) || 0,
+            ended_at: Number(r.ended_at) || 0,
+            last_active: Number(r.last_active || r.last_activity_at || r.ended_at || r.started_at) || 0,
+            end_reason: r.end_reason || '',
+            source: r.source || '',
+            pinned: r.pinned ? 1 : 0,
+            archived: r.archived ? 1 : 0,
+            hidden: r.hidden ? 1 : 0,
+            running: !!r.running,
+          })).filter((x) => x.id && !x.hidden && !x.archived && x.source !== 'bot_room');
+        })
+        .catch(() => [])
+    : Promise.resolve([]);
+
+  const dbP = (async () => {
+    const db = profileName && profile.validName(profileName) && profile.exists(profileName)
+      ? profile.dbPath(profileName) : getDB();
+    const cols = await sessionColumns(db);
+    if (!cols.size) return [];
+    const lastExpr = cols.has('last_activity_at')
+      ? 'COALESCE(NULLIF(s.last_activity_at,0), NULLIF(s.ended_at,0), s.started_at, 0)'
+      : 'COALESCE(NULLIF(s.ended_at,0), s.started_at, 0)';
+    const dispExpr = cols.has('display_name') ? "NULLIF(s.display_name,''), " : '';
+    const titleSrcExpr = cols.has('title_source') ? "COALESCE(s.title_source,'')" : "''";
+    const pinnedExpr = cols.has('pinned') ? 'COALESCE(s.pinned,0)' : '0';
+    const archivedExpr = cols.has('archived') ? 'COALESCE(s.archived,0)' : '0';
+    const hiddenExpr = cols.has('hidden') ? 'COALESCE(s.hidden,0)' : '0';
+    // 只按标题/ID 过滤；正文命中走 FTS（searchMessages），避免 messages LIKE 全表扫（实测 849ms）
+    // 同时过滤掉官方标记为 hidden / archived 以及群聊内部 bot_room 会话，不污染普通侧栏。
+    const conds = [];
+    if (cols.has('hidden')) conds.push('COALESCE(s.hidden,0) = 0');
+    if (cols.has('archived')) conds.push('COALESCE(s.archived,0) = 0');
+    if (cols.has('source')) conds.push("COALESCE(s.source,'') <> 'bot_room'");
+    if (search) {
+      conds.push(`(s.id LIKE ${lit('%' + search + '%')} OR COALESCE(s.title,'') LIKE ${lit('%' + search + '%')}${cols.has('display_name') ? ` OR COALESCE(s.display_name,'') LIKE ${lit('%' + search + '%')}` : ''})`);
+    }
+    const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
+    const rows = await sqliteExec(
+      `SELECT s.id, COALESCE(NULLIF(s.title,''), ${dispExpr}
+                (SELECT NULLIF(substr(trim(m.content),1,28),'') FROM messages m
+                  WHERE m.session_id = s.id AND m.role = 'user' ORDER BY m.id LIMIT 1),
+                s.id) AS title,
+              ${titleSrcExpr} AS title_source,
+              s.model, s.message_count,
+              s.input_tokens, s.output_tokens, s.started_at, s.ended_at,
+              ${lastExpr} AS last_active, s.end_reason, s.source,
+              ${pinnedExpr} AS pinned, ${archivedExpr} AS archived, ${hiddenExpr} AS hidden
+       FROM sessions s ${where}
+       ORDER BY ${pinnedExpr} DESC, last_active DESC LIMIT ${cap}`,
+      db
+    );
+    return rows.map((r) => ({ ...r, title: r.title || r.id }));
+  })().catch(() => []);
+
+  const [dbRows, gwRows] = await Promise.all([dbP, gwP]);
+  if (!gwRows.length) return dbRows;
+
+  const byId = new Map();
+  for (const r of dbRows) byId.set(r.id, r);
+  for (const g of gwRows) {
+    const prev = byId.get(g.id);
+    if (!prev) {
+      byId.set(g.id, { ...g, title: g.title || g.id });
+    } else {
+      const mergedTitle = (g.title && g.title !== g.id) ? g.title : (prev.title || g.id);
+      byId.set(g.id, {
+        ...prev,
+        title: mergedTitle,
+        title_source: g.title_source || prev.title_source || '',
+        model: g.model || prev.model || '',
+        message_count: Math.max(Number(prev.message_count) || 0, Number(g.message_count) || 0),
+        last_active: Math.max(Number(prev.last_active) || 0, Number(g.last_active) || 0),
+        running: !!g.running,
+      });
+    }
   }
-  const db = profileName && profile.validName(profileName) && profile.exists(profileName)
-    ? profile.dbPath(profileName) : getDB();
-  const cols = await sessionColumns(db);
-  if (!cols.size) return [];
-  const lastExpr = cols.has('last_activity_at')
-    ? 'COALESCE(NULLIF(s.last_activity_at,0), NULLIF(s.ended_at,0), s.started_at, 0)'
-    : 'COALESCE(NULLIF(s.ended_at,0), s.started_at, 0)';
-  // 只按标题/ID 过滤；正文命中走 FTS（searchMessages），避免 messages LIKE 全表扫（实测 849ms）
-  const where = search
-    ? `WHERE s.id LIKE ${lit('%' + search + '%')}
-         OR COALESCE(s.title,'') LIKE ${lit('%' + search + '%')}
-         OR COALESCE(s.display_name,'') LIKE ${lit('%' + search + '%')}`
-    : '';
-  const rows = await sqliteExec(
-    `SELECT s.id, COALESCE(NULLIF(s.title,''), NULLIF(s.display_name,''),
-              (SELECT NULLIF(substr(trim(m.content),1,28),'') FROM messages m
-                WHERE m.session_id = s.id AND m.role = 'user' ORDER BY m.id LIMIT 1),
-              s.id) AS title,
-            COALESCE(s.title_source,'') AS title_source,
-            s.model, s.message_count,
-            s.input_tokens, s.output_tokens, s.started_at, s.ended_at,
-            ${lastExpr} AS last_active, s.end_reason, s.source,
-            COALESCE(s.pinned,0) AS pinned, COALESCE(s.archived,0) AS archived, COALESCE(s.hidden,0) AS hidden
-     FROM sessions s ${where}
-     ORDER BY COALESCE(s.pinned,0) DESC, last_active DESC LIMIT ${num(limit, 50, 200)}`,
-    db
-  );
-  return rows.map((r) => ({ ...r, title: r.title || r.id }));
+  return Array.from(byId.values())
+    .sort((a, b) => (Number(b.pinned) - Number(a.pinned)) || (Number(b.last_active) - Number(a.last_active)))
+    .slice(0, cap);
 }
 
 /** messages 表列集合：CLI 各版本会增减列，动态投影保证新旧库都能读。
@@ -145,7 +188,8 @@ async function loadHistory(sessionId, { limit = 200 } = {}) {
   const gw = activeGateway();
   if (gw && /^[A-Za-z0-9_.:-]{1,128}$/.test(sid)) {
     try {
-      const res = await gw.rpc('session.history', { session_id: sid, limit: cap }, 6000);
+      const curProf = profile.current();
+      const res = await gw.rpc('session.history', { session_id: sid, limit: cap, ...(curProf ? { profile: curProf } : {}) }, 6000);
       const msgs = Array.isArray(res) ? res : (Array.isArray(res && res.messages) ? res.messages : null);
       if (msgs && msgs.length > 0) {
         return msgs.map((r, i) => {
@@ -206,11 +250,15 @@ async function sessionStats(sessionId) {
   const zero = { input_tokens: 0, output_tokens: 0, message_count: 0, last_ts: 0 };
   const id = String(sessionId || '');
   if (!/^[A-Za-z0-9_.:-]{1,128}$/.test(id)) return zero;
+  const cols = await sessionColumns();
+  const lastExpr = cols.has('last_activity_at')
+    ? 'COALESCE(NULLIF(s.last_activity_at,0), NULLIF(s.ended_at,0), s.started_at, 0)'
+    : 'COALESCE(NULLIF(s.ended_at,0), s.started_at, 0)';
   const rows = await sqliteExec(
     `SELECT COALESCE(s.input_tokens,0) AS input_tokens,
             COALESCE(s.output_tokens,0) AS output_tokens,
             COALESCE(s.message_count,0) AS message_count,
-            COALESCE(NULLIF(s.last_activity_at,0), NULLIF(s.ended_at,0), s.started_at, 0) AS last_ts
+            ${lastExpr} AS last_ts
      FROM sessions s WHERE s.id = ${lit(id)} LIMIT 1`
   );
   return rows[0] || zero;
@@ -397,7 +445,8 @@ async function sessionUsage(sessionId) {
   const gw = activeGateway();
   if (gw) {
     try {
-      const res = await gw.rpc('session.usage', { session_id: id }, 4000);
+      const curProf = profile.current();
+      const res = await gw.rpc('session.usage', { session_id: id, ...(curProf ? { profile: curProf } : {}) }, 4000);
       const u = res && (res.usage || res);
       if (u && typeof u === 'object' && (u.input != null || u.input_tokens != null || u.total != null)) {
         const inp = Number(u.input ?? u.input_tokens) || 0;

@@ -66,16 +66,26 @@ function registerIpcHandlers(deps) {
   function invalidateModelOptionsCache() {
     modelOptionsCache = { profile: '', ts: 0, payload: null };
   }
-  function fetchBackendModelOptions(profileName, refresh) {
+  async function fetchBackendModelOptions(profileName, refresh) {
+    const info = chat.backendInfo();
+    if (!info || !info.port) return null;
+    const qs = new URLSearchParams();
+    if (profileName) qs.set('profile', profileName);
+    if (refresh) qs.set('refresh', 'true');
+    const reqPath = `/api/model/options${qs.toString() ? '?' + qs.toString() : ''}`;
+    const headers = { Accept: 'application/json' };
+    const useTicket = typeof info.ticketProvider === 'function' && !(typeof info.token === 'string' && info.token.length >= 8);
+    if (useTicket) {
+      try {
+        const ticket = await info.ticketProvider(reqPath);
+        if (ticket) headers['X-Hermes-Gateway-Ticket'] = ticket;
+      } catch {
+        return null;
+      }
+    } else if (info.token) {
+      headers['X-Hermes-Session-Token'] = info.token;
+    }
     return new Promise((resolve) => {
-      const info = chat.backendInfo();
-      if (!info || !info.port) return resolve(null);
-      const qs = new URLSearchParams();
-      if (profileName) qs.set('profile', profileName);
-      if (refresh) qs.set('refresh', 'true');
-      const reqPath = `/api/model/options${qs.toString() ? '?' + qs.toString() : ''}`;
-      const headers = { Accept: 'application/json' };
-      if (info.token) headers['X-Hermes-Session-Token'] = info.token;
       let settled = false;
       const done = (v) => { if (settled) return; settled = true; clearTimeout(timer); resolve(v); };
       const req = http.request({ hostname: '127.0.0.1', port: info.port, path: reqPath, method: 'GET', headers }, (res) => {
