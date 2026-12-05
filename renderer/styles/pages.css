@@ -519,11 +519,11 @@
 .sb-brand { position: relative; }
 .pf-chip {
   margin-left: auto; flex-shrink: 0;
-  display: inline-flex; align-items: center; gap: 5px;
-  max-width: 126px; height: 28px; padding: 0 9px 0 10px;
+  display: inline-flex; align-items: center; gap: 4.5px;
+  max-width: 112px; height: 26px; padding: 0 7px 0 8px;
   border: 1px solid rgba(15, 23, 42, 0.10); border-radius: 9999px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 247, 252, 0.86) 100%);
-  color: var(--text); font: 500 12px/1 var(--sans);
+  color: var(--text); font: 500 11.5px/1 var(--sans);
   box-shadow:
     0 4px 12px -2px rgba(15, 23, 42, 0.10),
     0 1px 2px rgba(15, 23, 42, 0.06),
