@@ -112,7 +112,10 @@ function modelRows(ms, fallback, current) {
   }
   const cur = String(current || '');
   if (cur && !rows.some((r) => r.key === cur)) {
-    rows.push({ key: cur, model: cur, provider: state.config.modelProvider || '', name: cur, tag: '当前配置' });
+    const curProv = (typeof state !== 'undefined' && state && state.config && state.config.modelProvider) || '';
+    const item = { key: cur, name: cur, tag: '当前配置' };
+    if (curProv) item.provider = curProv;
+    rows.push(item);
   }
   return rows;
 }
