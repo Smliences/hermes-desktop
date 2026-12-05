@@ -196,7 +196,7 @@ input, textarea { font-family: var(--sans); }
 }
 .ir-logo[role="button"] { cursor: pointer; -webkit-app-region: no-drag; transition: opacity .12s; }
 .ir-logo[role="button"]:hover { opacity: .72; }
-.ir-logo[role="button"]:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.ir-logo[role="button"]:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 2px; }
 .ir-btn {
   width: 36px; height: 36px; border-radius: var(--r-md);
   color: var(--text-3); display: flex; align-items: center; justify-content: center;
@@ -237,7 +237,7 @@ input, textarea { font-family: var(--sans); }
   background: transparent; transition: background .12s;
 }
 #sb-resize:hover::after, #sb-resize:focus-visible::after, body.resizing #sb-resize::after { background: var(--line-2); }
-#sb-resize:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; border-radius: var(--r-xs); }
+#sb-resize:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 1px; border-radius: var(--r-xs); }
 body.resizing { cursor: col-resize; user-select: none; }
 body.resizing #sidebar { transition: none; }
 body.resizing iframe { pointer-events: none; }
@@ -374,7 +374,7 @@ body.resizing iframe { pointer-events: none; }
 .sb-ga::before { content: ''; position: absolute; inset: -4px; }
 .sb-group-label:hover .sb-ga, .sb-ga:focus-visible { opacity: 1; }
 .sb-ga:hover { color: var(--text); background: var(--fill-2); }
-.sb-ga:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sb-ga:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 1px; }
 .sb-ga svg { display: block; }
 #session-list { list-style: none; flex: 1; overflow-y: auto; padding: 0 8px 8px; }
 #session-list li {
@@ -471,7 +471,7 @@ body.resizing iframe { pointer-events: none; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 #session-list .s-pshow-btn:hover { color: var(--text); background: var(--nav-hover); }
-#session-list .s-pshow-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#session-list .s-pshow-btn:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 1px; }
 .s-rename-input { width: 100%; font-size: 14px; border: 1px solid var(--blue); border-radius: 4px; padding: 2px 5px; outline: none; background: var(--canvas); color: var(--text); }
 
 /* 会话操作菜单（固定在视口坐标，跟随 ⋯ 按钮） */
@@ -724,7 +724,7 @@ body.resizing iframe { pointer-events: none; }
 .landing-chip:hover .lc-title { color: var(--text); }
 .landing-chip:hover .lc-ico { color: var(--blue); }
 .landing-chip:active { transform: scale(.98); }
-.landing-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.landing-chip:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 2px; }
 
 /* 右上角图标按钮（AgentHub .main-actions / .icon-btn 规格） */
 .main-ibtn {

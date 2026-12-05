@@ -51,7 +51,7 @@
 .op-confirm-note { margin: 7px 0 0; font-size: 11.5px; line-height: 1.7; color: var(--text-3); }
 .op-confirm-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 9px; }
 .op-confirm .mk-btn:focus-visible, .op-acts .mk-btn:focus-visible,
-.op-form .mk-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.op-form .mk-btn:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 2px; }
 
 /* 新建表单 */
 .op-form {
@@ -79,7 +79,7 @@
 }
 .kbm-card:hover { background: var(--hover); }
 .kbm-card.on { border-color: var(--accent); background: var(--fill-2); }
-.kbm-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.kbm-card:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 2px; }
 .kbm-card b { font: 500 13px/1.4 var(--sans); }
 .kbm-card span { font: 400 var(--fs-xs)/1.55 var(--sans); color: var(--text-2); }
 .kbm-card em {
@@ -145,10 +145,10 @@
   font: 400 12px/1 var(--sans); outline: none; cursor: pointer;
   transition: border-color .15s;
 }
-.dm-select:focus-visible { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); }
+.dm-select:focus-visible { border-color: var(--glass-focus-border); box-shadow: var(--glass-focus-ring); }
 .dm-actions .dm-set { height: 32px; padding: 0 14px; font-size: 12px; font-weight: 500; }
 .dm-actions .dm-set:focus-visible, .dm-link:focus-visible {
-  outline: 2px solid var(--accent); outline-offset: 2px;
+  outline: 1.5px solid var(--glass-focus-border); outline-offset: 2px;
 }
 .dm-link {
   border: 0; background: transparent; padding: 5px 6px; cursor: pointer;
@@ -187,7 +187,7 @@
   box-shadow: var(--glass-shadow-hover);
 }
 .us-trigger:focus-visible, .ui-select:focus-within .us-trigger {
-  border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft);
+  border-color: var(--glass-focus-border); box-shadow: var(--glass-focus-ring);
 }
 .us-trigger:disabled { opacity: .45; cursor: default; }
 .us-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -229,10 +229,10 @@
 #mk-source .us-trigger, #mk-filter .us-trigger, #mk-sort .us-trigger { height: 36px; padding: 0 9px; color: var(--text-2); }
 .kb-field .ui-select { height: 28px; min-width: 88px; max-width: 180px; }
 .kb-field .us-trigger { height: 28px; }
-.kb-field .us-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; box-shadow: none; }
+.kb-field .us-trigger:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 1px; box-shadow: none; }
 .kb-frow .ui-select { width: 100%; height: 34px; }
 .kb-frow .us-trigger { height: 34px; padding: 0 10px; font: 400 12px/1.5 var(--sans); }
-.kb-frow .us-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; box-shadow: none; }
+.kb-frow .us-trigger:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 1px; box-shadow: none; }
 .dm-select.ui-select { flex: 1 1 220px; min-width: 0; max-width: 320px; height: 32px; }
 .dm-select .us-trigger { height: 32px; padding: 0 10px; }
 .set-hm-select.ui-select { flex-shrink: 0; min-width: 156px; height: 30px; }
@@ -263,7 +263,7 @@
 #session-list .s-pmore::before { content: ''; position: absolute; inset: -4px; }
 #session-list li.s-proj:hover .s-pmore, #session-list .s-pmore:focus-visible { opacity: 1; }
 #session-list .s-pmore:hover { color: var(--text); background: var(--fill-2); }
-#session-list .s-pmore:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#session-list .s-pmore:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 1px; }
 
 /* ── 侧栏时间分组：今天 / 昨天 / 其他会话（可折叠分隔条） ─────────────────────
    项目分组是「带底色的卡片头」，时间分组是「小写字 + 细横线」的扁平分隔条，
@@ -279,7 +279,7 @@
   text-align: left; cursor: pointer;
 }
 #session-list .s-dtoggle:hover { color: var(--text-2); background: color-mix(in srgb, var(--fill-2) 60%, transparent); }
-#session-list .s-dtoggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#session-list .s-dtoggle:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 1px; }
 #session-list .s-dlabel { flex-shrink: 0; }
 #session-list .s-drule { flex: 1; min-width: 12px; height: 1px; background: var(--line-2); opacity: .8; }
 #session-list .s-dcount {
@@ -343,7 +343,7 @@
   font: 400 12.5px/1 var(--sans); transition: background .12s, color .12s;
 }
 .sb-conn:hover { background: var(--nav-hover); color: var(--text); }
-.sb-conn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sb-conn:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 1px; }
 .sb-conn-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-conn-dot {
   width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;

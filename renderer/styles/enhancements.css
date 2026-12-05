@@ -173,7 +173,7 @@
   border: 1px solid var(--line-2); background: var(--fill-2); color: var(--text);
   font-size: 12px; font-family: var(--sans);
 }
-.cl-input:focus { outline: none; border-color: var(--blue); }
+.cl-input:focus { outline: none; border-color: var(--glass-focus-border); box-shadow: var(--glass-focus-ring); }
 .cl-ans { font-size: 12px; color: var(--text-2); padding: 4px 8px; background: var(--fill-2); border-radius: var(--r-xs); }
 .cr-body { margin: 10px 0 0 15px; }
 .cr-row { display: flex; align-items: center; gap: 8px; }
@@ -226,7 +226,7 @@
 .send-btn.is-busy { opacity: .45; }
 
 .cf-help:focus-visible, .ap-btn:focus-visible, .msg-act:focus-visible,
-.think-box summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.think-box summary:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 2px; }
 
 /* 输入框上沿的 2px 上下文细条已移除（2026-11-09 用户决定）：
    2px + 左右内缩 12px + 只填 18%，实际看起来像边框断口，而不是进度条。
@@ -327,7 +327,7 @@
 .mk-adv-hint { font-size: 10px; color: var(--caption); line-height: 1.6; }
 .mk-adv summary:focus-visible, .mk-adv-row input:focus-visible,
 .mk-opt input:focus-visible, #mk-check-updates:focus-visible {
-  outline: 2px solid var(--accent); outline-offset: 2px;
+  outline: 1.5px solid var(--glass-focus-border); outline-offset: 2px;
 }
 
 /* ── 失败轮次结构化错误卡（display_kind=failed_turn） ──
@@ -378,7 +378,7 @@
 .err-btn.primary { border-color: color-mix(in srgb, var(--blue) 45%, var(--line)); color: var(--blue); }
 .err-btn.ghost { border-color: transparent; background: transparent; color: var(--caption); }
 .err-btn.ghost:hover { background: var(--fill-2); color: var(--text); }
-.err-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.err-btn:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 2px; }
 .err-raw {
   margin: 9px 0 0; padding: 9px; max-height: 200px; overflow: auto;
   border-top: 1px solid var(--line); border-radius: 0; background: var(--canvas);
@@ -401,7 +401,7 @@
 }
 .sk-reset:hover:not(:disabled) { background: var(--fill-2); color: var(--text); }
 .sk-reset:disabled { opacity: .45; cursor: default; }
-.sk-key:focus-visible, .sk-reset:focus-visible, .mem-refresh:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sk-key:focus-visible, .sk-reset:focus-visible, .mem-refresh:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 2px; }
 .sk-foot {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line);
@@ -450,7 +450,7 @@
 }
 .hc-run:hover:not(:disabled) { background: var(--fill-3); color: var(--text); }
 .hc-run:disabled { opacity: .5; cursor: default; }
-.hc-quick:focus-visible, .hc-run:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hc-quick:focus-visible, .hc-run:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 2px; }
 .hc-out {
   margin: 9px 0 0; padding: 9px; max-height: 220px; overflow: auto;
   border-top: 1px solid var(--line); border-radius: 0; background: var(--fill-2);
@@ -496,7 +496,7 @@
 }
 .md-close::before { content: ''; position: absolute; inset: -4px; }
 .md-close:hover { color: var(--text); }
-.md-btn:focus-visible, .md-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.md-btn:focus-visible, .md-close:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 2px; }
 
 /* ══════════ 10c. 附件条（图片 / PDF / 文件） ══════════
    空列表 hidden，不占输入框布局高度；有附件时在输入行上方多一行 chip。
@@ -522,7 +522,7 @@
 }
 .ai-x::before { content: ''; position: absolute; inset: -4px; }
 .ai-x:hover { background: var(--fill-3); color: var(--text); }
-.ai-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ai-x:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 1px; }
 /* 拖拽进窗口：输入框描边变强调色，给一个明确的落点 */
 body.dropping #composer { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent); }
 /* 用户消息里的附件名，跟在正文下方，弱化处理 */
@@ -564,7 +564,7 @@ body.dropping #composer { border-color: var(--accent); box-shadow: 0 0 0 2px col
 .find-btn::before { content: ''; position: absolute; inset: -3px; }
 .find-btn:hover { background: var(--fill-2); color: var(--text); }
 .find-btn:disabled { opacity: .4; cursor: default; background: transparent; }
-.find-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.find-btn:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 1px; }
 /* 命中高亮：普通命中用暖黄底，当前命中用陶土色实底 + 深字，保证 AA 对比 */
 ::highlight(hermes-find) { background-color: color-mix(in srgb, var(--yellow) 30%, transparent); }
 ::highlight(hermes-find-active) { background-color: var(--blue); color: var(--on-blue); }
@@ -624,7 +624,7 @@ body.dropping #composer { border-color: var(--accent); box-shadow: 0 0 0 2px col
 .qi-steer { color: var(--blue); }
 .qi-steer:hover { border-color: var(--accent); background: var(--blue-soft); }
 .qi-btn:hover { border-color: var(--line-2); background: var(--fill-2); color: var(--text); }
-.qi-btn:focus-visible, .qi-steer:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.qi-btn:focus-visible, .qi-steer:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 1px; }
 
 /* ── 命令面板（⌘K）分组与高亮（双主题 CSS token） ── */
 #palette-list li.p-group {
@@ -658,7 +658,7 @@ body.dropping #composer { border-color: var(--accent); box-shadow: 0 0 0 2px col
   border: 1px solid var(--line);
 }
 .ai-thumb-btn:hover { border-color: var(--accent); }
-.ai-thumb-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ai-thumb-btn:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 1px; }
 .attach-item.is-image .ai-thumb {
   width: 34px; height: 34px; object-fit: cover; display: block; border-radius: 5px;
 }
@@ -713,7 +713,7 @@ body.dropping #composer { border-color: var(--accent); box-shadow: 0 0 0 2px col
   transition: background .12s var(--ease), color .12s var(--ease);
 }
 .pnav-count:hover { background: var(--fill-2); color: var(--text); }
-.pnav-btn:focus-visible, .pnav-count:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pnav-btn:focus-visible, .pnav-count:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 1px; }
 .pnav-list {
   position: absolute; top: calc(100% + 6px); right: 0;
   width: 268px; max-height: 280px; overflow-y: auto; padding: 4px;
@@ -837,7 +837,7 @@ body.dropping #composer { border-color: var(--accent); box-shadow: 0 0 0 2px col
 
 /* 补齐可交互控件键盘焦点环 */
 .vt:focus-visible, .mk-tab:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 1.5px solid var(--glass-focus-border);
   outline-offset: 3px;
   border-radius: var(--r-xs);
 }
@@ -848,7 +848,7 @@ body.dropping #composer { border-color: var(--accent); box-shadow: 0 0 0 2px col
 .mk-chip:focus-visible, .pp-filters button:focus-visible,
 .set-nav-item:focus-visible, .msg-actions button:focus-visible,
 .code-copy:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 1.5px solid var(--glass-focus-border);
   outline-offset: 2px;
 }
 

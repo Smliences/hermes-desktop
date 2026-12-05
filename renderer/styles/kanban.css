@@ -41,7 +41,7 @@
   transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
 }
 .kb-mode-chip:hover { border-color: var(--glass-border-hover); color: var(--text); background: var(--glass-bg); }
-.kb-mode-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.kb-mode-chip:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 2px; }
 .kb-mode-chip.is-manual { border-color: var(--yellow); color: var(--yellow); }
 .kb-head-actions { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; min-width: 0; }
 .kb-head-actions .kb-search-wrap { position: relative; flex: 0 1 210px; min-width: 140px; max-width: 240px; }
@@ -72,7 +72,7 @@
 .kb-more-item.is-opt.on .kb-more-check { opacity: 1; }
 .kb-more-item.is-danger { color: var(--red); }
 .kb-more-item.is-danger:hover { background: var(--red-soft); color: var(--red); }
-.kb-more-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.kb-more-item:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: -2px; }
 .kb-more-item.is-check input { accent-color: var(--blue); width: 14px; height: 14px; margin: 0; }
 .kb-btn {
   height: 30px; padding: 0 13px; border: 1px solid var(--glass-border); border-radius: 9999px;
@@ -99,7 +99,7 @@
 .kb-btn:disabled { opacity: .45; cursor: default; }
 .kb-btn:focus-visible, .kb-more-item:focus-visible, .kb-status-chip:focus-visible,
 .kb-empty-state .kb-btn:focus-visible, #kb-modal-close:focus-visible {
-  outline: 2px solid var(--accent); outline-offset: 2px;
+  outline: 1.5px solid var(--glass-focus-border); outline-offset: 2px;
 }
 #kanban-page .pp-icon-btn { height: 30px; min-width: 30px; }
 .kb-spin { display: inline-block; animation: kb-rotate .8s linear infinite; }
@@ -183,7 +183,7 @@
   cursor: pointer; transition: background .14s, color .14s, border-color .14s;
 }
 .kb-clear-filters:hover { background: var(--fill-3); color: var(--text); border-color: var(--text-3); }
-.kb-clear-filters:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.kb-clear-filters:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 2px; }
 
 /* ---- worker 投放区（拖拽派发，只在拖动时浮现） ----
    拖卡片到某个 profile chip 上 = 改派受让人；点「立即启动」才真派发一个 worker。
@@ -229,7 +229,7 @@ body.kb-dragging .kb-dock-ico { transform: rotate(90deg); }
 .kb-worker::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--kw-dot); flex: 0 0 auto; }
 .kb-worker.busy { --kw-dot: var(--green); }
 .kb-worker:hover { background: var(--fill-3); color: var(--text); }
-.kb-worker:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.kb-worker:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 2px; }
 .kb-worker-n { color: var(--caption); font: 400 10px/1 var(--mono); }
 /* 浮层只在拖动时出现，所以 chip 直接呈现「可投放」的虚线态，不必再等 is-drag */
 .kb-worker {
@@ -348,7 +348,7 @@ body.kb-dragging * { cursor: grabbing !important; }
   box-shadow: var(--glass-card-shadow-hover);
 }
 .kb-card:active { transform: translateY(0) scale(.99); }
-.kb-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.kb-card:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 2px; }
 .kb-card.sel {
   border-color: var(--blue);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 22%, transparent);
@@ -535,7 +535,7 @@ body.kb-dragging .kb-col[data-group]:not([data-group="archived"]) {
   cursor: pointer; transition: background .12s, color .12s;
 }
 .kb-col-collapse:hover { background: var(--fill-3); color: var(--text); }
-.kb-col-collapse:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.kb-col-collapse:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 1px; }
 .kb-col-body {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
   scrollbar-width: thin; scrollbar-color: var(--line-2) transparent;
@@ -579,7 +579,7 @@ body.kb-dragging .kb-col[data-group]:not([data-group="archived"]) {
   transition: border-color .14s, background .14s, color .14s;
 }
 .kb-add-col:hover { border-color: var(--accent); background: var(--canvas); color: var(--blue); }
-.kb-add-col:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.kb-add-col:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 2px; }
 .kb-col-empty {
   flex: 0 0 auto; padding: 18px 8px; text-align: center;
   border: 1px dashed color-mix(in srgb, var(--line-2) 60%, transparent);
@@ -618,7 +618,7 @@ body.kb-dragging .kb-col.is-empty.over .kb-col-empty {
   transition: border-color .14s, background .14s, color .14s;
 }
 .kb-add-card:hover { border-color: var(--accent); background: var(--fill-2); color: var(--blue); }
-.kb-add-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.kb-add-card:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 2px; }
 .kb-add-card span { color: var(--caption); font: 400 10.5px/1.4 var(--sans); }
 .compact .kb-add-row { grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); }
 
@@ -660,7 +660,7 @@ body.kb-dragging .kb-col.is-empty.over .kb-col-empty {
 .kb-drawer-nav { display: inline-flex; align-items: center; gap: 2px; }
 #kanban-page .kbd-nav-btn { height: 22px; min-width: 22px; font-size: 14px; line-height: 1; }
 #kanban-page .kbd-nav-btn:active:not(:disabled) { transform: scale(.94); }
-#kanban-page .kbd-nav-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#kanban-page .kbd-nav-btn:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 1px; }
 #kanban-page .kbd-nav-btn:disabled { opacity: .35; cursor: default; }
 .kbd-nav-pos {
   min-width: 26px; text-align: center;
@@ -738,7 +738,7 @@ body.kb-dragging .kb-col.is-empty.over .kb-col-empty {
   color: var(--blue); font: 400 11.5px/1.5 var(--sans); text-decoration: underline; text-underline-offset: 3px;
 }
 .kbd-link:hover { color: var(--text); }
-.kbd-link:focus-visible, .kbd-danger .kb-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.kbd-link:focus-visible, .kbd-danger .kb-btn:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 2px; }
 .kbd-empty { color: var(--caption); font: 400 11.5px/1.6 var(--sans); }
 .kbd-loading { padding: 30px 0; text-align: center; color: var(--caption); font: 400 12px/1.6 var(--sans); }
 /* ---- 运行进度（running 卡片点开的 profile 视角）---- */
@@ -826,7 +826,7 @@ body.kb-dragging .kb-col.is-empty.over .kb-col-empty {
   padding: 8px 10px; border-radius: var(--r-md); border: 1px solid var(--line);
   background: var(--fill-2); color: var(--text); font: 400 12px/1.6 var(--sans);
 }
-.kbd-comment-box textarea:focus { outline: none; border-color: var(--accent); }
+.kbd-comment-box textarea:focus { outline: none; border-color: var(--glass-focus-border); box-shadow: var(--glass-focus-ring); }
 .kbd-comment-box textarea::placeholder { color: var(--caption); }
 .kbd-comment-foot { display: flex; align-items: center; gap: 8px; }
 .kbd-comment-foot .kb-btn { margin-left: auto; height: 26px; font-size: 11.5px; }
@@ -862,7 +862,7 @@ body.kb-dragging .kb-col.is-empty.over .kb-col-empty {
 .kb-frow textarea { resize: vertical; min-height: 64px; }
 .kb-frow input::placeholder, .kb-frow textarea::placeholder { color: var(--caption); }
 .kb-frow input:focus-visible, .kb-frow select:focus-visible, .kb-frow textarea:focus-visible {
-  outline: 2px solid var(--accent); outline-offset: 1px;
+  outline: 1.5px solid var(--glass-focus-border); outline-offset: 1px;
 }
 .kb-fgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 12px; }
 .kb-fgrid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -889,7 +889,7 @@ body.kb-dragging .kb-col.is-empty.over .kb-col-empty {
   color: var(--text-2); font: 500 11.5px/1.4 var(--sans); cursor: pointer;
 }
 .kb-adv-toggle:hover { color: var(--accent); }
-.kb-adv-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-xs); }
+.kb-adv-toggle:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 2px; border-radius: var(--r-xs); }
 .kb-adv-card {
   display: flex; flex-direction: column; gap: 10px; padding: 11px 12px;
   border: 1px solid var(--line-2); border-radius: var(--r-md); background: var(--fill-2);
@@ -927,7 +927,7 @@ body.kb-dragging .kb-col.is-empty.over .kb-col-empty {
 .kb-btn-accent { color: var(--accent); border-color: var(--accent); }
 .kb-btn-accent[aria-expanded="true"] { background: var(--blue-soft); }
 .kb-btn-accent:focus-visible, .kb-dp-mini:focus-visible, #kb-dp-close:focus-visible,
-.kb-dp-confirm .mk-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.kb-dp-confirm .mk-btn:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 2px; }
 .kb-dp-mask { position: absolute; inset: 0; z-index: 14; background: color-mix(in srgb, var(--n-1000) 28%, transparent); }
 .kb-dispatch {
   position: absolute; top: 0; right: 0; bottom: 0; z-index: 15;
@@ -1019,7 +1019,7 @@ body.kb-dragging .kb-col.is-empty.over .kb-col-empty {
 .kb-pfold-rm::before { content: ''; position: absolute; inset: -4px; }
 .kb-pfold-rm:hover { background: var(--hover); color: var(--text); }
 .kb-pfold-rm:focus-visible, .kb-p-add:focus-visible, .kb-pchip:focus-visible {
-  outline: 2px solid var(--accent); outline-offset: 1px;
+  outline: 1.5px solid var(--glass-focus-border); outline-offset: 1px;
 }
 .kb-p-add { align-self: flex-start; height: 28px; padding: 0 10px; font-size: 11.5px; }
 .kb-p-create-only { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -1045,7 +1045,7 @@ body.kb-dragging .kb-col.is-empty.over .kb-col-empty {
   background: transparent; color: var(--text-2); font: 400 10px/1.4 var(--sans); cursor: pointer;
 }
 .kb-pfold-pri:hover { color: var(--text); background: var(--fill-3); }
-.kb-pfold-pri:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.kb-pfold-pri:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 1px; }
 .kb-pcheck {
   display: flex; align-items: center; gap: 8px; cursor: pointer;
   color: var(--text-2); font: 400 12px/1.5 var(--sans);
@@ -1060,7 +1060,7 @@ body.kb-dragging .kb-col.is-empty.over .kb-col-empty {
   content: ''; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px;
   border: solid var(--canvas); border-width: 0 2px 2px 0; transform: rotate(45deg);
 }
-.kb-pcheck input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.kb-pcheck input:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 1px; }
 .kb-pdel-list { display: flex; flex-direction: column; gap: 6px; }
 .kb-btn.danger { border-color: color-mix(in srgb, var(--red) 45%, var(--line-2)); color: var(--red); }
 .kb-btn.danger:hover { background: color-mix(in srgb, var(--red) 12%, transparent); }
@@ -1221,7 +1221,7 @@ body.kb-dragging .kb-col.is-empty.over .kb-col-empty {
   margin-bottom: -1px; transition: color .12s, border-color .12s;
 }
 .kbd-tab:hover { color: var(--text); }
-.kbd-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--r-xs); }
+.kbd-tab:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: -2px; border-radius: var(--r-xs); }
 .kbd-tab.is-on { color: var(--text); border-bottom-color: var(--accent); }
 .kbd-tab-n {
   padding: 0 5px; border-radius: 99px; background: var(--fill-2);

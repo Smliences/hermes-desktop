@@ -23,7 +23,7 @@
 button:focus-visible, select:focus-visible,
 [tabindex]:focus-visible, .cat-card:focus-visible, .mk-card:focus-visible,
 #session-list li:focus-visible, .tool-row:focus-visible {
-  outline: 2px solid var(--glass-focus-border); outline-offset: 2px; border-radius: var(--r-sm);
+  outline: 1.5px solid var(--glass-focus-border); outline-offset: 2px; border-radius: var(--r-sm);
 }
 input:focus-visible, textarea:focus-visible { outline: none; }
 /* 输入占位符此前过浅，提升到 ≥ 4.5:1 */

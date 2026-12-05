@@ -157,7 +157,7 @@
   padding: 2px 4px; border-radius: var(--r-xs);
   cursor: pointer; user-select: none; transition: background-color .12s, color .12s;
 }
-.tool-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: var(--r-xs); }
+.tool-row:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 1px; border-radius: var(--r-xs); }
 .tool-row .ticon {
   flex: 0 0 auto; width: 1em; height: 1em;
   display: inline-flex; align-items: center; justify-content: center;
@@ -346,7 +346,7 @@
   cursor: pointer; user-select: none; transition: background-color .12s, color .12s;
 }
 .step-head:hover { background: var(--hover); }
-.step-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: var(--r-xs); }
+.step-head:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 1px; border-radius: var(--r-xs); }
 .step-head .ticon {
   flex: 0 0 auto; width: 1em; height: 1em;
   display: inline-flex; align-items: center; justify-content: center;
@@ -492,7 +492,7 @@
 .cr-project .us-trigger:hover { background: var(--fill-2); color: var(--text); }
 .cr-project .us-trigger:focus-visible, .ui-select.cr-project:focus-within .us-trigger {
   background: var(--fill-2); box-shadow: none;
-  outline: 2px solid var(--blue); outline-offset: 2px;
+  outline: 1.5px solid var(--glass-focus-border); outline-offset: 2px;
 }
 .cr-project .us-value { flex: 0 1 auto; }
 .cr-project .us-value.is-placeholder { color: var(--text-2); }
