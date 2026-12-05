@@ -251,7 +251,7 @@ function cardHTML(p, idx, native, demoOn) {
       <button class="plg-switch ${on ? 'on' : ''} ${p.pending ? 'pending' : ''}"${locked ? ' disabled title="核心必需技能，不可停用"' : ` title="${on ? '停用' : '启用'}"`} role="switch" aria-label="${on ? '停用' : '启用'} ${name}"></button>
     </div>
     <p class="cat-desc">${esc(p.desc || '暂无描述')}</p>
-    <div class="cat-foot"><code>${esc(p.configKey || p.id)}</code><span>${native ? '点击展开描述' : '查看详情 ›'}</span></div>
+    <div class="cat-foot"><code>${esc(p.configKey || p.id)}</code><span>查看详情 ›</span></div>
   </article>`;
 }
 function renderSubpageRows(page) {
@@ -352,8 +352,9 @@ async function toggleCatalogItem(page, idx) {
     toast(`操作失败：${(r && r.error) || '未知错误'}`, 2800);
   }
 }
-function showSubpageDetail(page, p) {
-  const { storageKey } = subpageDefs(page);
+function showSubpageDetail(page, p, idx) {
+  const { storageKey, native, defs } = subpageDefs(page);
+  const itemIdx = typeof idx === 'number' ? idx : defs.indexOf(p);
   page.querySelector('.pp-head').style.display = 'none';
   page.querySelector('.pp-listview').hidden = true;
   const det = page.querySelector('.pp-detailview'); det.hidden = false;
@@ -362,8 +363,42 @@ function showSubpageDetail(page, p) {
   icon.style.background = p.color;
   icon.style.color = '#fff';
   page.querySelector('.pp-detail-title').textContent = p.name;
-  page.querySelector('.pp-detail-desc').textContent = p.desc;
+  page.querySelector('.pp-detail-desc').textContent = p.desc || '暂无描述';
   const form = page.querySelector('.ppd-form'); form.innerHTML = '';
+  const save = page.querySelector('.pp-save');
+
+  if (native) {
+    const locked = p.id === 'hermes-agent' || p.name === 'hermes-agent';
+    const rows = [
+      ['状态', p.enabled ? '已启用' : '已停用'],
+      ['分类', p.category || p.group || '未分类'],
+      ['来源', p.source || p.tag || '本地 / CLI'],
+      ['标识 / 配置键', p.configKey || p.id || p.name],
+    ];
+    if (p.meta) rows.push(['元信息', p.meta]);
+    const metaBox = document.createElement('div');
+    metaBox.className = 'pp-fields';
+    metaBox.innerHTML = rows.map(([k, v]) =>
+      `<div class="pp-field"><div class="pp-field-label">${esc(k)}</div><div class="pp-detail-val">${esc(v)}</div></div>`
+    ).join('');
+    form.appendChild(metaBox);
+
+    if (save) {
+      save.hidden = false;
+      save.classList.remove('dirty');
+      save.disabled = locked || !!p.pending;
+      save.textContent = locked ? '核心必需' : (p.enabled ? '停用' : '启用');
+      save.onclick = async () => {
+        if (locked || itemIdx < 0) return;
+        await toggleCatalogItem(page, itemIdx);
+        const refreshed = subpageDefs(page).defs[itemIdx] || p;
+        if (!det.hidden) showSubpageDetail(page, refreshed, itemIdx);
+      };
+    }
+    return;
+  }
+
+  if (save) { save.hidden = false; save.disabled = false; save.textContent = '保存'; }
   const enabled = pluginStateOf(storageKey);
   const draft = { ...((enabled['__cfg__' + p.id]) || {}) };
   (p.fields || []).forEach((g) => {
@@ -397,14 +432,15 @@ function showSubpageDetail(page, p) {
     sw.onclick = () => { sw.classList.toggle('on'); draft[t.key] = sw.classList.contains('on'); save.classList.add('dirty'); };
     row.appendChild(sw); form.appendChild(row);
   });
-  const save = page.querySelector('.pp-save');
-  save.classList.remove('dirty');
-  save.onclick = () => {
-    enabled['__cfg__' + p.id] = draft;
-    localStorage.setItem(storageKey, JSON.stringify(enabled));
+  if (save) {
     save.classList.remove('dirty');
-    toast(`已保存 ${p.name} 配置`, 1400);
-  };
+    save.onclick = () => {
+      enabled['__cfg__' + p.id] = draft;
+      localStorage.setItem(storageKey, JSON.stringify(enabled));
+      save.classList.remove('dirty');
+      toast(`已保存 ${p.name} 配置`, 1400);
+    };
+  }
 }
 function setupSubpage(page) {
   const { label, cmd } = subpageDefs(page);
@@ -465,8 +501,8 @@ function setupSubpage(page) {
     const { defs, native } = subpageDefs(page);
     const p = defs[idx];
     if (!p) return;
-    if (native) card.classList.toggle('expanded');
-    else if (p.kind === 'builtin') showSubpageDetail(page, p);
+    if (native) showSubpageDetail(page, p, idx);
+    else if (p.kind === 'builtin') showSubpageDetail(page, p, idx);
     else toggleCatalogItem(page, idx);
   });
 }

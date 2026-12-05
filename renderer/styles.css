@@ -51,13 +51,43 @@
   --yellow: #b45309;
   --sidebar-fill: #eceff4;
   --nav-hover: rgba(15, 23, 42, 0.055);
-  --nav-active: #ffffff;
-  --nav-active-shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(15, 23, 42, 0.04);
+  --nav-active: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(246, 249, 254, 0.80) 100%);
+  --nav-active-border: rgba(255, 255, 255, 0.92);
+  --nav-active-shadow: 0 3px 10px -2px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.045), inset 0 1px 0 rgba(255, 255, 255, 1), inset 0 0 0 0.5px rgba(15, 23, 42, 0.08);
   --bubble: #f1f3f7;      /* 用户消息：柔和中性浅灰气泡 */
   --meta-fg: #71788a;
   --meta-line: rgba(15, 23, 42, 0.06);
   --elev-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 12px rgba(15, 23, 42, 0.06);
   --elev: 0 4px 12px rgba(15, 23, 42, 0.08), 0 16px 36px rgba(15, 23, 42, 0.12);
+  /* Apple Liquid Glass 液态玻璃按钮与下拉浮层 Token（浅色） */
+  --glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 247, 252, 0.86) 100%);
+  --glass-bg-hover: linear-gradient(180deg, rgba(255, 255, 255, 1) 0%, rgba(246, 249, 255, 0.94) 100%);
+  --glass-border: rgba(15, 23, 42, 0.10);
+  --glass-border-hover: rgba(15, 23, 42, 0.18);
+  --glass-shadow: 0 3px 10px -2px rgba(15, 23, 42, 0.09), 0 1px 2px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 1), inset 0 -1px 1px rgba(15, 23, 42, 0.04);
+  --glass-shadow-hover: 0 6px 16px -2px rgba(15, 23, 42, 0.13), 0 1px 3px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 1);
+  --glass-pop-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.90) 0%, rgba(248, 250, 255, 0.84) 100%);
+  --glass-pop-border: rgba(15, 23, 42, 0.11);
+  --glass-pop-shadow: 0 16px 38px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 1);
+  --glass-item-hover: rgba(15, 23, 42, 0.055);
+  --glass-item-shadow: none;
+  --glass-primary-bg: var(--glass-bg);
+  --glass-primary-bg-hover: var(--glass-bg-hover);
+  --glass-primary-border: var(--glass-border);
+  --glass-primary-shadow: var(--glass-shadow);
+  --glass-primary-shadow-hover: var(--glass-shadow-hover);
+  /* L2 柔和玻璃卡片 & L1.5 内凹槽 & 极克制主画布微光（浅色） */
+  --canvas-ambient: radial-gradient(760px 280px at 50% -60px, rgba(0, 122, 255, 0.045), transparent 72%), linear-gradient(180deg, #ffffff 0%, #f8faff 100%);
+  --glass-card-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(247, 249, 253, 0.88) 100%);
+  --glass-card-bg-hover: linear-gradient(180deg, rgba(255, 255, 255, 1) 0%, rgba(248, 250, 255, 0.95) 100%);
+  --glass-card-border: rgba(15, 23, 42, 0.085);
+  --glass-card-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.035), inset 0 1px 0 rgba(255, 255, 255, 1);
+  --glass-card-shadow-hover: 0 8px 20px -4px rgba(15, 23, 42, 0.11), 0 2px 4px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 1);
+  --glass-well-bg: rgba(15, 23, 42, 0.038);
+  --glass-well-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+  --glass-tint: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(242, 245, 251, 0.62));
+  --glass-focus-border: rgba(15, 23, 42, 0.28);
+  --glass-focus-ring: 0 0 0 3px rgba(15, 23, 42, 0.08), 0 4px 12px -2px rgba(15, 23, 42, 0.10), inset 0 1px 0 rgba(255, 255, 255, 1);
   --radius: 8px;
   --radius-lg: 12px;
 }
@@ -88,13 +118,43 @@
   --yellow: #fbbf24;
   --sidebar-fill: #15161b; /* 融入底托的深石墨侧栏 */
   --nav-hover: rgba(255, 255, 255, 0.06);
-  --nav-active: rgba(255, 255, 255, 0.10);
-  --nav-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --nav-active: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.08) 100%);
+  --nav-active-border: rgba(255, 255, 255, 0.19);
+  --nav-active-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.34), inset 0 1px 0.5px rgba(255, 255, 255, 0.26), inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
   --bubble: #2a2d37;      /* 哑光深灰用户气泡 */
   --meta-fg: #828798;
   --meta-line: rgba(255, 255, 255, 0.07);
   --elev-sm: 0 2px 6px rgba(0, 0, 0, 0.34), 0 6px 16px rgba(0, 0, 0, 0.36);
   --elev: 0 4px 14px rgba(0, 0, 0, 0.48), 0 18px 40px rgba(0, 0, 0, 0.56);
+  /* Apple Liquid Glass 液态玻璃按钮与下拉浮层 Token（深色） */
+  --glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.04) 100%);
+  --glass-bg-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.17) 0%, rgba(255, 255, 255, 0.06) 100%);
+  --glass-border: rgba(255, 255, 255, 0.15);
+  --glass-border-hover: rgba(255, 255, 255, 0.27);
+  --glass-shadow: 0 4px 14px -2px rgba(0, 0, 0, 0.40), 0 1px 2px rgba(0, 0, 0, 0.26), inset 0 1px 0.5px rgba(255, 255, 255, 0.30), inset 0 -1px 1px rgba(0, 0, 0, 0.34);
+  --glass-shadow-hover: 0 8px 20px -2px rgba(0, 0, 0, 0.48), 0 2px 4px rgba(0, 0, 0, 0.28), inset 0 1px 0.5px rgba(255, 255, 255, 0.42), inset 0 -1px 1px rgba(0, 0, 0, 0.34);
+  --glass-pop-bg: linear-gradient(180deg, rgba(36, 39, 49, 0.86) 0%, rgba(25, 27, 35, 0.92) 100%);
+  --glass-pop-border: rgba(255, 255, 255, 0.15);
+  --glass-pop-shadow: 0 18px 44px rgba(0, 0, 0, 0.54), 0 2px 8px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+  --glass-item-hover: rgba(255, 255, 255, 0.09);
+  --glass-item-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  --glass-primary-bg: var(--glass-bg);
+  --glass-primary-bg-hover: var(--glass-bg-hover);
+  --glass-primary-border: var(--glass-border);
+  --glass-primary-shadow: var(--glass-shadow);
+  --glass-primary-shadow-hover: var(--glass-shadow-hover);
+  /* L2 柔和玻璃卡片 & L1.5 内凹槽 & 极克制主画布微光（深色） */
+  --canvas-ambient: radial-gradient(820px 300px at 50% -70px, rgba(59, 130, 246, 0.065), transparent 72%), linear-gradient(180deg, #1f2129 0%, #1c1e25 100%);
+  --glass-card-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.068) 0%, rgba(255, 255, 255, 0.024) 100%);
+  --glass-card-bg-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.04) 100%);
+  --glass-card-border: rgba(255, 255, 255, 0.10);
+  --glass-card-shadow: 0 3px 12px -2px rgba(0, 0, 0, 0.30), 0 1px 2px rgba(0, 0, 0, 0.20), inset 0 1px 0.5px rgba(255, 255, 255, 0.18), inset 0 -1px 1px rgba(0, 0, 0, 0.24);
+  --glass-card-shadow-hover: 0 9px 22px -4px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.24), inset 0 1px 0.5px rgba(255, 255, 255, 0.26), inset 0 -1px 1px rgba(0, 0, 0, 0.24);
+  --glass-well-bg: rgba(0, 0, 0, 0.20);
+  --glass-well-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
+  --glass-tint: linear-gradient(180deg, rgba(255, 255, 255, 0.068), rgba(255, 255, 255, 0.025));
+  --glass-focus-border: rgba(255, 255, 255, 0.34);
+  --glass-focus-ring: 0 0 0 3px rgba(255, 255, 255, 0.09), 0 6px 16px -2px rgba(0, 0, 0, 0.44), inset 0 1px 0.5px rgba(255, 255, 255, 0.34);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -130,15 +190,13 @@ input, textarea { font-family: var(--sans); }
   transition: width .2s var(--ease), opacity .16s var(--ease);
 }
 .ir-logo {
-  width: 26px; height: 26px; border-radius: 7px; margin-bottom: 16px;
-  object-fit: cover; padding: 1.5px;
-  background: var(--n-50);
-  border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--n-1000) 8%, transparent);
+  width: 26px; height: 26px; border-radius: 0; margin-bottom: 16px;
+  object-fit: contain; padding: 0;
+  background: transparent; border: none; box-shadow: none;
 }
 .ir-logo[role="button"] { cursor: pointer; -webkit-app-region: no-drag; transition: opacity .12s; }
 .ir-logo[role="button"]:hover { opacity: .72; }
-.ir-logo[role="button"]:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.ir-logo[role="button"]:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 2px; }
 .ir-btn {
   width: 36px; height: 36px; border-radius: var(--r-md);
   color: var(--text-3); display: flex; align-items: center; justify-content: center;
@@ -179,7 +237,7 @@ input, textarea { font-family: var(--sans); }
   background: transparent; transition: background .12s;
 }
 #sb-resize:hover::after, #sb-resize:focus-visible::after, body.resizing #sb-resize::after { background: var(--line-2); }
-#sb-resize:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; border-radius: var(--r-xs); }
+#sb-resize:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 1px; border-radius: var(--r-xs); }
 body.resizing { cursor: col-resize; user-select: none; }
 body.resizing #sidebar { transition: none; }
 body.resizing iframe { pointer-events: none; }
@@ -194,32 +252,30 @@ body.resizing iframe { pointer-events: none; }
    侧栏一收窄就被 overflow:hidden 裁掉、名字也只显示成 "defa…"。现在改成
    左对齐 + 胶囊 margin-left:auto，窄栏优先压缩字标，胶囊永远完整可见。 */
 .sb-brand {
-  display: flex; align-items: center; justify-content: flex-start; gap: 8px;
+  display: flex; align-items: center; justify-content: flex-start; gap: 6px;
   margin-top: 4px;
   padding: 0 10px 10px 20px;
   -webkit-app-region: drag; user-select: none;
 }
 .sb-logo {
-  width: 24px; height: 24px; border-radius: 6px; flex-shrink: 0;
-  object-fit: cover; padding: 1.5px;
-  background: var(--n-50);
-  border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--n-1000) 8%, transparent);
+  width: 24px; height: 24px; border-radius: 0; flex-shrink: 0;
+  object-fit: contain; padding: 0;
+  background: transparent; border: none; box-shadow: none;
+  transition: filter .18s var(--ease);
 }
 [data-theme="dark"] .sb-logo,
 [data-theme="dark"] .ir-logo {
-  background: var(--n-75);
-  border-color: color-mix(in srgb, var(--text) 18%, transparent);
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--n-1000) 45%, transparent);
+  background: transparent; border: none; box-shadow: none;
+  filter: invert(0.92) contrast(1.06);
 }
 .sb-wordmark {
-  flex: 0 0 auto; min-width: 0;
+  flex: 0 1 auto; min-width: 0;
   display: flex; flex-direction: row; align-items: center; gap: 5px;
 }
 .sb-brand-name {
-  flex-shrink: 0;
-  font-family: var(--serif); font-size: 15.5px; font-weight: 700; line-height: 1.05;
-  letter-spacing: -.02em; color: var(--text);
+  flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  font-family: var(--serif); font-size: 16px; font-weight: 700; line-height: 1;
+  letter-spacing: -.025em; color: var(--text);
   white-space: nowrap;
 }
 /* 侧栏右上角三按钮（WB 式：新会话 / 搜索 / 收起） */
@@ -232,12 +288,13 @@ body.resizing iframe { pointer-events: none; }
 .sb-hbtn svg { width: 16px; height: 16px; }
 .sb-hbtn:hover { background: var(--hover); color: var(--text); }
 .sb-collapse:hover { background: var(--hover); color: var(--text); }
-/* AGENT 徽章：对齐 deepseek [HARNESS] 高对比反色小胶囊 */
+/* AGENT 徽章：对齐参考图高对比反色小胶囊 */
 .sb-pill {
   flex: 0 0 auto;
+  display: inline-flex; align-items: center;
+  height: 17px; padding: 0 5px;
   font: 700 8.5px/1 var(--mono);
-  letter-spacing: .07em;
-  padding: 2.5px 5px;
+  letter-spacing: .06em;
   border-radius: 4px;
   background: var(--text);
   color: var(--canvas);
@@ -261,10 +318,10 @@ body.resizing iframe { pointer-events: none; }
 }
 .sb-item {
   display: flex; align-items: center; gap: 11px; width: 100%; min-width: 0;
-  height: 36px; padding: 0 11px; border-radius: var(--r-sm);
+  height: 36px; padding: 0 11px; border-radius: 10px;
   border: 1px solid transparent;
   font-size: 14.5px; font-weight: 450; color: var(--text-2); text-align: left;
-  transition: background .14s var(--ease), color .14s var(--ease);
+  transition: background .16s var(--ease), border-color .16s var(--ease), box-shadow .16s var(--ease), color .14s var(--ease);
 }
 .sb-item .sb-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-item:hover { background: var(--nav-hover); color: var(--text); }
@@ -317,14 +374,15 @@ body.resizing iframe { pointer-events: none; }
 .sb-ga::before { content: ''; position: absolute; inset: -4px; }
 .sb-group-label:hover .sb-ga, .sb-ga:focus-visible { opacity: 1; }
 .sb-ga:hover { color: var(--text); background: var(--fill-2); }
-.sb-ga:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sb-ga:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 1px; }
 .sb-ga svg { display: block; }
 #session-list { list-style: none; flex: 1; overflow-y: auto; padding: 0 8px 8px; }
 #session-list li {
   position: relative;
-  min-height: 35px; padding: 5px 6px 5px 10px; border-radius: var(--r-sm); cursor: pointer;
-  margin-bottom: 1px; display: flex; align-items: center; gap: 6px;
-  color: var(--text-2); transition: background .12s, color .12s;
+  min-height: 35px; padding: 4px 5px 4px 9px; border-radius: 10px; cursor: pointer;
+  border: 1px solid transparent;
+  margin-bottom: 2px; display: flex; align-items: center; gap: 6px;
+  color: var(--text-2); transition: background .16s var(--ease), border-color .16s var(--ease), box-shadow .16s var(--ease), color .14s var(--ease);
 }
 #session-list li:hover { background: var(--nav-hover); color: var(--text); }
 #session-list li.active { background: var(--nav-active); color: var(--text); }
@@ -359,18 +417,18 @@ body.resizing iframe { pointer-events: none; }
 }
 #session-list .s-pcount {
   font-size: 10px; font-weight: 400; color: var(--caption);
-  background: var(--fill-2); border-radius: 999px; padding: 1px 6px; flex-shrink: 0;
+  background: var(--glass-well-bg); border-radius: 999px; padding: 1px 6px; flex-shrink: 0;
 }
 #session-list .s-pnew {
-  position: relative; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 5px; flex-shrink: 0;
+  position: relative; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 6px; flex-shrink: 0;
   display: grid; place-items: center; background: transparent; color: var(--text-3);
   font-size: 13px; line-height: 1; cursor: pointer;
   opacity: .5; transition: opacity .12s, color .12s, background .12s;
 }
 #session-list .s-pnew::before { content: ''; position: absolute; inset: -4px; }
 #session-list li.s-proj:hover .s-pnew, #session-list .s-pnew:focus-visible { opacity: 1; }
-#session-list .s-pnew:hover { color: var(--text); background: var(--fill-2); }
-#session-list .s-pnew:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#session-list .s-pnew:hover { color: var(--text); background: var(--nav-hover); }
+#session-list .s-pnew:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--glass-focus-border); }
 /* 项目分组头：折叠开关铺满左侧（点名字即收/开，官方 WorkspaceHeader 语义）。
    项目名右侧是会话计数、再右侧是「＋」与「⋯」；折叠/展开状态由 aria-expanded 表达。 */
 #session-list .s-ptoggle {
@@ -379,7 +437,7 @@ body.resizing iframe { pointer-events: none; }
   background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
 #session-list .s-ptoggle:hover { color: var(--text); }
-#session-list .s-ptoggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#session-list .s-ptoggle:focus-visible { outline: none; }
 /* 折叠箭头常占位只淡出，展开时悬停才显形 —— 避免文字左右跳 */
 #session-list .s-pcaret {
   width: 10px; height: 10px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
@@ -413,7 +471,7 @@ body.resizing iframe { pointer-events: none; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 #session-list .s-pshow-btn:hover { color: var(--text); background: var(--nav-hover); }
-#session-list .s-pshow-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#session-list .s-pshow-btn:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 1px; }
 .s-rename-input { width: 100%; font-size: 14px; border: 1px solid var(--blue); border-radius: 4px; padding: 2px 5px; outline: none; background: var(--canvas); color: var(--text); }
 
 /* 会话操作菜单（固定在视口坐标，跟随 ⋯ 按钮） */
@@ -462,21 +520,21 @@ body.resizing iframe { pointer-events: none; }
 .sb-gear svg { width: 16px; height: 16px; }
 .sb-gear:hover { background: var(--nav-hover); color: var(--text); }
 
-/* ══════════ 主区（macOS 12px 圆角内嵌浮卡） ══════════ */
+/* ══════════ 主区（macOS 12px 圆角内嵌浮卡 + 极克制氛围微光底） ══════════ */
 #main {
   flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative;
-  background: var(--canvas);
+  background: var(--canvas-ambient);
   border-radius: 12px;
   border: 1px solid var(--card-border);
   box-shadow: var(--card-shadow);
   overflow: hidden;
 }
-/* 双行顶栏：第一行标题 + 项目/模式 + 右侧工具，第二行简洁蓝底线页签 */
+/* 双行顶栏：透明透出主画布顶部微光，保持一体化呼吸感 */
 #chat-head {
   display: flex; flex-direction: column;
   flex: 0 0 auto; padding: 0 20px;
   border-bottom: 1px solid var(--line);
-  background: var(--canvas);
+  background: transparent;
   -webkit-app-region: drag; user-select: none;
   transition: border-color .16s var(--ease), padding-left .18s var(--ease);
 }
@@ -546,8 +604,26 @@ body.resizing iframe { pointer-events: none; }
 /* 会话列（dsh msg-wrap：768 + 24 gutter） */
 #chat { max-width: 768px; margin: 0 auto; padding: 0 24px 16px; }
 
-/* 空会话（新会话落地页）：极简问候语 + 输入框垂直居中，零多余元素 */
-#main.empty::before { display: none; }
+/* 空会话（新会话落地页）：居中淡雅小女孩水印背景 + 极简问候语 + 居中玻璃输入台 */
+#main.empty::before {
+  content: '';
+  position: absolute;
+  left: 50%; top: 44%;
+  transform: translate(-50%, -50%);
+  width: clamp(290px, 34vw, 390px);
+  height: clamp(290px, 34vw, 390px);
+  background: url('assets/hermes-logo.png') no-repeat center / contain;
+  opacity: 0.065;
+  filter: contrast(1.05);
+  -webkit-mask-image: radial-gradient(circle at 50% 48%, #000 42%, transparent 78%);
+  mask-image: radial-gradient(circle at 50% 48%, #000 42%, transparent 78%);
+  pointer-events: none;
+  z-index: 0;
+}
+[data-theme="dark"] #main.empty::before {
+  opacity: 0.065;
+  filter: invert(0.94) contrast(1.06);
+}
 #main.empty > #chat-head,
 #main.empty > #chat-scroll,
 #main.empty > #composer-wrap,
@@ -555,8 +631,31 @@ body.resizing iframe { pointer-events: none; }
 #main.empty #chat-scroll { flex: 0 0 auto; overflow: hidden; margin-top: auto; padding: 0; }
 #main.empty #chat { padding: 0; }
 #main.empty #composer-wrap { margin: 0; }
-#main.empty #composer textarea { min-height: 60px; }
+#main.empty #composer textarea { min-height: 64px; }
 #main.empty #status-strip { margin-top: auto; }
+
+/* 落地页极简快捷入口：仅空会话展示，平时隐藏零占位 */
+.landing-links {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 14px;
+}
+#main.empty .landing-links { display: flex; }
+.landing-links button {
+  height: 28px; padding: 0 11px; border: 1px solid transparent; border-radius: 9999px;
+  background: transparent; color: var(--text-3);
+  font-size: 12px; font-weight: 450; cursor: pointer;
+  transition: color .15s var(--ease), background .16s var(--ease), border-color .16s var(--ease), box-shadow .16s var(--ease);
+}
+.landing-links button:hover {
+  color: var(--text);
+  background: var(--glass-bg);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+.landing-links button:active { transform: scale(.97); }
 
 /* 落地页：极致简约，只留清爽问候标题与居中悬浮输入卡 */
 .landing { width: 100%; user-select: none; container-type: inline-size; }
@@ -625,7 +724,7 @@ body.resizing iframe { pointer-events: none; }
 .landing-chip:hover .lc-title { color: var(--text); }
 .landing-chip:hover .lc-ico { color: var(--blue); }
 .landing-chip:active { transform: scale(.98); }
-.landing-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.landing-chip:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: 2px; }
 
 /* 右上角图标按钮（AgentHub .main-actions / .icon-btn 规格） */
 .main-ibtn {

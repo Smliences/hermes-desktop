@@ -28,7 +28,7 @@ body.rail-resizing #rail-resize::after,
 #rail-resize:hover::before, #rail-resize:focus-visible::before,
 body.rail-resizing #rail-resize::before { background: var(--accent); }
 #rail-resize:focus-visible {
-  outline: 2px solid var(--blue); outline-offset: 1px; border-radius: var(--r-xs);
+  outline: 1.5px solid var(--glass-focus-border); outline-offset: 1px; border-radius: var(--r-xs);
 }
 /* 拖拽时锁光标与选区；iframe 是跨文档，会吞掉 pointermove，必须暂时关掉命中 */
 body.rail-resizing { cursor: col-resize; user-select: none; }
@@ -45,7 +45,7 @@ body.rail-resizing iframe { pointer-events: none; }
 }
 .rail-tabs .rt:hover { color: var(--text); }
 .rail-tabs .rt.active { background: var(--canvas); color: var(--text); box-shadow: 0 1px 2px #0f111514; }
-.rail-tabs .rt:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rail-tabs .rt:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: -2px; }
 .rt-dot {
   width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
   flex-shrink: 0;
@@ -71,7 +71,7 @@ body.rail-resizing iframe { pointer-events: none; }
   background: var(--canvas); color: var(--text-2); padding: 0 9px; outline: none;
   font: 400 11px/1 var(--mono);
 }
-#pv-path:focus { border-color: var(--blue); color: var(--text); }
+#pv-path:focus { border-color: var(--glass-focus-border); box-shadow: var(--glass-focus-ring); color: var(--text); }
 .pv-sub {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 0 12px 9px; font-size: 10.5px; color: var(--text-3);
@@ -108,7 +108,7 @@ body.rail-resizing iframe { pointer-events: none; }
 }
 .pv-vbtn:hover { color: var(--text); background: var(--fill-3); }
 .pv-vbtn.active { border-color: var(--line-2); background: var(--canvas); color: var(--text); }
-.pv-vbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pv-vbtn:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: -2px; }
 .pv-tools { margin-left: auto; display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .pv-tbtn {
   height: 22px; padding: 0 8px; border: 1px solid var(--line-2); border-radius: var(--r-xs);
@@ -117,7 +117,7 @@ body.rail-resizing iframe { pointer-events: none; }
 }
 .pv-tbtn:hover { color: var(--text); background: var(--fill-3); }
 .pv-tbtn.active { color: var(--accent); border-color: var(--accent); }
-.pv-tbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pv-tbtn:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: -2px; }
 .pv-surface {
   position: absolute; inset: 0; box-sizing: border-box; overflow: auto;
   background: var(--canvas); color: var(--text);
@@ -218,7 +218,7 @@ body.rail-resizing iframe { pointer-events: none; }
 .rkb-board .us-value { flex: 0 1 auto; }
 .rkb-board .us-trigger:hover { background: var(--fill-2); border-color: var(--line); }
 .rkb-board .us-trigger:focus-visible, .rkb-board:focus-within .us-trigger {
-  outline: 2px solid var(--accent); outline-offset: -2px; box-shadow: none;
+  outline: 1.5px solid var(--glass-focus-border); outline-offset: -2px; box-shadow: none;
 }
 /* 未选值 = 占位项代表「当前看板」，它显示的就是看板名，不能按占位色发灰 */
 .rkb-board .us-value.is-placeholder { color: var(--text); font-weight: 600; }
@@ -233,7 +233,7 @@ body.rail-resizing iframe { pointer-events: none; }
 }
 .rkb-btn:hover { background: var(--fill-2); color: var(--text); }
 .rkb-btn:active { background: var(--fill-3); }
-.rkb-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rkb-btn:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: -2px; }
 .rkb-btn svg { display: block; }
 /* 「去完整看板」是这一屏最重的动作，给一点常驻强调色 */
 .rkb-go { color: var(--blue); }
@@ -264,7 +264,7 @@ body.rail-resizing iframe { pointer-events: none; }
 }
 .rkb-stat::before { content: ''; position: absolute; inset: -3px -1px; }
 .rkb-stat:hover { background: var(--fill-2); color: var(--text); }
-.rkb-stat:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.rkb-stat:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: -1px; }
 .rkb-stat.is-on { background: var(--fill-3); color: var(--text); font-weight: 600; }
 .rkb-stat b { color: var(--caption); font: 400 10px/1 var(--mono); font-variant-numeric: tabular-nums; }
 .rkb-stat.is-on b { color: var(--text-2); }
@@ -289,7 +289,7 @@ body.rail-resizing iframe { pointer-events: none; }
   letter-spacing: .01em; cursor: pointer; user-select: none; list-style: none;
 }
 .rkb-group-head::-webkit-details-marker { display: none; }
-.rkb-group-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rkb-group-head:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: -2px; }
 .rkb-group-head.is-static { cursor: default; }
 .rkb-group-name { color: var(--text-2); }
 /* 进行中的组名跟正文同色加粗：这一屏最该被看到的就是「现在在跑什么」 */
@@ -317,15 +317,22 @@ body.rail-resizing iframe { pointer-events: none; }
   position: relative; display: flex; flex-direction: column; gap: 5px;
   box-sizing: border-box; min-width: 0; padding: 9px 10px 10px;
   min-height: 104px; overflow: hidden;
-  border: 1px solid var(--line); border-radius: var(--r-md);
-  background: var(--fill-2); color: var(--text);
+  border: 1px solid var(--glass-card-border); border-radius: var(--r-md);
+  background: var(--glass-card-bg); color: var(--text);
+  box-shadow: var(--glass-card-shadow);
   text-align: left; cursor: pointer;
-  transition: background .12s, border-color .12s;
+  transition: transform .2s cubic-bezier(.16, 1, .3, 1), background .16s ease, border-color .16s ease, box-shadow .2s ease;
+}
+.rkb-card:hover {
+  background: var(--glass-card-bg-hover);
+  border-color: var(--glass-border-hover);
+  box-shadow: var(--glass-card-shadow-hover);
+  transform: translateY(-1px);
 }
 /* 子项一律不收缩：被压扁的多行文本会从 line-clamp 漏出半行 */
 .rkb-card > * { flex-shrink: 0; }
 .rkb-card:hover { background: var(--fill-3); border-color: var(--line-2); }
-.rkb-card:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rkb-card:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: -2px; }
 /* 运行中的卡给一点点绿边：格子铺开后只看底边进度条不够，扫视时要先认出它在跑 */
 .rkb-card.is-running { border-color: color-mix(in srgb, var(--green) 30%, var(--line)); }
 /* 底边 2px 进度条：宽度走内联 --rkb-p，没预算（无上限）时不画 */
@@ -386,7 +393,7 @@ body.rail-resizing iframe { pointer-events: none; }
   font: 400 10.5px/26px var(--sans);
 }
 .rkb-more:hover { background: var(--fill-2); color: var(--text); }
-.rkb-more:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rkb-more:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: -2px; }
 /* 空态：图标 + 一句结论 + 一句去处，别只丢一行灰字 */
 .rkb-empty { padding: 46px 22px; text-align: center; }
 .rkb-empty-ico { margin-bottom: 10px; color: var(--line-2); font: 400 22px/1 var(--sans); }
