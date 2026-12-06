@@ -57,7 +57,7 @@ body.rail-resizing iframe { pointer-events: none; }
 .rail-head .ir-btn { flex-shrink: 0; }
 .rail-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
-.pv-bar { display: flex; align-items: center; gap: 6px; padding: 9px 10px; }
+.pv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 10px; }
 .pv-btn, .pv-icon {
   height: 28px; border: 1px solid var(--line-2); border-radius: var(--r-sm);
   background: var(--canvas); color: var(--text-2); cursor: pointer; flex-shrink: 0;
@@ -67,7 +67,7 @@ body.rail-resizing iframe { pointer-events: none; }
 .pv-icon { width: 28px; font-size: 14px; }
 .pv-btn:hover, .pv-icon:hover { background: var(--fill-3); color: var(--text); }
 #pv-path {
-  flex: 1; min-width: 0; height: 28px; border: 1px solid var(--line-2); border-radius: var(--r-sm);
+  flex: 1 1 120px; min-width: 110px; height: 28px; border: 1px solid var(--line-2); border-radius: var(--r-sm);
   background: var(--canvas); color: var(--text-2); padding: 0 9px; outline: none;
   font: 400 11px/1 var(--mono);
 }

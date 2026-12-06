@@ -41,18 +41,48 @@ let watchedDir = '';
 let notify = null;
 let debounce = null;
 
+/** 剥离路径/URL 外层多余尾部标点，但保留成对平衡的 `)`（例如 Wikipedia URL 或 `report (1).md`） */
+function stripTrailingPunct(s) {
+  let out = String(s || '').trim();
+  while (out.length) {
+    const last = out[out.length - 1];
+    if (last === ',' || last === ';') {
+      out = out.slice(0, -1).trim();
+      continue;
+    }
+    if (last === ')') {
+      const opens = (out.match(/\(/g) || []).length;
+      const closes = (out.match(/\)/g) || []).length;
+      if (closes > opens) {
+        out = out.slice(0, -1).trim();
+        continue;
+      }
+    }
+    break;
+  }
+  return out;
+}
+
 /** 把用户输入（绝对路径 / ~/ 相对 / file:// / 引号包裹）解析成本机绝对路径 */
 function resolveLocal(input, baseDir) {
   let raw = String(input == null ? '' : input).trim();
   if (!raw) return { ok: false, error: '路径为空' };
-  // 先剥尾部标点，再剥引号，再剥一次：tool 输出常见 `"/path/a.html",`
+  // 先剥尾部多余标点，再剥引号，再剥一次：tool 输出常见 `"/path/a.html",`
   // 这类「引号外还有逗号」的包裹，只做一遍会留下引号导致 statSync 失败。
-  raw = raw.replace(/[),;]+$/, '').trim();
+  raw = stripTrailingPunct(raw);
   raw = raw.replace(/^["'`]+|["'`]+$/g, '').trim();
-  raw = raw.replace(/[),;]+$/, '').trim();
-  if (/^https?:\/\//i.test(raw)) return { ok: true, url: raw, kind: 'url', type: 'url', label: raw };
+  raw = stripTrailingPunct(raw);
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const u = new URL(raw);
+      if (!u.hostname) return { ok: false, error: '网页地址格式无效' };
+      return { ok: true, url: u.href, kind: 'url', type: 'url', label: raw };
+    } catch {
+      return { ok: false, error: '网页地址格式无效' };
+    }
+  }
   if (raw.startsWith('file://')) {
-    try { raw = fileURLToPath(raw.split('#')[0]); }
+    try { raw = fileURLToPath(raw.split('#')[0].split('?')[0]); }
     catch { return { ok: false, error: 'file:// 地址无法解析' }; }
   }
   if (raw === '~' || raw.startsWith('~/') || raw.startsWith('~\\')) {
@@ -66,6 +96,13 @@ function resolveLocal(input, baseDir) {
   const ext = path.extname(abs).toLowerCase();
   if (!EXTS.has(ext)) {
     return { ok: false, error: '不支持预览该类型：' + path.basename(abs) };
+  }
+  // 校验符号链接真实目标扩展名，防止 sneaky.txt -> .env 绕过白名单读取敏感文件
+  let realPath = abs;
+  try { realPath = fs.realpathSync(abs); } catch {}
+  const realExt = path.extname(realPath).toLowerCase();
+  if (!EXTS.has(realExt)) {
+    return { ok: false, error: '不支持预览链接指向的文件类型：' + path.basename(realPath) };
   }
   return {
     ok: true, kind: 'file', type: TYPE_BY_EXT[ext], ext,

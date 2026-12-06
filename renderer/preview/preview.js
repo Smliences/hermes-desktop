@@ -132,8 +132,13 @@ function loadFrame(url, srcdoc) {
   f.src = 'about:blank';
   pvFrameTimer = setTimeout(() => { pvFrameTimer = null; f.src = url; }, 24);
 }
-/** 五个渲染面互斥：只显示当前视图，其余 hidden，避免 iframe 在背后继续跑脚本。 */
+/** 五个渲染面互斥：只显示当前视图，其余 hidden；切离 iframe 时彻底卸载以停止后台脚本。 */
 function pvShow(sel) {
+  if (sel !== '#pv-frame') {
+    if (pvFrameTimer) { clearTimeout(pvFrameTimer); pvFrameTimer = null; }
+    const f = $('#pv-frame');
+    if (f) { f.removeAttribute('srcdoc'); f.src = 'about:blank'; }
+  }
   for (const s of ['#pv-frame', '#pv-image', '#pv-doc', '#pv-table', '#pv-raw']) {
     const el = $(s); if (el) el.hidden = s !== sel;
   }
@@ -170,7 +175,7 @@ function pvDocHtml(text) {
 /** CSV / TSV → 表格。支持引号内分隔符、转义双引号与引号内换行（RFC 4180）。 */
 function pvTableHtml(text) {
   const delim = String(pv.ext || '').toLowerCase() === '.tsv' ? '\t' : ',';
-  const src = String(text || '').replace(/\r\n?/g, '\n');
+  const src = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
   const all = [];
   let row = [], cur = '', quoted = false;
   for (let i = 0; i < src.length; i++) {
@@ -198,9 +203,11 @@ function pvTableHtml(text) {
   }
   if (!all.length) return '<div class="pv-table-note">表格为空</div>';
   const MAX = 300;
-  const head = all[0] || [];
+  const rawHead = all[0] || [];
   const body = all.slice(1, MAX + 1);
-  const note = `<div class="pv-table-note">${esc(pv.label || '表格')} · ${Math.max(0, all.length - 1)} 行 × ${head.length} 列` +
+  const colCount = body.reduce((m, r) => Math.max(m, r.length), rawHead.length);
+  const head = Array.from({ length: colCount }, (_, i) => (rawHead[i] != null ? rawHead[i] : `列 ${i + 1}`));
+  const note = `<div class="pv-table-note">${esc(pv.label || '表格')} · ${Math.max(0, all.length - 1)} 行 × ${colCount} 列` +
     (all.length > MAX + 1 ? ` · 仅显示前 ${MAX} 行` : '') + ' · 点击单元格可复制</div>';
   const th = head.map((c) => `<th>${esc(c)}</th>`).join('');
   const tr = body.map((r) => `<tr>${head.map((_, i) => {
@@ -300,9 +307,10 @@ async function loadPreviewInput(raw, baseDirOverride) {
   if (!v) return;
   const seq = ++pvLoadSeq;
   if (/^https?:\/\//i.test(v)) {
-    let host = v;
-    try { host = new URL(v).host; } catch {}
-    await setPreview({ ok: true, kind: 'url', type: 'url', url: v, label: host });
+    let parsed;
+    try { parsed = new URL(v); } catch {}
+    if (!parsed || !parsed.hostname) { pvState('网页地址格式无效', true); return; }
+    await setPreview({ ok: true, kind: 'url', type: 'url', url: parsed.href, label: parsed.host });
     return;
   }
   if (!pvAvailable()) { pvState('此环境无本地预览', true); return; }
@@ -316,10 +324,19 @@ async function loadPreviewInput(raw, baseDirOverride) {
   }
 }
 async function reloadPreview() {
-  if (!pv.url) { pvState('请先打开一个文件', true); return; }
+  if (!pv.url) { pvState('请先打开一个文件', true); return false; }
   let ok = true;
   if (/^https?:\/\//i.test(pv.url)) {
-    loadFrame(pv.url + (pv.url.includes('?') ? '&' : '?') + '_hermes=' + Date.now(), pv.srcdoc);
+    let nextUrl = pv.url;
+    try {
+      const u = new URL(pv.url);
+      u.searchParams.set('_hermes', String(Date.now()));
+      nextUrl = u.href;
+    } catch {
+      const [base, hash] = pv.url.split('#');
+      nextUrl = base + (base.includes('?') ? '&' : '?') + '_hermes=' + Date.now() + (hash ? '#' + hash : '');
+    }
+    loadFrame(nextUrl, pv.srcdoc);
   } else {
     pv.textLoadedFor = ''; // 文件可能被改写，文本视图必须重读
     if (pv.type === 'image') {
@@ -329,6 +346,7 @@ async function reloadPreview() {
     } else ok = await renderPreviewContent();
   }
   if (ok !== false) pvState('已刷新');
+  return ok;
 }
 $('#btn-rail-toggle').onclick = () => toggleRail();
 $('#btn-rail-close').onclick = () => toggleRail(false);
@@ -425,6 +443,9 @@ $('#pv-img').addEventListener('load', () => {
     pvState(`${img.naturalWidth}×${img.naturalHeight}`);
   }
 });
+$('#pv-img').addEventListener('error', () => {
+  if (pv.type === 'image' && pv.url) pvState('图片加载失败', true);
+});
 $('#pv-doc').addEventListener('click', async (e) => {
   const a = e.target.closest && e.target.closest('a[href]');
   if (!a) return;
@@ -438,7 +459,9 @@ $('#pv-doc').addEventListener('click', async (e) => {
     }
     return;
   }
-  loadPreviewInput(href, pv.baseDir || pvBaseDir());
+  const cleanHref = href.split('#')[0].split('?')[0].trim();
+  if (!cleanHref) return;
+  loadPreviewInput(cleanHref, pv.baseDir || pvBaseDir());
 });
 $('#pv-table').addEventListener('click', (e) => {
   const td = e.target.closest && e.target.closest('tbody td');
@@ -563,7 +586,10 @@ if (hasNative && api.onPreviewChanged) {
     if (!$('#pv-auto').checked) { pvState('文件已变更 · 自动跟随已关闭'); return; }
     // 一次保存常触发多条 watch 事件，去抖合并，避免 iframe 反复重建闪烁
     clearTimeout(pvReloadTimer);
-    pvReloadTimer = setTimeout(() => { reloadPreview(); pvState('已自动刷新'); }, 160);
+    pvReloadTimer = setTimeout(async () => {
+      const ok = await reloadPreview();
+      if (ok !== false) pvState('已自动刷新');
+    }, 160);
   });
 }
 
@@ -603,12 +629,19 @@ async function maybeAutoPreview(evt) {
   const isCmd = PV_CMD_TOOLS.test(name);
   if (!isWrite && !isCmd) return;   // 新工具默认不打扰，想跟随就加进白名单
   const parts = [];
+  const directPaths = [];
   const inp = evt.input;
   if (isWrite) {
     if (inp && typeof inp === 'object' && !Array.isArray(inp)) {
       // 只取路径类字段：write_file 的 content 是整篇文件内容，整段丢进正则
-      // 会把文档里提到的其它路径也当成产物。
-      for (const k of PV_PATH_KEYS) if (typeof inp[k] === 'string') parts.push(inp[k]);
+      // 会把文档里提到的其它路径也当成产物；同时保留相对路径直接交给 previewResolve 结合 baseDir 解析。
+      for (const k of PV_PATH_KEYS) {
+        if (typeof inp[k] === 'string' && inp[k].trim()) {
+          const val = inp[k].trim();
+          parts.push(val);
+          if (!directPaths.includes(val)) directPaths.push(val);
+        }
+      }
     }
     if (!parts.length) collectStrings(inp, parts, 0);
   }
@@ -622,7 +655,10 @@ async function maybeAutoPreview(evt) {
   if (isCmd && !redirected && !PV_WRITE_SIGNAL.test(out)) return;
   if (redirected) parts.unshift(redirected[1]);
   if (out.trim()) parts.push(out);
-  const paths = extractPreviewPaths(parts.join('\n'));
+  const paths = [...directPaths];
+  for (const p of extractPreviewPaths(parts.join('\n'))) {
+    if (!paths.includes(p)) paths.push(p);
+  }
   if (!paths.length) return;
   for (const p of paths.slice(0, 3)) {
     let res;
