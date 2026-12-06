@@ -284,6 +284,7 @@ function renderSubpageRows(page) {
   const clear = page.querySelector('.pp-search-wrap button');
   if (clear) clear.hidden = !ui.search;
   page.querySelectorAll('.pp-filters button').forEach((b) => b.classList.toggle('on', b.dataset.filter === ui.filter));
+  if (typeof syncSlidingPill === 'function') syncSlidingPill(page.querySelector('.pp-filters'), 'button.on');
   const cnt = $('#' + pfx + '-count');
   if (loading) {
     groups.innerHTML = '<div class="cat-grid">' +
@@ -511,8 +512,14 @@ function setupSubpage(page) {
     });
   }
   if (clear) clear.onclick = () => { if (inp) { inp.value = ''; inp.focus(); } ui.search = ''; renderSubpageRows(page); };
-  page.querySelectorAll('.pp-filters button').forEach((b) => {
-    b.onclick = () => { ui.filter = b.dataset.filter; renderSubpageRows(page); };
+  page.querySelectorAll('.pp-filters button').forEach((b, idx, arr) => {
+    b.onclick = () => {
+      const prevIdx = Array.from(arr).findIndex((x) => x.classList.contains('on'));
+      const dir = prevIdx >= 0 && prevIdx !== idx ? (idx > prevIdx ? 1 : -1) : 0;
+      ui.filter = b.dataset.filter;
+      renderSubpageRows(page);
+      if (dir && typeof animateTabPanel === 'function') animateTabPanel(page.querySelector('.pp-groups'), dir);
+    };
   });
   // 卡片事件委托：开关 / 展开描述 / 演示模式详情
   const groups = page.querySelector('.pp-groups');

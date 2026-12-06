@@ -100,10 +100,10 @@ function animateTabPanel(el, dir, axis) {
   void el.offsetWidth;
   el.classList.add(cls);
 }
-/** 水平分段条共享滑动胶囊指示器（#rail-tabs 等复用，纯 GPU transform + width） */
+/** 共享滑动高亮胶囊（支持水平、垂直、多行换行：#rail-tabs / .sb-menu / #kb-statusbar / .pp-filters） */
 function syncSlidingPill(bar, activeSel, immediate) {
   if (!bar || bar.hidden || typeof bar.querySelector !== 'function') return;
-  let pill = bar.querySelector('.ui-tab-pill');
+  let pill = bar.querySelector(':scope > .ui-tab-pill') || bar.querySelector('.ui-tab-pill');
   if (!pill && typeof document !== 'undefined' && typeof document.createElement === 'function') {
     pill = document.createElement('div');
     pill.className = 'ui-tab-pill';
@@ -113,10 +113,37 @@ function syncSlidingPill(bar, activeSel, immediate) {
   }
   const active = bar.querySelector(activeSel);
   if (!pill) return;
-  if (!active || !active.offsetWidth) { pill.style.opacity = '0'; return; }
-  if (immediate) pill.style.transition = 'none';
+  if (!active || !active.offsetWidth || !active.offsetHeight) { pill.style.opacity = '0'; return; }
+  const wasHidden = pill.style.opacity === '' || pill.style.opacity === '0';
+  if (immediate || wasHidden) pill.style.transition = 'none';
   pill.style.width = `${active.offsetWidth}px`;
-  pill.style.transform = `translateX(${active.offsetLeft}px)`;
+  pill.style.height = `${active.offsetHeight}px`;
+  pill.style.transform = `translate(${active.offsetLeft}px, ${active.offsetTop}px)`;
   pill.style.opacity = '1';
-  if (immediate) { void pill.offsetWidth; pill.style.transition = ''; }
+  if (immediate || wasHidden) { void pill.offsetWidth; pill.style.transition = ''; }
 }
+// 左侧栏导航组（.sb-menu）滑动胶囊 + 整页切换方向动效自动联动
+(function initSidebarNavAnimation() {
+  if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+  const sbMenu = document.querySelector('.sb-menu');
+  if (sbMenu) {
+    const syncMenu = (imm) => syncSlidingPill(sbMenu, '.sb-item.active, .sb-item.on', imm);
+    const obs = new MutationObserver(() => syncMenu(false));
+    sbMenu.querySelectorAll('.sb-item').forEach((b) => obs.observe(b, { attributes: true, attributeFilter: ['class'] }));
+    requestAnimationFrame(() => syncMenu(true));
+  }
+  const order = ['groups-page', 'kanban-page', 'plugins-page', 'skills-page', 'gateway-page', 'market-page'];
+  let lastPageIdx = -1;
+  const pgObs = new MutationObserver((muts) => {
+    for (const m of muts) {
+      const pg = m.target;
+      if (!pg || pg.hidden) continue;
+      const idx = order.indexOf(pg.id);
+      const dir = lastPageIdx >= 0 && idx >= 0 && idx !== lastPageIdx ? (idx > lastPageIdx ? 1 : -1) : 1;
+      lastPageIdx = idx;
+      animateTabPanel(pg, dir, 'y');
+      break;
+    }
+  });
+  document.querySelectorAll('.subpage').forEach((pg) => pgObs.observe(pg, { attributes: true, attributeFilter: ['hidden'] }));
+})();

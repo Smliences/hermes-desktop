@@ -594,7 +594,17 @@ function renderKanbanStatusbar() {
       data-kb-status="${esc(g.key)}" data-group="${esc(g.key)}" data-dot="${esc(g.dot)}"
       aria-pressed="${KB.status === g.key ? 'true' : 'false'}" title="${esc(g.hint)}">
       <span class="kb-sc-dot"></span>${esc(g.label)} <span class="kb-sc-num">${g.all.length}</span></button>`).join('');
-  host.innerHTML = html;
+  let pill = host.querySelector(':scope > .ui-tab-pill');
+  const hadChips = !!host.querySelector('.kb-status-chip');
+  if (!pill) {
+    pill = document.createElement('div');
+    pill.className = 'ui-tab-pill';
+    pill.setAttribute('aria-hidden', 'true');
+  }
+  host.querySelectorAll('.kb-status-chip').forEach((n) => n.remove());
+  if (!pill.parentNode) host.prepend(pill);
+  host.insertAdjacentHTML('beforeend', html);
+  if (typeof syncSlidingPill === 'function') syncSlidingPill(host, '.kb-status-chip.on', !hadChips);
   if (focused !== null) {
     const back = host.querySelector(`[data-kb-status="${focused}"]`);
     if (back) { try { back.focus({ preventScroll: true }); } catch {} }
