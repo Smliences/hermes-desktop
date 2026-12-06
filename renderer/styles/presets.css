@@ -161,17 +161,31 @@
     rgba(38, 43, 56, var(--lg-pop-alpha)) 0%,
     rgba(24, 27, 36, 0.90) 100%
   );
+  --glass-card-bg: linear-gradient(
+    180deg,
+    rgba(42, 48, 64, calc(var(--lg-alpha) * 0.72)) 0%,
+    rgba(26, 30, 40, calc(var(--lg-alpha-lo) * 0.76)) 100%
+  );
+  --glass-card-bg-hover: linear-gradient(
+    180deg,
+    rgba(54, 61, 80, 0.68) 0%,
+    rgba(32, 37, 50, 0.62) 100%
+  );
+  --glass-card-border: rgba(255, 255, 255, 0.14);
   --glass-border: rgba(255, 255, 255, 0.20);
   --glass-shadow:
     0 12px 30px -6px rgba(0, 0, 0, 0.52),
-    inset 0 1px 0 rgba(255, 255, 255, calc(var(--lg-rim) * 0.34)),
+    inset 0 1px 0 rgba(255, 255, 255, calc(var(--lg-rim) * 0.30)),
     inset 0 -1px 1px rgba(0, 0, 0, 0.36);
   --nav-active: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.14) 0%,
-    rgba(255, 255, 255, 0.06) 100%
+    rgba(255, 255, 255, 0.13) 0%,
+    rgba(255, 255, 255, 0.05) 100%
   );
   --nav-active-border: rgba(255, 255, 255, 0.16);
+  --nav-active-shadow:
+    0 4px 14px -4px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, calc(var(--lg-rim) * 0.26));
 }
 [data-preset="liquid-glass"] .new-session-btn,
 [data-preset="liquid-glass"] .sb-item.active,
@@ -270,6 +284,8 @@
   --meta-fg: #998f82;
   --line: rgba(244, 232, 214, 0.08);
   --line-2: rgba(244, 232, 214, 0.15);
+  --hover: rgba(244, 232, 214, 0.06);
+  --nav-hover: rgba(244, 232, 214, 0.07);
   --glass-bg: linear-gradient(180deg, #2c2621 0%, #231e1a 100%);
   --glass-bg-hover: linear-gradient(180deg, #352e28 0%, #29231e 100%);
   --glass-pop-bg: #26211d;
@@ -335,9 +351,12 @@
   --glass-border: rgba(234, 240, 234, 0.22);
   --glass-card-border: rgba(234, 240, 234, 0.18);
   --glass-shadow: 2px 2px 0 rgba(0, 0, 0, 0.55);
+  --glass-shadow-hover: 3px 3px 0 rgba(0, 0, 0, 0.65);
   --glass-card-shadow: 2px 2px 0 rgba(0, 0, 0, 0.45);
+  --glass-card-shadow-hover: 3px 3px 0 rgba(0, 0, 0, 0.58);
   --nav-active: #1a201a;
   --nav-active-border: rgba(234, 240, 234, 0.22);
+  --nav-active-shadow: 2px 2px 0 rgba(0, 0, 0, 0.48);
 }
 [data-preset="swiss-mono"] .sb-group-label,
 [data-preset="swiss-mono"] .pf-chip,
