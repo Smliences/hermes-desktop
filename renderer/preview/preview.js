@@ -104,7 +104,7 @@ function togglePvMenu(force) {
   if (btn) btn.setAttribute('aria-expanded', String(open));
 }
 let railCloseTimer = null;
-function toggleRail(force) {
+function toggleRail(force, immediate) {
   const rail = $('#rail');
   const isOpen = !rail.hidden && !rail.classList.contains('is-closing');
   const show = force !== undefined ? force : !isOpen;
@@ -118,7 +118,7 @@ function toggleRail(force) {
     togglePvMenu(false);
     if (pvReloadTimer) { clearTimeout(pvReloadTimer); pvReloadTimer = null; }
     if (pvAvailable()) api.previewUnwatch();
-    const reduce = typeof window === 'undefined' || !window.matchMedia || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduce = immediate || typeof window === 'undefined' || !window.matchMedia || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (rail.hidden || reduce) {
       rail.classList.remove('is-opening', 'is-closing');
       rail.hidden = true;
@@ -687,7 +687,7 @@ $('#rail-tabs').addEventListener('keydown', (e) => {
 // rail 看板：写操作一律回完整看板页（任务详情抽屉挂在整页里），这里只留新建弹窗这个全局入口
 /** 进完整看板前收起 rail：同一份 KB.board 不该并排显示两份，也把 400px 还给 5 列。 */
 function openFullKanban(status) {
-  toggleRail(false);
+  toggleRail(false, true);
   showKanban(true);
   if (status !== undefined && KB.status !== status) {
     KB.status = status;

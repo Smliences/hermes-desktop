@@ -193,6 +193,7 @@
 [data-preset="liquid-glass"] .ir-btn.active,
 [data-preset="liquid-glass"] .set-nav-item.active,
 [data-preset="liquid-glass"] .pv-tab-pill,
+[data-preset="liquid-glass"] #session-list > .ui-tab-pill,
 [data-preset="liquid-glass"] .pf-chip,
 [data-preset="liquid-glass"] .approval-card,
 [data-preset="liquid-glass"] .clarify-card,

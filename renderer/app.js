@@ -36,8 +36,9 @@ function newTab(sessionId = null, title = '新会话', silent = false) {
   return tab;
 }
 function activeTab() { return state.tabs.find((t) => t.id === state.activeTabId); }
-function setActiveTab(id, silent) {
+function setActiveTab(id, silent, animDir) {
   const prev = activeTab();
+  const prevIdx = prev ? state.tabs.indexOf(prev) : -1;
   // 400ms 草稿防抖定时器在切页签后 firing 会用「新页签」的 key 保存输入框内容；
   // 这里先取消，再由下面针对旧页签的显式 saveDraftFor(prev) 落地正确归属。
   const inp = $('#input');
@@ -61,9 +62,11 @@ function setActiveTab(id, silent) {
     b.setAttribute('aria-selected', on ? 'true' : 'false');
   });
   renderTabs(); renderChat(); renderSessions(); updateStatus();
-  if (prev && prev.id !== id && typeof animateTabPanel === 'function') {
+  if (prev && prev.id !== id && !(_cur && _cur.loading) && typeof animateTabPanel === 'function') {
+    const nextIdx = _cur ? state.tabs.indexOf(_cur) : -1;
+    const dir = animDir || (prevIdx >= 0 && nextIdx >= 0 && nextIdx < prevIdx ? -1 : 1);
     const target = $('#landing') && !$('#landing').hidden ? $('#landing') : $('#chat');
-    if (target) animateTabPanel(target, 1, 'y');
+    if (target) animateTabPanel(target, dir, 'y');
   }
   if (_sc && _cur && _cur._scrolledAway && typeof _cur._scrollTop === 'number') {
     _sc.scrollTop = _cur._scrollTop;
