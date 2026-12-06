@@ -176,8 +176,12 @@ function syncStates() {
 yamlCfg.watch(syncStates);
 /** 作废内存 + 磁盘缓存。装/卸插件、切换 profile 后必须走这里，
  *  否则下一次读会把磁盘里那份「装之前」的旧列表当缓存再拿出来。 */
+let _gen = 0;
 function invalidate() {
+  _gen += 1;
+  if (_diskTimer) { clearTimeout(_diskTimer); _diskTimer = null; }
   _cache = null;
+  _inflight = null;
   _manifestIndex = null;
   _diskTried = false;
   const file = cachePath();
@@ -187,7 +191,9 @@ function invalidate() {
 /** 真正跑 CLI 拉一次列表；并发调用共享同一个 in-flight，免得叠起多个 7s 子进程。 */
 function refresh() {
   if (_inflight) return _inflight;
-  _inflight = (async () => {
+  const gen = _gen;
+  const prof = profile.current();
+  const p = (async () => {
     const r = await run(['plugins', 'list', '--json']);
     if (r.code !== 0) return { ok: false, error: r.stderr.trim() || `exit ${r.code}`, plugins: [] };
     try {
@@ -206,15 +212,18 @@ function refresh() {
           configKey: resolveConfigKey(p, cfgKeys),
         };
       });
-      _cache = { plugins, at: Date.now() };
-      writeDisk();
-      emit();
+      if (gen === _gen && profile.current() === prof) {
+        _cache = { plugins, at: Date.now() };
+        writeDisk();
+        emit();
+      }
       return { ok: true, plugins };
     } catch (err) {
       return { ok: false, error: `JSON 解析失败：${err.message}`, plugins: [] };
     }
-  })().finally(() => { _inflight = null; });
-  return _inflight;
+  })().finally(() => { if (_inflight === p) _inflight = null; });
+  _inflight = p;
+  return p;
 }
 
 /**

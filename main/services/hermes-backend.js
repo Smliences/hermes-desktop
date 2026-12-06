@@ -252,7 +252,7 @@ class HermesBackend {
       if (!entry || !entry.profile_id) continue;
       if (realOrResolve(entry.home || entry.profile_id) === wanted) return String(entry.profile_id);
     }
-    return hg.profileId || wanted;
+    return wanted || hg.profileId;
   }
 
   async mintWsTicket() {
@@ -288,6 +288,14 @@ class HermesBackend {
       this.port = info.port;
       this.token = info.token || '';
       this._hostGateway = info.endpoint || null;
+      if (this._hostGateway && this._hostGateway.socketPath && (!Array.isArray(this._hostGateway.servedProfiles) || !this._hostGateway.servedProfiles.length)) {
+        try {
+          const ident = await controlRpc(this._hostGateway.socketPath, 'identify', {}, 900);
+          if (ident && Array.isArray(ident.served_profiles)) {
+            this._hostGateway.servedProfiles = ident.served_profiles;
+          }
+        } catch { /* fallback to resolved home path */ }
+      }
       this.restarts = 0;
       this._setStatus('ready', { mode: 'host-gateway' });
       log.info('backend', `attached host gateway on port ${this.port}${this._hostGateway ? ' (socket)' : ''}`);

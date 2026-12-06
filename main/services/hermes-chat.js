@@ -580,9 +580,23 @@ class ChatChannel {
     };
   }
 
-  /** 切换 profile 时在宿主机复用网关模式下仅重置每 profile 活会话映射而不重启进程。 */
+  /** 切换 profile 时在宿主机复用网关模式下收口在途回合、清空旧 profile 会话映射而不重启进程。 */
   onProfileSwitch() {
     this._denyAllApprovals();
+    for (const tab of this.tabs.values()) {
+      tab.queue.length = 0;
+      if (tab.current && !tab.current.finished) {
+        tab.current._finish({ exitCode: 130, aborted: true, sessionId: tab.current.storedId, model: tab.current.model });
+      }
+      tab.current = null;
+      tab.liveId = '';
+      tab.storedId = '';
+      tab.sessionId = '';
+      tab.profile = '';
+      tab.model = '';
+      tab.provider = '';
+      tab.reasoning = '';
+    }
     this._resetLiveSessions();
     if (this.gateway && this.gateway._lastSeenSeq) {
       this.gateway._lastSeenSeq.clear();
@@ -910,7 +924,7 @@ class ChatChannel {
   async _ensureGateway() {
     if (this.gateway && this.gateway.connected) return;
     if (this.gatewayReady) return this.gatewayReady;
-    this.gatewayReady = (async () => {
+    const readyP = (async () => {
       const port = await this.backend.start(); // 内部幂等：退避重启期间会等待，不会叠加 spawn
       const stamp = this._epochStamp;
       const useTicket = this.backend.mode === 'host-gateway'
@@ -965,10 +979,11 @@ class ChatChannel {
         if (!ok) { try { gw.close(); } catch {} }
       }
     })();
+    this.gatewayReady = readyP;
     try {
-      await this.gatewayReady;
+      await readyP;
     } finally {
-      this.gatewayReady = null;
+      if (this.gatewayReady === readyP) this.gatewayReady = null;
     }
   }
 
@@ -998,6 +1013,10 @@ class ChatChannel {
     const requestId = String(params.request_id || serverRequestId || '');
     if (!requestId) return;
     const tabId = this._resolveTabIdForSession(sid);
+    // 宿主机多 profile 共享 WS 上可能收到别的 profile / CLI 的审批请求：不归属本客户端会话时直接忽略，绝不替对方自动拒绝
+    if (this.backend && this.backend.mode === 'host-gateway' && (!tabId || (params.profile && params.profile !== profile.current()))) {
+      return;
+    }
     const tab = tabId ? this.tabs.get(tabId) : null;
     const yolo = !!(tab && tab.current && tab.current.opts.yolo);
     const approvalProfile = (tab && tab.current && tab.current.profile) || (tab && tab.profile) || profile.current() || '';
@@ -1057,6 +1076,11 @@ class ChatChannel {
     const sid = String(params.session_id || '');
     const requestId = String((req && req.id) || params.request_id || `clarify_${Date.now()}`);
     const tabId = this._resolveTabIdForSession(sid);
+    if (this.backend && this.backend.mode === 'host-gateway' && (!tabId || (params.profile && params.profile !== profile.current()))) {
+      return;
+    }
+    const tab = tabId ? this.tabs.get(tabId) : null;
+    const promptProfile = (tab && tab.current && tab.current.profile) || (tab && tab.profile) || profile.current() || '';
     const questions = (Array.isArray(params.questions) ? params.questions : []).slice(0, 8).map((q, idx) => ({
       qid: String((q && q.qid) || `q_${idx}`),
       question: String((q && q.question) || ''),
@@ -1083,13 +1107,16 @@ class ChatChannel {
       }
     }, this._approvalTimeoutMs);
     if (timer.unref) timer.unref();
-    this._pendingPrompts.set(requestId, { kind: 'clarify', tabId, sid, respond, timer });
+    this._pendingPrompts.set(requestId, { kind: 'clarify', tabId, sid, profile: promptProfile, respond, timer });
   }
 
   _handleCredentialPrompt(kind, params, req) {
     const sid = String(params.session_id || '');
     const requestId = String((req && req.id) || `${kind}_${Date.now()}`);
     const tabId = this._resolveTabIdForSession(sid);
+    if (this.backend && this.backend.mode === 'host-gateway' && (!tabId || (params.profile && params.profile !== profile.current()))) {
+      return;
+    }
     const respond = req && typeof req.respond === 'function' ? req.respond : null;
     if (!this._promptHandler) {
       if (respond) try { respond({ value: '' }); } catch {}
@@ -1165,6 +1192,14 @@ class ChatChannel {
           p.respond({ value: typeof payload.value === 'string' ? payload.value : '' });
         }
       } catch {}
+    } else if (p.kind === 'clarify' && this.gateway && typeof this.gateway.rpc === 'function') {
+      this.gateway.rpc('clarify.respond', {
+        session_id: p.sid,
+        request_id: key,
+        answers: payload.answers && typeof payload.answers === 'object' ? payload.answers : {},
+        outcome: payload.outcome === 'cancelled' ? 'cancelled' : 'submitted',
+        ...(p.profile ? { profile: p.profile } : {}),
+      }, 15000).catch((e) => log.error('chat', `clarify respond: ${e.message}`));
     }
     return true;
   }

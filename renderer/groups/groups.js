@@ -912,17 +912,21 @@ async function grpSaveRename() {
   if (!inp || !GRP.room || typeof api.groupsRename !== 'function') return;
   const name = inp.value.trim();
   if (!name) { toast('群聊名称不能为空', 2000); return; }
+  const rid = GRP.room.roomId;
+  const ep = GRP.epoch;
   try {
-    const res = await api.groupsRename({ roomId: GRP.room.roomId, name });
+    const res = await api.groupsRename({ roomId: rid, name });
     if (!res || !res.ok) { toast((res && res.error) || '重命名失败', 2400); return; }
-    GRP.drawerDirty = false;
+    if (ep === GRP.epoch && GRP.activeRoomId === rid) GRP.drawerDirty = false;
     toast('群聊名称已更新', 1600);
-    await grpSyncActiveRoom({ quiet: true });
+    if (ep === GRP.epoch && GRP.activeRoomId === rid) await grpSyncActiveRoom({ quiet: true });
   } catch (e) { toast(`重命名失败：${(e && e.message) || e}`, 2400); }
 }
 
 async function grpSaveContext() {
   if (!GRP.room || typeof api.groupsContext !== 'function') return;
+  const rid = GRP.room.roomId;
+  const ep = GRP.epoch;
   const purpose = ($('#grp-set-purpose') && $('#grp-set-purpose').value) || '';
   const notes = ($('#grp-set-notes') && $('#grp-set-notes').value) || '';
   const activeSeg = document.querySelector('#grp-drawer [data-grp-routing].active');
@@ -931,34 +935,36 @@ async function grpSaveContext() {
   const leadMemberId = routing === 'lead' ? ((leadSel && leadSel.value) || '') : '';
   try {
     const res = await api.groupsContext({
-      roomId: GRP.room.roomId,
+      roomId: rid,
       purpose,
       notes,
       routing,
       leadMemberId,
     });
     if (!res || !res.ok) { toast((res && res.error) || '保存群聊设定失败', 2600); return; }
-    GRP.drawerDirty = false;
+    if (ep === GRP.epoch && GRP.activeRoomId === rid) GRP.drawerDirty = false;
     toast('群聊设定已保存', 1600);
-    await grpSyncActiveRoom({ quiet: true });
+    if (ep === GRP.epoch && GRP.activeRoomId === rid) await grpSyncActiveRoom({ quiet: true });
   } catch (e) { toast(`保存群聊设定失败：${(e && e.message) || e}`, 2600); }
 }
 
 async function grpConfirmDisband() {
   if (!GRP.room || typeof api.groupsDisband !== 'function') return;
   const rid = GRP.room.roomId;
+  const ep = GRP.epoch;
   try {
     const res = await api.groupsDisband({ roomId: rid });
     if (!res || !res.ok) { toast((res && res.error) || '解散群聊失败', 2600); return; }
+    GRP.rooms = GRP.rooms.filter((r) => r.roomId !== rid);
+    toast('群聊已解散', 1800);
+    if (ep !== GRP.epoch || GRP.activeRoomId !== rid) { grpRenderSidebar(); return; }
     GRP.disbandConfirm = false;
     GRP.drawerOpen = false;
     GRP.drawerDirty = false;
-    GRP.rooms = GRP.rooms.filter((r) => r.roomId !== rid);
     GRP.activeRoomId = '';
     GRP.room = null;
     GRP.events = [];
     GRP.cursor = 0;
-    toast('群聊已解散', 1800);
     if (GRP.rooms.length) await grpSelectRoom(GRP.rooms[0].roomId, { keepEvents: false });
     else { grpRenderSidebar(); grpRenderStage(); }
   } catch (e) { toast(`解散群聊失败：${(e && e.message) || e}`, 2600); }
@@ -1245,13 +1251,13 @@ async function grpSaveMemberModel(confirmExpensive = false) {
     if (res && res.confirmRequired) {
       if (sameProfile) {
         mm.pendingConfirm = { message: res.confirmMessage || '该模型费用较高，请确认是否继续切换。' };
-        grpSyncModelDropdowns();
       }
+      if (mm.open) grpSyncModelDropdowns();
       return;
     }
     if (!res || !res.ok) {
       if (sameProfile && errEl) errEl.textContent = (res && res.error) || '保存模型失败';
-      if (sameProfile) grpSyncModelDropdowns();
+      if (mm.open) grpSyncModelDropdowns();
       return;
     }
     GRP.profileModels[targetProfile] = {
@@ -1267,15 +1273,15 @@ async function grpSaveMemberModel(confirmExpensive = false) {
       }
       mm.selectedProvider = GRP.profileModels[targetProfile].provider;
       mm.selectedModel = GRP.profileModels[targetProfile].model;
-      grpSyncModelDropdowns();
     }
+    if (mm.open) grpSyncModelDropdowns();
     toast(`已将 ${targetProfile} 的模型设为 ${GRP.profileModels[targetProfile].model}`, 2000);
     grpRenderStage();
     if (GRP.createOpen) grpRenderCreateModal();
   } catch (e) {
     mm.saving = false;
-    if (mm.open && mm.activeProfile === targetProfile) {
-      if (errEl) errEl.textContent = (e && e.message) || '保存模型失败';
+    if (mm.open) {
+      if (mm.activeProfile === targetProfile && errEl) errEl.textContent = (e && e.message) || '保存模型失败';
       grpSyncModelDropdowns();
     }
   }
@@ -1298,8 +1304,10 @@ async function grpSubmitCreate() {
     if (errEl) errEl.textContent = '请选择 2 至 6 个 Profile';
     return;
   }
-  if (typeof api.groupsCreate !== 'function') return;
+  if (GRP.creating || typeof api.groupsCreate !== 'function') return;
 
+  const ep = GRP.epoch;
+  GRP.creating = true;
   if (errEl) errEl.textContent = '';
   if (submitBtn) submitBtn.disabled = true;
   try {
@@ -1324,13 +1332,15 @@ async function grpSubmitCreate() {
         leadMemberId: GRP.createRouting === 'lead' ? members[0].memberId : '',
       }).catch(() => {});
     }
-    grpCloseCreateModal();
     GRP.rooms = [created, ...GRP.rooms.filter((r) => r.roomId !== created.roomId)];
+    if (ep !== GRP.epoch) return;
+    grpCloseCreateModal();
     toast(`已创建群聊「${created.name}」`, 1800);
     await grpSelectRoom(created.roomId, { keepEvents: false });
   } catch (e) {
     if (errEl) errEl.textContent = (e && e.message) || '创建群聊失败';
   } finally {
+    GRP.creating = false;
     if (submitBtn) submitBtn.disabled = GRP.createSelected.length < 2 || GRP.createSelected.length > 6;
   }
 }
@@ -1484,7 +1494,13 @@ function setupGroups() {
     GRP.context = { ...(GRP.context || {}), routing: mode };
     GRP.drawerDirty = true;
     GRP._drawerDirtyRoom = GRP.room ? GRP.room.roomId : '';
-    grpRenderDrawer(true);
+    drawer.querySelectorAll('[data-grp-routing]').forEach((b) => {
+      const on = b.dataset.grpRouting === mode;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    const leadWrap = $('#grp-lead-wrap');
+    if (leadWrap) leadWrap.hidden = mode !== 'lead';
   };
   const disbandBtn = $('#grp-disband-btn');
   if (disbandBtn) disbandBtn.onclick = () => {
@@ -1607,17 +1623,7 @@ function setupGroups() {
     if (leadSel) leadSel.addEventListener('change', markDirty);
   }
 
-  // 全局键盘 Esc + 窗口可见性恢复轮询
-  document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    const page = $('#groups-page');
-    if (!page || page.hidden) return;
-    if (GRP.mentionOpen) { grpCloseMention(); return; }
-    if (GRP.modelModal.open) { grpCloseModelModal(); return; }
-    if (GRP.createOpen) { grpCloseCreateModal(); return; }
-    if (GRP.drawerOpen) { GRP.drawerOpen = false; GRP.drawerDirty = false; GRP.disbandConfirm = false; grpRenderStage(); return; }
-    closeGroupsPage();
-  });
+  // 窗口可见性恢复轮询（Escape 已统一收口至 shortcuts.js）
   document.addEventListener('visibilitychange', () => {
     const page = $('#groups-page');
     if (!page || page.hidden) return;

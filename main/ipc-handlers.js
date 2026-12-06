@@ -271,7 +271,8 @@ function registerIpcHandlers(deps) {
   // 文本类才开放内容读取，白名单与 512KB 上限在 hermes-preview 里二次校验
   handle('preview:read', (_e, input, baseDir) => hermesPreview.readText(input, baseDir));
   handle('preview:pick', async () => {
-    const r = await dialog.showOpenDialog(getMainWindow(), {
+    const win = getMainWindow();
+    const r = await dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, {
       title: '选择要预览的文件',
       properties: ['openFile'],
       // 不给「所有文件」：选进来也会被 resolveLocal 拒掉，不如在对话框里就收口
@@ -358,7 +359,8 @@ function registerIpcHandlers(deps) {
   handle('project:pick-folders', async (_e, input) => {
     const o = input || {};
     const multiple = o.multiple !== false;
-    const r = await dialog.showOpenDialog(getMainWindow(), {
+    const win = getMainWindow();
+    const r = await dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, {
       title: multiple ? '添加文件夹' : '选择文件夹',
       buttonLabel: '添加',
       // createDirectory：macOS 原生面板自带「新建文件夹」，用户不必先到访达里建好
@@ -443,12 +445,12 @@ function registerIpcHandlers(deps) {
 
   // ---------------- Gateway 与应用配置 ----------------
 
-  // 消息平台线：按用户要求保持原样，不纳入本轮改造
-  ipcMain.handle('gw:status', () => serveStatus());
-  ipcMain.handle('gw:overview', () => hermesGateway.overview());
-  ipcMain.handle('gw:action', (_e, op) => hermesGateway.action(op));
-  ipcMain.handle('gw:cli-status', () => hermesGateway.cliStatus());
-  ipcMain.handle('gw:open-file', (_e, kind) => {
+  // 消息平台线：统一经 handle() 包装以便脱敏与错误兜底
+  handle('gw:status', () => serveStatus());
+  handle('gw:overview', () => hermesGateway.overview());
+  handle('gw:action', (_e, op) => hermesGateway.action(op));
+  handle('gw:cli-status', () => hermesGateway.cliStatus());
+  handle('gw:open-file', (_e, kind) => {
     const file = kind === 'env' ? profile.envFilePath() : profile.configPath();
     if (!fs.existsSync(file)) return { ok: false, error: '文件不存在：' + file };
     shell.openPath(file);
@@ -539,6 +541,7 @@ function registerIpcHandlers(deps) {
       hermesMarket.invalidate();
       hermesCommands.invalidate(); // 命令目录按 profile 隔离，切了就作废
       invalidateModelOptionsCache(); // 模型目录按 profile 隔离，切了就作废
+      kbPrevStatuses.clear(); // 看板通知状态按 profile 隔离
       yamlCfg.rewatch();
       if (!chat.backend || chat.backend.mode !== 'host-gateway') chat.startBackend();
       clearTimeout(warmTimers.plugins); clearTimeout(warmTimers.skills);

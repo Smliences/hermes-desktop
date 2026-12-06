@@ -210,7 +210,9 @@ class GatewayConnection {
         });
         if (ret === false) {
           fail(-32601, 'Method not found');
-        } else if (ret && typeof ret === 'object' && typeof ret.then !== 'function') {
+        } else if (ret && typeof ret.then === 'function') {
+          ret.catch((err) => fail(-32603, (err && err.message) || 'Handler error'));
+        } else if (ret && typeof ret === 'object') {
           respond(ret);
         }
       } catch (err) {
@@ -256,8 +258,12 @@ class GatewayConnection {
 
   _sendRaw(obj) {
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this.ws.send(JSON.stringify(obj) + '\n');
-      return true;
+      try {
+        this.ws.send(JSON.stringify(obj) + '\n');
+        return true;
+      } catch {
+        return false;
+      }
     }
     return false;
   }

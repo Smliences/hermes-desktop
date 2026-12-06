@@ -3340,6 +3340,32 @@ async function run() {
     }
   });
 
+  section('27. 深度体检回归：项目参数防选项注入 / 看板原因文案 / Profile BOM 读取');
+  await t('createProjectArgv 与 projectActionArgv 拒绝以 - 开头的选项注入与控制字符', () => {
+    const pcli = svc('hermes-project-cli.js');
+    assert.strictEqual(pcli.createProjectArgv({ name: '--help', path: '/tmp' }), null, 'leading - 应被拒');
+    assert.strictEqual(pcli.createProjectArgv({ name: '-x', path: '/tmp' }), null, 'leading -x 应被拒');
+    assert.strictEqual(pcli.createProjectArgv({ name: 'ok\nname', path: '/tmp' }), null, '控制字符应被拒');
+    assert.ok(Array.isArray(pcli.createProjectArgv({ name: 'my-proj', path: '/tmp' })), '正常项目名应放行');
+    assert.strictEqual(pcli.projectActionArgv('rename', { projectId: 'pj_1', name: '--evil' }), null, 'rename leading - 应被拒');
+    assert.ok(Array.isArray(pcli.projectActionArgv('rename', { projectId: 'pj_1', name: 'Renamed' })), '正常 rename 应放行');
+  });
+
+  await t('profile.cliActive() 兼容 UTF-8 BOM 且不抛出无效 encoding 异常', () => {
+    const profileMod = svc('hermes-profile.js');
+    const bomDir = path.join(tmp, 'bom-hermes');
+    fs.mkdirSync(bomDir, { recursive: true });
+    fs.writeFileSync(path.join(bomDir, 'active_profile'), '\uFEFFstudy\n', 'utf8');
+    const prevHome = process.env.HERMES_HOME;
+    try {
+      process.env.HERMES_HOME = bomDir;
+      assert.strictEqual(profileMod.cliActive(), 'study');
+    } finally {
+      if (prevHome === undefined) delete process.env.HERMES_HOME;
+      else process.env.HERMES_HOME = prevHome;
+    }
+  });
+
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
 
   console.log('\n' + '─'.repeat(56));

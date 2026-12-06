@@ -311,13 +311,14 @@ function togglePalette(show) {
       Promise.resolve(api.profileList()).then((r) => {
         if (!r || !Array.isArray(r.profiles)) return;
         paletteProfiles = r.profiles.map((p) => ({ name: p.name, current: p.name === r.current }));
-        if (!$('#palette').hidden) paletteFilter($('#palette-input').value.trim());
+        if (!$('#palette').hidden) paletteFilter($('#palette-input').value.trim(), { preserveSel: true });
       }).catch(() => {});
     }
   }
 }
-function paletteFilter(q) {
+function paletteFilter(q, opts) {
   const query = String(q || '').trim();
+  const prevItem = (opts && opts.preserveSel && paletteItems[paletteSel]) || null;
   const all = paletteCatalog();
   if (!query) {
     // 默认态展示最常用精简集合（命令 + 页面 + 最近 5 条会话 + Profile），避免首屏过长
@@ -330,7 +331,12 @@ function paletteFilter(q) {
   } else {
     paletteItems = all.filter((c) => paletteFuzzyMatch(`${c.cmd} ${c.desc} ${c.kw || ''} ${c.group}`, query));
   }
-  paletteSel = 0;
+  if (prevItem) {
+    const idx = paletteItems.findIndex((it) => it.group === prevItem.group && it.cmd === prevItem.cmd);
+    paletteSel = idx >= 0 ? idx : Math.min(paletteSel, Math.max(0, paletteItems.length - 1));
+  } else {
+    paletteSel = 0;
+  }
   renderPalette(query);
 }
 function renderPalette(query = '') {

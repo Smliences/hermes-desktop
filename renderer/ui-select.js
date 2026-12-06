@@ -43,8 +43,9 @@
       // scrollIntoView 触发）必须忽略，否则一按方向键下拉就自己关掉。
       window.addEventListener('scroll', (event) => {
         if (!owner || !pop || event.target === pop) return;
+        if (!owner.isConnected) { owner.close(); return; }
         const r = owner._trigger.getBoundingClientRect();
-        if (r.bottom < 0 || r.top > window.innerHeight) { owner.close(); return; }
+        if ((r.width === 0 && r.height === 0) || r.bottom < 0 || r.top > window.innerHeight) { owner.close(); return; }
         place(pop, owner._trigger);
       }, true);
     }
@@ -93,6 +94,10 @@
       this._typed = '';
       this._typedAt = 0;
       this._built = false;
+    }
+
+    disconnectedCallback() {
+      if (owner === this) this.close();
     }
 
     connectedCallback() {
@@ -342,5 +347,6 @@
     }
   }
 
+  window.closeUiSelects = () => { if (owner) owner.close(); };
   if (!customElements.get('hm-select')) customElements.define('hm-select', HermesSelect);
 })();

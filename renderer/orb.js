@@ -105,6 +105,12 @@ orb.onStatus((status) => {
   const count = Number(s.count) || 0;
   const open = s.open === true;
 
+  const a = s.appearance && typeof s.appearance === 'object' ? s.appearance : {};
+  const rootEl = document.documentElement;
+  rootEl.setAttribute('data-theme', s.theme === 'dark' ? 'dark' : 'light');
+  rootEl.setAttribute('data-preset', a.preset || 'native');
+  rootEl.setAttribute('data-intensity', String(a.intensity || 2));
+  rootEl.setAttribute('data-accent', a.accent || 'blue');
   document.body.dataset.state = state;
   document.body.dataset.open = open ? 'true' : 'false';
   if (s.launching) {

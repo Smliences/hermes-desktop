@@ -253,6 +253,7 @@ function boot() {
       if (orbCtl.consumeNativeMinimize()) return;
       enterOrb();
     });
+    mainWindow.on('closed', () => { mainWindow = null; });
     return mainWindow;
   }
 

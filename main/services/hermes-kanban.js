@@ -847,7 +847,7 @@ function kbStatusReason(text) {
   if (!s) return '';
   for (const [re, zh] of STATUS_REASON) {
     const m = s.match(re);
-    if (m) return zh(m);
+    if (m) return typeof zh === 'function' ? zh(m) : zh;
   }
   return s;
 }

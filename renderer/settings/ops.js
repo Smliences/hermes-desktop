@@ -437,8 +437,10 @@ async function renderKanbanModePanel(panel, cat) {
   // 底部那个「保存」写的是本地 localStorage，对编排开关无效 —— 收起来，
   // 只留面板内的「应用」这一个写入口，两个入口会让人不知道该按哪个。
   const saveBtn = $('#set-save'), hintEl = $('#set-hint');
-  if (saveBtn) saveBtn.hidden = true;
-  if (hintEl) hintEl.textContent = '此页的改动点「应用」才写入 CLI 配置';
+  if (typeof hasDirtySettingsDraft !== 'function' || !hasDirtySettingsDraft()) {
+    if (saveBtn) saveBtn.hidden = true;
+    if (hintEl) hintEl.textContent = '此页的改动点「应用」才写入 CLI 配置';
+  }
 
   const bar = document.createElement('div'); bar.className = 'op-bar';
   const status = document.createElement('div'); status.className = 'mem-status';

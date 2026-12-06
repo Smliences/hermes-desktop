@@ -177,10 +177,17 @@ function handleClose({ tabId, summary }) {
   if (s.model) tab.model = s.model;
   if (s.aborted) {
     if (!tab.stoppedByUser) tab.items.push({ kind: 'error', text: '已手动停止本回合' });
-  } else if (s.exitCode !== 0 && !tab.items.some((i) => i.kind === 'error')) {
-    const tail = (s.stderr || '').split('\n').filter(Boolean).slice(-2).join(' ');
-    const text = tail || `hermes 进程退出码 ${s.exitCode}`;
-    tab.items.push({ kind: 'error', text, failure: parseFailure('', text) });
+  } else if (s.exitCode !== 0) {
+    let lastUserIdx = -1;
+    for (let i = tab.items.length - 1; i >= 0; i--) {
+      if (tab.items[i].kind === 'user') { lastUserIdx = i; break; }
+    }
+    const hasTurnErr = tab.items.slice(lastUserIdx + 1).some((i) => i.kind === 'error');
+    if (!hasTurnErr) {
+      const tail = (s.stderr || '').split('\n').filter(Boolean).slice(-2).join(' ');
+      const text = tail || `hermes 进程退出码 ${s.exitCode}`;
+      tab.items.push({ kind: 'error', text, failure: parseFailure('', text) });
+    }
   }
   tab.stoppedByUser = false;
   renderTabs();
@@ -733,7 +740,7 @@ function syncPageLead() {
   const pageOpen = [...document.querySelectorAll('.subpage')].some((p) => !p.hidden);
   // 新建弹窗（含项目 / 工作空间）也是 #frame 之外的全局浮层：从聊天页直接打开时，
   // 同样要把 frame 锁进 inert，并纳入下面的焦点归还链。
-  const modals = [$('#settings-page'), $('#palette'), $('#help-modal'), $('#kb-modal')];
+  const modals = [$('#settings-page'), $('#palette'), $('#help-modal'), $('#kb-modal'), $('#attach-lightbox')];
   const pfConfirm = document.querySelector('.pf-switch-confirm');
   const modalOpen = modals.some((m) => m && !m.hidden) || !!pfConfirm;
   lead.hidden = !pageOpen;
@@ -771,6 +778,8 @@ function syncPageLead() {
   const obs = new MutationObserver(syncPageLead);
   document.querySelectorAll('.subpage, #settings-page, #palette, #help-modal, #kb-modal')
     .forEach((p) => obs.observe(p, { attributes: true, attributeFilter: ['hidden'] }));
+  const attachLb = $('#attach-lightbox');
+  if (attachLb) obs.observe(attachLb, { attributes: true, attributeFilter: ['hidden'] });
   syncPageLead();
 })();
 

@@ -147,24 +147,34 @@ function commit(sections, otherPlatforms) {
   return _cache;
 }
 
+let _gen = 0;
 /** 后台/阻塞刷新：串行队列复用，避免与开关操作并发起两个 CLI。 */
 function refresh() {
   if (_inflight) return _inflight;
+  const gen = _gen;
+  const prof = profile.current();
   const job = queue.then(readListRaw, readListRaw);
   queue = job.catch(() => {});
-  _inflight = job
+  const p = job
     .then((r) => {
       if (!r.ok) return r;
-      const c = commit(r.sections, r.otherPlatforms);
-      return { ok: true, sections: c.sections, otherPlatforms: c.otherPlatforms };
+      if (gen === _gen && profile.current() === prof) {
+        const c = commit(r.sections, r.otherPlatforms);
+        return { ok: true, sections: c.sections, otherPlatforms: c.otherPlatforms };
+      }
+      return { ok: true, sections: r.sections, otherPlatforms: r.otherPlatforms };
     })
-    .finally(() => { _inflight = null; });
-  return _inflight;
+    .finally(() => { if (_inflight === p) _inflight = null; });
+  _inflight = p;
+  return p;
 }
 
 /** 作废内存 + 磁盘缓存（切换 profile 后必须走这里）。 */
 function invalidate() {
+  _gen += 1;
+  if (_diskTimer) { clearTimeout(_diskTimer); _diskTimer = null; }
   _cache = null;
+  _inflight = null;
   _diskTried = false;
   const file = cachePath();
   if (file) { try { fs.unlinkSync(file); } catch {} }

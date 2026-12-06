@@ -92,9 +92,13 @@ function writeDisk() {
   }, 1500);
   if (_diskTimer.unref) _diskTimer.unref();
 }
+let _gen = 0;
 /** 作废内存 + 磁盘缓存（切换 profile 后必须走这里）。 */
 function invalidate() {
+  _gen += 1;
+  if (_diskTimer) { clearTimeout(_diskTimer); _diskTimer = null; }
   _cache = null;
+  _inflight = null;
   _diskTried = false;
   const file = cachePath();
   if (file) { try { fs.unlinkSync(file); } catch {} }
@@ -188,14 +192,20 @@ function readServersRaw() {
 /** 后台/阻塞刷新（单飞，避免叠起多个 CLI）。 */
 function refresh() {
   if (_inflight) return _inflight;
-  _inflight = readServersRaw()
+  const gen = _gen;
+  const prof = profile.current();
+  const p = readServersRaw()
     .then((r) => {
       if (!r.ok) return r;
-      const c = commit(r.servers, r.raw);
-      return { ok: true, servers: c.servers, raw: c.raw };
+      if (gen === _gen && profile.current() === prof) {
+        const c = commit(r.servers, r.raw);
+        return { ok: true, servers: c.servers, raw: c.raw };
+      }
+      return { ok: true, servers: r.servers, raw: r.raw };
     })
-    .finally(() => { _inflight = null; });
-  return _inflight;
+    .finally(() => { if (_inflight === p) _inflight = null; });
+  _inflight = p;
+  return p;
 }
 
 /**

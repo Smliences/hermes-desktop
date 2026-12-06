@@ -50,6 +50,7 @@ function createProjectArgv(name, folders, opts) {
   const n = String(name || '').trim();
   if (!n) return { error: '请填写项目名称' };
   if (n.length > 80) return { error: '项目名称过长（≤80 字）' };
+  if (n.startsWith('-') || /[\x00-\x1f]/.test(n)) return { error: '项目名称不能以 - 开头或包含控制字符' };
   const argv = profile.cliArgs(['project', 'create', n]);
   const dirs = (Array.isArray(folders) ? folders : [])
     .map((s) => String(s || '').trim())
@@ -84,6 +85,7 @@ function projectActionArgv(op, args) {
     const n = String(a.name || '').trim();
     if (!n) return { error: '请填写项目名称' };
     if (n.length > 80) return { error: '项目名称过长（≤80 字）' };
+    if (n.startsWith('-') || /[\x00-\x1f]/.test(n)) return { error: '项目名称不能以 - 开头或包含控制字符' };
     tail = [ident, n];
   } else if (op === 'addFolder' || op === 'removeFolder' || op === 'setPrimary') {
     const v = validDir(a.folder);

@@ -652,7 +652,11 @@ function openSessionMenu(s, anchor, coords) {
       closeSessionMenu();
       toast('正在删除会话…', 1600);
       const r2 = await api.deleteSession(s.id);
-      if (r2 && r2.ok) { toast('会话已删除', 1600); await refreshSessions(currentSearch()); }
+      if (r2 && r2.ok) {
+        for (const t of state.tabs.filter((x) => x.sessionId === s.id)) closeTab(t.id);
+        toast('会话已删除', 1600);
+        await refreshSessions(currentSearch());
+      }
       else toast('删除失败：' + ((r2 && r2.error) || '未知错误'), 3200);
       return;
     }
@@ -706,6 +710,13 @@ function startRename(s, li) {
     try {
       if (save && val && val !== s.title) {
         const r = await api.renameSession(s.id, val);
+        if (r && r.ok) {
+          let touched = false;
+          for (const t of state.tabs) {
+            if (t.sessionId === s.id) { t.title = val; touched = true; }
+          }
+          if (touched && typeof renderTabs === 'function') renderTabs();
+        }
         toast((r && r.ok) ? '已重命名' : ('重命名失败：' + ((r && r.error) || '')), 1800);
       }
     } catch (err) {

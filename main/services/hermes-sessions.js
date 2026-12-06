@@ -396,9 +396,10 @@ async function renameSession(sessionId, title) {
   if (!/^[A-Za-z0-9_.:-]{1,128}$/.test(id) || !t) return { ok: false, error: '参数无效' };
   try {
     // 标题写在 title + title_source（CLI 的 set_session_title 语义），display_name 是空的旧字段
+    const cols = await sessionColumns();
+    const extraWhere = `${cols.has('hidden') ? ' AND COALESCE(hidden,0) = 0' : ''}${cols.has('archived') ? ' AND COALESCE(archived,0) = 0' : ''}`;
     const dup = await sqliteExec(
-      `SELECT id FROM sessions WHERE title = ${lit(t)} AND id <> ${lit(id)}
-         AND COALESCE(hidden,0) = 0 AND COALESCE(archived,0) = 0 LIMIT 1`
+      `SELECT id FROM sessions WHERE title = ${lit(t)} AND id <> ${lit(id)}${extraWhere} LIMIT 1`
     );
     if (dup.length) return { ok: false, error: '已有同名会话，请换一个标题' };
     await sqliteWrite(`UPDATE sessions SET title = ${lit(t)}, title_source = 'user' WHERE id = ${lit(id)}`);

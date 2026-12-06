@@ -294,9 +294,11 @@ async function setPreview(res) {
   else await api.previewUnwatch();
   return true;
 }
+let pvLoadSeq = 0;
 async function loadPreviewInput(raw, baseDirOverride) {
   const v = String(raw || '').trim();
   if (!v) return;
+  const seq = ++pvLoadSeq;
   if (/^https?:\/\//i.test(v)) {
     let host = v;
     try { host = new URL(v).host; } catch {}
@@ -307,8 +309,11 @@ async function loadPreviewInput(raw, baseDirOverride) {
   pvState('正在打开…');
   try {
     const res = await api.previewResolve(v, baseDirOverride || pvBaseDir());
+    if (seq !== pvLoadSeq) return;
     await setPreview(res);
-  } catch (err) { pvState('打开失败：' + String((err && err.message) || err), true); }
+  } catch (err) {
+    if (seq === pvLoadSeq) pvState('打开失败：' + String((err && err.message) || err), true);
+  }
 }
 async function reloadPreview() {
   if (!pv.url) { pvState('请先打开一个文件', true); return; }
@@ -474,11 +479,17 @@ async function goPvHistory(delta) {
   const nextIdx = pvHistory.idx + delta;
   if (nextIdx < 0 || nextIdx >= pvHistory.stack.length) return;
   pvHistory.idx = nextIdx;
+  pvHistory.navDepth = (pvHistory.navDepth || 0) + 1;
   pvHistory.navigating = true;
   try { await loadPreviewInput(pvHistory.stack[nextIdx]); }
-  finally { pvHistory.navigating = false; updatePvNavBtns(); }
+  finally {
+    pvHistory.navDepth = Math.max(0, (pvHistory.navDepth || 1) - 1);
+    pvHistory.navigating = pvHistory.navDepth > 0;
+    updatePvNavBtns();
+  }
 }
 async function clearPreview() {
+  pvLoadSeq += 1;
   if (pvFrameTimer) { clearTimeout(pvFrameTimer); pvFrameTimer = null; }
   if (pvReloadTimer) { clearTimeout(pvReloadTimer); pvReloadTimer = null; }
   pvReadSeq += 1;

@@ -62,7 +62,7 @@ function dialogFocusables(root) {
 function topmostTrapDialog() {
   const pfConfirm = document.querySelector('.pf-switch-confirm');
   if (pfConfirm) return pfConfirm;
-  for (const sel of ['#kb-modal', '#help-modal', '#palette', '#settings-page', '#kb-drawer', '#kb-dispatch-panel']) {
+  for (const sel of ['#attach-lightbox', '#kb-modal', '#help-modal', '#palette', '#settings-page', '#kb-drawer', '#kb-dispatch-panel']) {
     const el = $(sel);
     if (el && !el.hidden && !el.closest('[hidden]') && !el.closest('[inert]')) return el;
   }

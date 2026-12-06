@@ -1,0 +1,412 @@
+/* ══════════════════════════════════════════════════════════════════════
+   Hermes Desktop — 多风格 UI 预设与可调参数层（presets.css）
+   挂载在 claude-theme.css 之后，仅通过 html[data-*] 覆写语义 Token，
+   不触碰任何布局几何尺寸与 DOM 契约。
+
+   支持属性：
+   - data-preset:    native | liquid-glass | minimal-flat | warm-paper | swiss-mono
+   - data-intensity: 1 (轻) | 2 (标准) | 3 (强)
+   - data-radius:    tight | md | soft
+   - data-accent:    blue | terracotta | emerald | violet | graphite
+   - data-blur:      on | off（零模糊省电模式）
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. 圆角松紧 ── */
+[data-radius="tight"] {
+  --r-xs: 3px; --r-sm: 5px; --r-md: 6px; --r-lg: 9px; --r-xl: 12px; --r-2xl: 14px;
+  --radius: 5px; --radius-lg: 8px;
+}
+[data-radius="md"] {
+  --r-xs: 5px; --r-sm: 8px; --r-md: 10px; --r-lg: 14px; --r-xl: 18px; --r-2xl: 20px;
+  --radius: 8px; --radius-lg: 12px;
+}
+[data-radius="soft"] {
+  --r-xs: 7px; --r-sm: 11px; --r-md: 14px; --r-lg: 18px; --r-xl: 22px; --r-2xl: 26px;
+  --radius: 11px; --radius-lg: 16px;
+}
+
+/* ── 2. 强调色（浅色 & 深色均保证文本与填充按钮对比度 >= 4.5:1） ── */
+[data-accent="blue"] {
+  --blue: #007aff; --blue-text: #0066d6; --accent: #007aff;
+  --blue-soft: rgba(0, 122, 255, 0.11);
+}
+[data-accent="terracotta"] {
+  --blue: #b85332; --blue-text: #a94b2b; --accent: #c96442;
+  --blue-soft: rgba(201, 100, 66, 0.13);
+}
+[data-accent="emerald"] {
+  --blue: #047857; --blue-text: #047857; --accent: #0f9f6e;
+  --blue-soft: rgba(15, 159, 110, 0.12);
+}
+[data-accent="violet"] {
+  --blue: #7c3aed; --blue-text: #6d28d9; --accent: #7c3aed;
+  --blue-soft: rgba(124, 58, 237, 0.12);
+}
+[data-accent="graphite"] {
+  --blue: #374151; --blue-text: #1f2937; --accent: #374151;
+  --blue-soft: rgba(55, 65, 81, 0.11);
+}
+
+[data-theme="dark"][data-accent="blue"] {
+  --blue: #3b82f6; --blue-text: #7cb3ff; --accent: #3b82f6;
+  --blue-soft: rgba(59, 130, 246, 0.18);
+}
+[data-theme="dark"][data-accent="terracotta"] {
+  --blue: #b85332; --blue-text: #f3a68c; --accent: #d97757;
+  --blue-soft: rgba(217, 119, 87, 0.20);
+}
+[data-theme="dark"][data-accent="emerald"] {
+  --blue: #047857; --blue-text: #6ee7b7; --accent: #10b981;
+  --blue-soft: rgba(16, 185, 129, 0.18);
+}
+[data-theme="dark"][data-accent="violet"] {
+  --blue: #7c3aed; --blue-text: #c4b5fd; --accent: #8b5cf6;
+  --blue-soft: rgba(139, 92, 246, 0.20);
+}
+[data-theme="dark"][data-accent="graphite"] {
+  --blue: #4b5563; --blue-text: #e5e7eb; --accent: #9ca3af;
+  --blue-soft: rgba(156, 163, 175, 0.18);
+}
+
+/* ── 3. 质感强弱（供 Liquid Glass 等预设消费） ── */
+:root, [data-intensity="2"] {
+  --lg-alpha: 0.78;
+  --lg-alpha-lo: 0.64;
+  --lg-pop-alpha: 0.86;
+  --lg-rim: 0.92;
+  --lg-blur: 18px;
+  --lg-sat: 180%;
+}
+[data-intensity="1"] {
+  --lg-alpha: 0.90;
+  --lg-alpha-lo: 0.82;
+  --lg-pop-alpha: 0.94;
+  --lg-rim: 0.72;
+  --lg-blur: 12px;
+  --lg-sat: 145%;
+}
+[data-intensity="3"] {
+  --lg-alpha: 0.64;
+  --lg-alpha-lo: 0.48;
+  --lg-pop-alpha: 0.78;
+  --lg-rim: 1.00;
+  --lg-blur: 24px;
+  --lg-sat: 205%;
+}
+
+/* ── 4. 预设：Apple Liquid Glass（液态玻璃） ── */
+[data-preset="liquid-glass"] {
+  --frame-bg: #e7eef9;
+  --sidebar-fill: #e7eef9;
+  --canvas-ambient:
+    radial-gradient(760px 300px at 18% -40px, color-mix(in srgb, var(--accent) 11%, transparent), transparent 70%),
+    radial-gradient(640px 280px at 88% -20px, rgba(139, 92, 246, 0.08), transparent 72%),
+    linear-gradient(180deg, #ffffff 0%, #f6f9ff 100%);
+  --glass-bg: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, var(--lg-alpha)) 0%,
+    rgba(242, 247, 255, var(--lg-alpha-lo)) 100%
+  );
+  --glass-bg-hover: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(246, 250, 255, 0.86) 100%
+  );
+  --glass-pop-bg: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, var(--lg-pop-alpha)) 0%,
+    rgba(244, 248, 255, var(--lg-alpha)) 100%
+  );
+  --glass-card-bg: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, var(--lg-alpha)) 0%,
+    rgba(245, 249, 255, var(--lg-alpha-lo)) 100%
+  );
+  --glass-border: rgba(255, 255, 255, 0.72);
+  --glass-shadow:
+    0 8px 24px -6px rgba(15, 23, 42, 0.13),
+    0 1px 3px rgba(15, 23, 42, 0.06),
+    inset 0 1.5px 0 rgba(255, 255, 255, var(--lg-rim)),
+    0 0 0 0.5px rgba(15, 23, 42, 0.10);
+  --nav-active: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, var(--lg-alpha)) 0%,
+    rgba(244, 248, 255, var(--lg-alpha-lo)) 100%
+  );
+  --nav-active-border: rgba(255, 255, 255, 0.78);
+  --nav-active-shadow:
+    0 4px 12px -4px rgba(15, 23, 42, 0.10),
+    inset 0 1.5px 0 rgba(255, 255, 255, var(--lg-rim)),
+    0 0 0 0.5px rgba(15, 23, 42, 0.08);
+}
+[data-theme="dark"][data-preset="liquid-glass"] {
+  --frame-bg: #0e111a;
+  --sidebar-fill: #0e111a;
+  --canvas-ambient:
+    radial-gradient(760px 300px at 18% -40px, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+    radial-gradient(640px 280px at 88% -20px, rgba(139, 92, 246, 0.11), transparent 72%),
+    linear-gradient(180deg, #1b1f2a 0%, #171a24 100%);
+  --glass-bg: linear-gradient(
+    180deg,
+    rgba(52, 59, 78, calc(var(--lg-alpha) * 0.78)) 0%,
+    rgba(28, 32, 44, calc(var(--lg-alpha-lo) * 0.80)) 100%
+  );
+  --glass-bg-hover: linear-gradient(
+    180deg,
+    rgba(66, 74, 96, 0.72) 0%,
+    rgba(36, 42, 56, 0.64) 100%
+  );
+  --glass-pop-bg: linear-gradient(
+    180deg,
+    rgba(38, 43, 56, var(--lg-pop-alpha)) 0%,
+    rgba(24, 27, 36, 0.90) 100%
+  );
+  --glass-card-bg: linear-gradient(
+    180deg,
+    rgba(42, 48, 64, calc(var(--lg-alpha) * 0.72)) 0%,
+    rgba(26, 30, 40, calc(var(--lg-alpha-lo) * 0.76)) 100%
+  );
+  --glass-card-bg-hover: linear-gradient(
+    180deg,
+    rgba(54, 61, 80, 0.68) 0%,
+    rgba(32, 37, 50, 0.62) 100%
+  );
+  --glass-card-border: rgba(255, 255, 255, 0.14);
+  --glass-border: rgba(255, 255, 255, 0.20);
+  --glass-shadow:
+    0 12px 30px -6px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, calc(var(--lg-rim) * 0.30)),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.36);
+  --nav-active: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.13) 0%,
+    rgba(255, 255, 255, 0.05) 100%
+  );
+  --nav-active-border: rgba(255, 255, 255, 0.16);
+  --nav-active-shadow:
+    0 4px 14px -4px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, calc(var(--lg-rim) * 0.26));
+}
+[data-preset="liquid-glass"] .new-session-btn,
+[data-preset="liquid-glass"] .sb-item.active,
+[data-preset="liquid-glass"] .sb-item.on,
+[data-preset="liquid-glass"] .ir-btn.active,
+[data-preset="liquid-glass"] .set-nav-item.active,
+[data-preset="liquid-glass"] .pf-chip {
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+}
+[data-theme="dark"][data-preset="liquid-glass"] #composer,
+[data-theme="dark"][data-preset="liquid-glass"] .grp-composer {
+  background: var(--glass-card-bg);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+/* ── 5. 预设：极简纯平（Minimal Flat · 零模糊低功耗） ── */
+[data-preset="minimal-flat"] {
+  --frame-bg: #f5f6f8;
+  --sidebar-fill: #f5f6f8;
+  --canvas: #ffffff;
+  --canvas-ambient: #ffffff;
+  --card-shadow: none;
+  --elev-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+  --elev: 0 4px 16px rgba(15, 23, 42, 0.10);
+  --glass-pop-shadow: 0 6px 20px rgba(15, 23, 42, 0.12);
+  --glass-bg: #ffffff;
+  --glass-bg-hover: #f6f7f9;
+  --glass-pop-bg: #ffffff;
+  --glass-card-bg: #ffffff;
+  --glass-card-bg-hover: #fafbfc;
+  --glass-border: rgba(15, 23, 42, 0.13);
+  --glass-card-border: rgba(15, 23, 42, 0.12);
+  --glass-shadow: none;
+  --glass-shadow-hover: none;
+  --glass-card-shadow: none;
+  --glass-card-shadow-hover: none;
+  --nav-active: #ffffff;
+  --nav-active-border: rgba(15, 23, 42, 0.12);
+  --nav-active-shadow: none;
+}
+[data-theme="dark"][data-preset="minimal-flat"] {
+  --frame-bg: #111216;
+  --sidebar-fill: #111216;
+  --canvas: #16181d;
+  --canvas-ambient: #16181d;
+  --elev-sm: 0 1px 4px rgba(0, 0, 0, 0.42);
+  --elev: 0 6px 22px rgba(0, 0, 0, 0.48);
+  --glass-pop-shadow: 0 8px 26px rgba(0, 0, 0, 0.52);
+  --glass-bg: #1c1f26;
+  --glass-bg-hover: #232730;
+  --glass-pop-bg: #1c1f26;
+  --glass-card-bg: #1a1d24;
+  --glass-card-bg-hover: #21252e;
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-card-border: rgba(255, 255, 255, 0.11);
+  --nav-active: #20232c;
+  --nav-active-border: rgba(255, 255, 255, 0.12);
+}
+[data-preset="minimal-flat"] * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* ── 6. 预设：柔光纸感（Warm Paper） ── */
+[data-preset="warm-paper"] {
+  --frame-bg: #f2ede3;
+  --sidebar-fill: #f2ede3;
+  --canvas: #faf8f2;
+  --canvas-ambient: linear-gradient(180deg, #faf8f2 0%, #f7f4ec 100%);
+  --fill-2: #efeae0;
+  --fill-3: #e5dfd2;
+  --bubble: #efeae0;
+  --text: #221e1a;
+  --text-2: #544b42;
+  --text-3: #6c6258;
+  --caption: #6c6258;
+  --meta-fg: #6c6258;
+  --line: rgba(68, 52, 36, 0.09);
+  --line-2: rgba(68, 52, 36, 0.16);
+  --hover: rgba(68, 52, 36, 0.05);
+  --nav-hover: rgba(68, 52, 36, 0.06);
+  --glass-bg: linear-gradient(180deg, #fdfbf6 0%, #f5f0e5 100%);
+  --glass-bg-hover: linear-gradient(180deg, #ffffff 0%, #f7f3ea 100%);
+  --glass-pop-bg: #fcfaf4;
+  --glass-card-bg: #fcfaf4;
+  --glass-card-bg-hover: #ffffff;
+  --glass-border: rgba(68, 52, 36, 0.13);
+  --glass-card-border: rgba(68, 52, 36, 0.11);
+  --nav-active: linear-gradient(180deg, rgba(255, 253, 248, 0.85), rgba(245, 240, 230, 0.72));
+  --nav-active-border: rgba(68, 52, 36, 0.10);
+}
+[data-theme="dark"][data-preset="warm-paper"] {
+  --frame-bg: #181513;
+  --sidebar-fill: #181513;
+  --canvas: #201c19;
+  --canvas-ambient: linear-gradient(180deg, #211d1a 0%, #1d1916 100%);
+  --fill-2: #2a2520;
+  --fill-3: #352f29;
+  --bubble: #2c2621;
+  --text: #f3eee6;
+  --text-2: #c9bfb3;
+  --text-3: #998f82;
+  --caption: #998f82;
+  --meta-fg: #998f82;
+  --line: rgba(244, 232, 214, 0.08);
+  --line-2: rgba(244, 232, 214, 0.15);
+  --hover: rgba(244, 232, 214, 0.06);
+  --nav-hover: rgba(244, 232, 214, 0.07);
+  --glass-bg: linear-gradient(180deg, #2c2621 0%, #231e1a 100%);
+  --glass-bg-hover: linear-gradient(180deg, #352e28 0%, #29231e 100%);
+  --glass-pop-bg: #26211d;
+  --glass-card-bg: #25201c;
+  --glass-card-bg-hover: #2d2722;
+  --glass-border: rgba(244, 232, 214, 0.13);
+  --glass-card-border: rgba(244, 232, 214, 0.10);
+  --nav-active: rgba(244, 232, 214, 0.08);
+  --nav-active-border: rgba(244, 232, 214, 0.12);
+}
+
+/* ── 7. 预设：终端极客（Swiss / Mono） ── */
+[data-preset="swiss-mono"] {
+  --frame-bg: #eceee9;
+  --sidebar-fill: #eceee9;
+  --canvas: #f8f9f6;
+  --canvas-ambient: #f8f9f6;
+  --fill-2: #e7eae3;
+  --fill-3: #dce0d7;
+  --bubble: #e9ede6;
+  --text: #111411;
+  --text-2: #3a403a;
+  --text-3: #576057;
+  --caption: #576057;
+  --meta-fg: #576057;
+  --line: rgba(17, 20, 17, 0.12);
+  --line-2: rgba(17, 20, 17, 0.24);
+  --glass-bg: #f8f9f6;
+  --glass-bg-hover: #ffffff;
+  --glass-pop-bg: #f8f9f6;
+  --glass-card-bg: #ffffff;
+  --glass-card-bg-hover: #ffffff;
+  --glass-border: rgba(17, 20, 17, 0.22);
+  --glass-card-border: rgba(17, 20, 17, 0.18);
+  --glass-shadow: 2px 2px 0 rgba(17, 20, 17, 0.09);
+  --glass-shadow-hover: 3px 3px 0 rgba(17, 20, 17, 0.13);
+  --glass-card-shadow: 2px 2px 0 rgba(17, 20, 17, 0.07);
+  --glass-card-shadow-hover: 3px 3px 0 rgba(17, 20, 17, 0.12);
+  --glass-pop-shadow: 3px 3px 0 rgba(17, 20, 17, 0.14);
+  --elev-sm: 2px 2px 0 rgba(17, 20, 17, 0.10);
+  --elev: 4px 4px 0 rgba(17, 20, 17, 0.16);
+  --nav-active: #ffffff;
+  --nav-active-border: rgba(17, 20, 17, 0.22);
+  --nav-active-shadow: 2px 2px 0 rgba(17, 20, 17, 0.08);
+}
+[data-theme="dark"][data-preset="swiss-mono"] {
+  --frame-bg: #0c0e0c;
+  --sidebar-fill: #0c0e0c;
+  --canvas: #111411;
+  --canvas-ambient: #111411;
+  --fill-2: #191e19;
+  --fill-3: #222922;
+  --bubble: #1a1f1a;
+  --text: #eaf0ea;
+  --text-2: #b4bfb4;
+  --text-3: #849184;
+  --caption: #849184;
+  --meta-fg: #849184;
+  --line: rgba(234, 240, 234, 0.11);
+  --line-2: rgba(234, 240, 234, 0.22);
+  --glass-bg: #151915;
+  --glass-bg-hover: #1c221c;
+  --glass-pop-bg: #151915;
+  --glass-card-bg: #151915;
+  --glass-card-bg-hover: #1b201b;
+  --glass-border: rgba(234, 240, 234, 0.22);
+  --glass-card-border: rgba(234, 240, 234, 0.18);
+  --glass-shadow: 2px 2px 0 rgba(0, 0, 0, 0.55);
+  --glass-shadow-hover: 3px 3px 0 rgba(0, 0, 0, 0.65);
+  --glass-card-shadow: 2px 2px 0 rgba(0, 0, 0, 0.45);
+  --glass-card-shadow-hover: 3px 3px 0 rgba(0, 0, 0, 0.58);
+  --glass-pop-shadow: 3px 3px 0 rgba(0, 0, 0, 0.60);
+  --elev-sm: 2px 2px 0 rgba(0, 0, 0, 0.48);
+  --elev: 4px 4px 0 rgba(0, 0, 0, 0.62);
+  --nav-active: #1a201a;
+  --nav-active-border: rgba(234, 240, 234, 0.22);
+  --nav-active-shadow: 2px 2px 0 rgba(0, 0, 0, 0.48);
+}
+[data-preset="swiss-mono"] .sb-group-label,
+[data-preset="swiss-mono"] .pf-chip,
+[data-preset="swiss-mono"] .turn-meta,
+[data-preset="swiss-mono"] .tool-row .tstate {
+  font-family: var(--mono);
+}
+
+/* ── 8. 性能开关：零模糊省电模式 ── */
+[data-blur="off"] * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* ── 9. 无障碍降级：系统开启「降低透明度」时液态玻璃退回高对比实底 ── */
+@media (prefers-reduced-transparency: reduce) {
+  [data-preset="liquid-glass"] {
+    --glass-bg: #ffffff;
+    --glass-bg-hover: #f5f7fb;
+    --glass-pop-bg: #ffffff;
+    --glass-card-bg: #ffffff;
+    --glass-card-bg-hover: #f7f9fc;
+    --nav-active: #ffffff;
+  }
+  [data-theme="dark"][data-preset="liquid-glass"] {
+    --glass-bg: #222634;
+    --glass-bg-hover: #2b3042;
+    --glass-pop-bg: #202430;
+    --glass-card-bg: #202430;
+    --glass-card-bg-hover: #282d3d;
+    --nav-active: #272c3c;
+  }
+  [data-preset="liquid-glass"] * {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}

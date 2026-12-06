@@ -14,6 +14,8 @@
   --orb-ink: #374151;
   --orb-specular: rgba(255, 255, 255, 0.94);
   --orb-bounce: rgba(77, 107, 254, 0.10);
+  --orb-ring-cutout: #ffffff;
+  --orb-caret-shadow: 0 1px 2px rgba(255, 255, 255, 0.92);
   --orb-busy: #4d6bfe;
   --orb-warn: #d4a85a;
   --orb-off: #dc2626;
@@ -21,6 +23,18 @@
   --orb-ready: #4d6bfe;
   --orb-ready-glow: rgba(77, 107, 254, 0.28);
   --orb-serif: "Iowan Old Style", "Palatino Linotype", "Songti SC", "Noto Serif CJK SC", Georgia, serif;
+}
+
+[data-theme="dark"] {
+  --orb-face-hi: #303442;
+  --orb-face-mid: #232632;
+  --orb-face-lo: #191c25;
+  --orb-border: rgba(255, 255, 255, 0.16);
+  --orb-ink: #f1f5f9;
+  --orb-specular: rgba(255, 255, 255, 0.18);
+  --orb-bounce: rgba(96, 165, 250, 0.18);
+  --orb-ring-cutout: #1e2027;
+  --orb-caret-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
 }
 
 * { box-sizing: border-box; }
@@ -53,11 +67,11 @@ body {
   place-items: center;
   border: 1px solid var(--orb-border);
   background:
-    radial-gradient(92% 72% at 28% 12%, rgba(255, 255, 255, 0.92) 0%, transparent 62%),
-    radial-gradient(120% 120% at 30% 18%, #ffffff 0%, #f8faff 62%, #eceff7 100%);
+    radial-gradient(92% 72% at 28% 12%, var(--orb-specular) 0%, transparent 62%),
+    radial-gradient(120% 120% at 30% 18%, var(--orb-face-hi) 0%, var(--orb-face-mid) 62%, var(--orb-face-lo) 100%);
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.96),
-    inset 0 -7px 10px rgba(77, 107, 254, 0.08);
+    inset 0 1px 1px var(--orb-specular),
+    inset 0 -7px 10px var(--orb-bounce);
   filter: drop-shadow(0 5px 12px rgba(15, 23, 42, 0.18));
   cursor: grab;
   transition: transform 0.16s ease, filter 0.16s ease;
@@ -123,6 +137,9 @@ body {
   pointer-events: none;
   user-select: none;
   transform: translateY(1px);
+}
+[data-theme="dark"] .orb-logo {
+  filter: invert(0.92) hue-rotate(180deg) brightness(1.06);
 }
 
 @keyframes orb-spin-launch {
@@ -213,7 +230,7 @@ body[data-open="true"] .orb-letter {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  border: 1.5px solid #ffffff;
+  border: 1.5px solid var(--orb-ring-cutout);
   background: transparent;
   opacity: 0;
   transition: opacity 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
@@ -235,7 +252,7 @@ body[data-state="offline"] .orb-dot {
   height: 16px;
   padding: 0 4px;
   border-radius: 9px;
-  border: 1.5px solid #ffffff;
+  border: 1.5px solid var(--orb-ring-cutout);
   background: var(--orb-warn);
   color: #2a1b14;
   font: 600 10px/13px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
@@ -257,7 +274,7 @@ body[data-state="offline"] .orb-dot {
   opacity: 0;
   pointer-events: none;
   user-select: none;
-  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.92);
+  text-shadow: var(--orb-caret-shadow);
   transition: opacity .14s;
 }
 .orb-ball:hover .orb-caret,
@@ -291,4 +308,92 @@ body[data-state="offline"] .orb-dot {
   .orb-ball.is-dragging { transform: none; }
   body[data-state="busy"] .orb-ring { transform: rotate(-35deg); }
   body[data-state="idle"] .orb-ready { opacity: .9; box-shadow: 0 0 7px 0 var(--orb-ready-glow); }
+}
+
+/* ══ 强调色同步 ══ */
+[data-accent="terracotta"] { --orb-busy: #c96442; --orb-active: #c96442; --orb-ready: #c96442; --orb-ready-glow: rgba(201, 100, 66, 0.30); }
+[data-accent="emerald"]    { --orb-busy: #0f9f6e; --orb-active: #0f9f6e; --orb-ready: #0f9f6e; --orb-ready-glow: rgba(15, 159, 110, 0.30); }
+[data-accent="violet"]     { --orb-busy: #7c3aed; --orb-active: #7c3aed; --orb-ready: #7c3aed; --orb-ready-glow: rgba(124, 58, 237, 0.30); }
+[data-accent="graphite"]   { --orb-busy: #4b5563; --orb-active: #4b5563; --orb-ready: #4b5563; --orb-ready-glow: rgba(75, 85, 99, 0.28); }
+[data-theme="dark"][data-accent="graphite"] { --orb-busy: #9ca3af; --orb-active: #9ca3af; --orb-ready: #9ca3af; --orb-ready-glow: rgba(156, 163, 175, 0.30); }
+
+/* ══ 预设：Apple Liquid Glass（水滴液态玻璃，零 backdrop-filter 开销） ══ */
+[data-preset="liquid-glass"] { --orb-lg-hi: 0.72; --orb-lg-lo: 0.50; --orb-lg-rim: 0.96; }
+[data-preset="liquid-glass"][data-intensity="1"] { --orb-lg-hi: 0.88; --orb-lg-lo: 0.74; --orb-lg-rim: 0.78; }
+[data-preset="liquid-glass"][data-intensity="3"] { --orb-lg-hi: 0.56; --orb-lg-lo: 0.36; --orb-lg-rim: 1.00; }
+[data-preset="liquid-glass"] .orb-ball {
+  border-color: rgba(255, 255, 255, 0.76);
+  background:
+    radial-gradient(88% 66% at 30% 16%, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.26) 54%, transparent 74%),
+    radial-gradient(110% 110% at 72% 86%, rgba(56, 152, 255, 0.28) 0%, rgba(124, 92, 255, 0.14) 48%, transparent 76%),
+    linear-gradient(180deg, rgba(255, 255, 255, var(--orb-lg-hi)) 0%, rgba(236, 244, 255, var(--orb-lg-lo)) 100%);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, var(--orb-lg-rim)),
+    inset 0 -6px 11px rgba(0, 122, 255, 0.16),
+    0 0 0 0.5px rgba(15, 23, 42, 0.12);
+  filter: drop-shadow(0 7px 14px rgba(15, 23, 42, 0.20));
+}
+[data-theme="dark"][data-preset="liquid-glass"] { --orb-ink: #f1f5f9; }
+[data-theme="dark"][data-preset="liquid-glass"] .orb-ball {
+  border-color: rgba(255, 255, 255, 0.26);
+  background:
+    radial-gradient(88% 66% at 30% 16%, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.08) 54%, transparent 74%),
+    radial-gradient(110% 110% at 72% 86%, rgba(59, 130, 246, 0.36) 0%, rgba(139, 92, 246, 0.20) 48%, transparent 76%),
+    linear-gradient(180deg, rgba(46, 52, 68, var(--orb-lg-hi)) 0%, rgba(22, 26, 36, var(--orb-lg-lo)) 100%);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.36),
+    inset 0 -6px 11px rgba(59, 130, 246, 0.24),
+    0 0 0 0.5px rgba(0, 0, 0, 0.36);
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.45));
+}
+
+/* ══ 预设：极简纯平（Minimal Flat） ══ */
+[data-preset="minimal-flat"] .orb-ball {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.18);
+  box-shadow: none;
+  filter: drop-shadow(0 2px 5px rgba(15, 23, 42, 0.14));
+}
+[data-preset="minimal-flat"] .orb-ball::before,
+[data-preset="minimal-flat"] .orb-ball::after { opacity: 0; }
+[data-theme="dark"][data-preset="minimal-flat"] .orb-ball {
+  background: #1e212a;
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+/* ══ 预设：柔光纸感（Warm Paper） ══ */
+[data-preset="warm-paper"] .orb-ball {
+  border-color: rgba(68, 52, 36, 0.16);
+  background: radial-gradient(120% 120% at 30% 18%, #fffdf8 0%, #f5efe3 64%, #e8dfd0 100%);
+}
+[data-theme="dark"][data-preset="warm-paper"] .orb-ball {
+  border-color: rgba(244, 232, 214, 0.20);
+  background: radial-gradient(120% 120% at 30% 18%, #38312b 0%, #26211d 64%, #1b1714 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(244, 232, 214, 0.16),
+    inset 0 -7px 10px rgba(0, 0, 0, 0.28);
+}
+
+/* ══ 预设：终端极客（Swiss / Mono） ══ */
+[data-preset="swiss-mono"] .orb-ball {
+  border-radius: 12px;
+  border-color: rgba(17, 20, 17, 0.28);
+  background: #f8f9f6;
+  box-shadow: none;
+  filter: drop-shadow(2px 2px 0 rgba(17, 20, 17, 0.20));
+}
+[data-preset="swiss-mono"] .orb-ready { border-radius: 15px; }
+[data-preset="swiss-mono"] .orb-ring { border-radius: 17px; }
+[data-preset="swiss-mono"] .orb-halo { border-radius: 10px; }
+[data-preset="swiss-mono"] .orb-ball::before,
+[data-preset="swiss-mono"] .orb-ball::after { opacity: 0; }
+[data-theme="dark"][data-preset="swiss-mono"] .orb-ball {
+  border-color: rgba(234, 240, 234, 0.28);
+  background: #151915;
+  filter: drop-shadow(2px 2px 0 rgba(0, 0, 0, 0.55));
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-preset="liquid-glass"] .orb-ball { background: linear-gradient(180deg, #ffffff 0%, #eef2f8 100%); }
+  [data-theme="dark"][data-preset="liquid-glass"] .orb-ball { background: linear-gradient(180deg, #2b3040 0%, #1c202b 100%); }
 }

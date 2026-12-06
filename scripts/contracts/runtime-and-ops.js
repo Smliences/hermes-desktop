@@ -505,7 +505,7 @@ module.exports = function runSuite(ctx) {
       '两个入口都要走唯一写配置函数');
     assert.ok(!/config\s+set|writeFile|saveConfig/.test(dmBlockSrc), '默认模型区块不得触碰 CLI 配置文件');
     const setModel = appSrc.slice(appSrc.indexOf('function setModel('), appSrc.indexOf('function openEffortPicker('));
-    assert.ok(setModel.includes('api.setConfig({ model: state.config.model })'), 'setModel 未写桌面端 config.json');
+    assert.ok(/api\.setConfig\(\{\s*model:\s*state\.config\.model\b/.test(setModel), 'setModel 未写桌面端 config.json');
     assert.ok(mainSrc.includes("handle('cfg:set'") && preloadSrc.includes('setConfig:'), 'cfg:set 三层接线断开');
   });
   t('async 面板切换后旧响应不得写进新面板', () => {

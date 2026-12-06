@@ -125,8 +125,13 @@ const liveMeta = { plugins: null, skills: null };
 let offCatalog = null;
 function subscribeCatalog(fn) {
   if (offCatalog) { try { offCatalog(); } catch {} offCatalog = null; }
-  if (!hasNative || !api.onCatalogUpdated) return;
-  offCatalog = api.onCatalogUpdated(fn);
+  if (typeof fn !== 'function' || !hasNative || !api.onCatalogUpdated) return () => {};
+  const off = api.onCatalogUpdated(fn);
+  offCatalog = off;
+  return () => {
+    if (offCatalog === off) offCatalog = null;
+    try { if (typeof off === 'function') off(); } catch {}
+  };
 }
 // 低饱和墨黑与中性色系：保证白色图标可读，同时在暖纸底上克制统一
 const LIVE_COLORS = ['#3f3e39', '#64754e', '#5d708a', '#936537', '#a75759', '#7a6c5f', '#58746a', '#826685'];
@@ -149,7 +154,9 @@ function withScrollKept(page, fn) {
   fn();
   els.forEach((el, i) => { if (el.scrollTop !== tops[i]) el.scrollTop = tops[i]; });
 }
+const liveSeq = { plugins: 0, skills: 0 };
 async function loadLive(kind, page, { force = false, revalidate = false, quiet = false } = {}) {
+  const seq = ++liveSeq[kind];
   const api = window.hermesAPI;
   let r = null;
   try {
@@ -158,6 +165,7 @@ async function loadLive(kind, page, { force = false, revalidate = false, quiet =
   } catch (err) {
     r = { ok: false, error: (err && err.message) || String(err) };
   }
+  if (seq !== liveSeq[kind]) return false;
   if (!r || !r.ok) {
     const errMsg = (r && r.error) || '未知错误';
     if (!quiet) toast(`${kind === 'plugins' ? '插件' : '技能'}读取失败：${errMsg}`, 2800);
@@ -640,7 +648,7 @@ function mkCardHTML(it, idx) {
       <div class="mk-card-title">
         <div class="mk-name"><span>${esc(it.name || it.id)}</span><span class="mk-trust ${trustCls}">${esc(it.trustLabel || '社区')}</span>${installed ? '<span class="mk-installed">已安装</span>' : ''}${mk.updates.has(it.name || it.id) ? '<span class="mk-upd">有更新</span>' : ''}</div>
         <div class="mk-id">${esc(it.id)}</div>
-        ${(it.needsNewer || it.issues) ? `<div class="mk-flags">${it.needsNewer ? `<span class="mk-warn" title="该条目要求更新的 Hermes：${esc(it.needsNewer)}">需先升级 CLI</span>` : ''}${it.issues ? `<span class="mk-warn" title="目录标注了 ${it.issues} 条已知问题，安装前请点「安装前预览」查看">已知问题 ${it.issues}</span>` : ''}</div>` : ''}
+        ${(it.needsNewer || it.issues) ? `<div class="mk-flags">${it.needsNewer ? `<span class="mk-warn" title="该条目要求更新的 Hermes：${esc(it.needsNewer)}">需先升级 CLI</span>` : ''}${it.issues ? `<span class="mk-warn" title="目录标注了 ${esc(it.issues)} 条已知问题，安装前请点「安装前预览」查看">已知问题 ${esc(it.issues)}</span>` : ''}</div>` : ''}
       </div>
       ${installed ? (mk.justInstalled === key && isPlugin
         ? '<button class="mk-btn primary" data-act="enable-installed">立即启用</button>'
@@ -669,8 +677,8 @@ function renderMarket() {
     return;
   }
   if (mk.error) {
-    const q = mk.query ? ` ${esc(mk.query)}` : '';
-    const cmd = mk.kind === 'plugins' ? `hermes plugins search${q} --json` : `hermes skills search${q ? ' "' + mk.query + '"' : ' ""'} --json --limit 30`;
+    const q = mk.query ? ` ${mk.query}` : '';
+    const cmd = mk.kind === 'plugins' ? `hermes plugins search${q} --json` : `hermes skills search${mk.query ? ' "' + mk.query + '"' : ' ""'} --json --limit 30`;
     box.innerHTML = `<div class="mk-error">${esc(mk.error)}<code>${esc(cmd)}</code>` +
       `<div style="margin-top:10px;display:flex;gap:6px"><button class="mk-btn" data-act="copy" data-cmd="${esc(cmd)}">复制命令</button>` +
       `<button class="mk-btn" data-act="retry">重试</button></div></div>`;
@@ -748,6 +756,7 @@ async function mkCheckUpdates() {
   catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
   mk.checking = false;
   if (btn) btn.disabled = false;
+  if (mk.kind !== 'plugins') return;
   if (!r || !r.ok) { mkStatus(`更新检查失败：${(r && r.error) || '未知错误'}`, 'err'); return; }
   mk.updates = new Set(r.names || []);
   mkStatus(mk.updates.size ? `${mk.updates.size} 个插件有新版本，已在卡片上标记` : '已检查，暂无可用更新', '');

@@ -405,7 +405,13 @@ function paint() {
   }
   els.title.textContent = S.title || '新会话';
   if (els.popTitle) els.popTitle.textContent = S.title || '新会话';
-  document.documentElement.setAttribute('data-theme', S.theme === 'dark' ? 'dark' : 'light');
+  const rootEl = document.documentElement;
+  const ap = S.appearance || {};
+  rootEl.setAttribute('data-theme', S.theme === 'dark' ? 'dark' : 'light');
+  rootEl.setAttribute('data-preset', ap.preset || 'native');
+  rootEl.setAttribute('data-intensity', String(ap.intensity || 2));
+  rootEl.setAttribute('data-radius', ap.radius || 'md');
+  rootEl.setAttribute('data-accent', ap.accent || 'blue');
   document.body.dataset.hasMessages = S.items.length > 0 ? 'true' : 'false';
 
   const running = S.running;
@@ -587,8 +593,12 @@ function renderSessionPopover(data) {
           btn.addEventListener('click', async () => {
             closeAllPopovers();
             if (active) return;
-            const r = await api.selectSession({ sessionId: s.id });
-            if (r && r.ok === false) setStatus(r.error || '切换会话失败', true);
+            try {
+              const r = await api.selectSession({ sessionId: s.id });
+              if (r && r.ok === false) setStatus(r.error || '切换会话失败', true);
+            } catch (err) {
+              setStatus((err && err.message) || '切换会话失败', true);
+            }
           });
           sub.appendChild(btn);
         }
@@ -612,7 +622,12 @@ function renderSessionPopover(data) {
         pf.addEventListener('click', async () => {
           closeAllPopovers();
           if (active) return;
-          await api.selectSession({ profile: name });
+          try {
+            const r = await api.selectSession({ profile: name });
+            if (r && r.ok === false) setStatus(r.error || '切换 Profile 失败', true);
+          } catch (err) {
+            setStatus((err && err.message) || '切换 Profile 失败', true);
+          }
         });
         els.popProfiles.appendChild(pf);
       }
@@ -668,11 +683,15 @@ async function toggleModelPopover(force) {
       if (active) btn.appendChild(checkSvg());
       btn.addEventListener('click', async () => {
         closeAllPopovers();
-        const r = await api.setModel(m.key, m.provider || '');
-        if (r && r.ok === false) { setStatus(r.error || '切换模型失败', true); return; }
-        S.model = m.key;
-        syncMeta();
-        setStatus('模型 → ' + (m.provider ? `${m.provider} / ${m.key}` : m.key));
+        try {
+          const r = await api.setModel(m.key, m.provider || '');
+          if (r && r.ok === false) { setStatus(r.error || '切换模型失败', true); return; }
+          S.model = m.key;
+          syncMeta();
+          setStatus('模型 → ' + (m.provider ? `${m.provider} / ${m.key}` : m.key));
+        } catch (err) {
+          setStatus((err && err.message) || '切换模型失败', true);
+        }
       });
       els.modelPopover.appendChild(btn);
     }
@@ -1052,14 +1071,24 @@ if (els.drawerToggle) els.drawerToggle.addEventListener('click', (event) => {
 });
 if (els.newBtn) els.newBtn.addEventListener('click', async () => {
   closeAllPopovers();
-  await api.selectSession({ isNew: true });
+  try {
+    const r = await api.selectSession({ isNew: true });
+    if (r && r.ok === false) setStatus(r.error || '新建会话失败', true);
+  } catch (err) {
+    setStatus((err && err.message) || '新建会话失败', true);
+  }
   try { els.input.focus(); } catch {}
 });
 if (els.pill) els.pill.addEventListener('click', (event) => { event.stopPropagation(); toggleSessionPopover(); });
 if (els.barInfo) els.barInfo.addEventListener('click', (event) => { event.stopPropagation(); toggleModelPopover(); });
 if (els.popNew) els.popNew.addEventListener('click', async () => {
   closeAllPopovers();
-  await api.selectSession({ isNew: true });
+  try {
+    const r = await api.selectSession({ isNew: true });
+    if (r && r.ok === false) setStatus(r.error || '新建会话失败', true);
+  } catch (err) {
+    setStatus((err && err.message) || '新建会话失败', true);
+  }
 });
 if (els.popExpand) els.popExpand.addEventListener('click', () => { closeAllPopovers(); api.expand(); });
 document.addEventListener('click', (event) => {
@@ -1162,7 +1191,14 @@ api.onState((p) => {
     applyTurnState(p.running);
     if (!p.running) {
       const last = lastAi();
-      if (last && !last.done) last.done = true;
+      if (last && !last.done) {
+        if (!last.text) {
+          const idx = S.items.lastIndexOf(last);
+          if (idx >= 0) S.items.splice(idx, 1);
+        } else {
+          last.done = true;
+        }
+      }
     }
     setStatus('');
   }
@@ -1202,13 +1238,18 @@ api.onSync((p) => {
   if (p.attachSide) applyAttachSide(p.attachSide);
   if (p.fontSize) applyFontSize(p.fontSize);
   if (p.theme) S.theme = p.theme;
+  if (p.appearance && typeof p.appearance === 'object') S.appearance = p.appearance;
   if (p.title) S.title = p.title;
   if (p.model) S.model = p.model;
   if (typeof p.running === 'boolean') { S.running = p.running; applyTurnState(p.running); }
   // 主窗那边的会话换了（或主窗新加载了历史）：整块换掉。
   // 两种情况都要换：本地面板是空的（第一次打开 / 刚收起过），或者回合已经结束。
   // 唯独「本地正在流式输出」时不能换，那会把刚收到的半截回复冲掉。
-  if (Array.isArray(p.messages) && (!S.running || !S.items.length)) {
+  const tabChanged = Boolean(
+    (p.tabId && p.tabId !== S.tabId) ||
+    (p.sessionId && p.sessionId !== S.sessionId)
+  );
+  if (Array.isArray(p.messages) && (tabChanged || !S.running || !S.items.length)) {
     hydrate(p.messages, S.running);
     S.tabId = p.tabId || S.tabId;
     S.sessionId = p.sessionId || null;
@@ -1258,6 +1299,7 @@ function hydrate(messages, running) {
       S.title = b.title || '新会话';
       S.model = b.model || '';
       S.theme = b.theme === 'dark' ? 'dark' : 'light';
+      S.appearance = b.appearance && typeof b.appearance === 'object' ? b.appearance : {};
       S.running = !!b.running;
       applyTurnState(S.running);
       hydrate(b.messages, S.running);
