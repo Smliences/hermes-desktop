@@ -89,6 +89,14 @@ function setRailTab(tab) {
   }
 }
 
+function togglePvMenu(force) {
+  const m = $('#pv-menu');
+  const btn = $('#pv-more');
+  if (!m) return;
+  const open = typeof force === 'boolean' ? force : m.hidden;
+  m.hidden = !open;
+  if (btn) btn.setAttribute('aria-expanded', String(open));
+}
 function toggleRail(force) {
   const rail = $('#rail');
   const show = force !== undefined ? force : rail.hidden;
@@ -98,6 +106,7 @@ function toggleRail(force) {
     toggleBtn.setAttribute('aria-expanded', String(show));
   }
   if (!show) {
+    togglePvMenu(false);
     rail.hidden = true;
     if (pvReloadTimer) { clearTimeout(pvReloadTimer); pvReloadTimer = null; }
     if (!kanbanAnyVisible()) kanbanStopPolling();
@@ -113,8 +122,15 @@ function toggleRail(force) {
 
 function pvState(msg, isErr) {
   const el = $('#pv-state');
-  el.textContent = msg;
-  el.classList.toggle('err', !!isErr);
+  if (el) {
+    el.textContent = msg;
+    el.classList.toggle('err', !!isErr);
+  }
+  if (railTab === 'preview') {
+    const hint = $('#rail-hint');
+    if (hint) hint.textContent = msg || (PV_TYPE_LABEL[pv.type] || '本地文件');
+  }
+  if (isErr && typeof toast === 'function') toast(msg, 2400);
 }
 let pvFrameTimer = null;
 let pvReadSeq = 0;
@@ -552,7 +568,8 @@ $('#pv-recent').addEventListener('click', (e) => {
   });
   renderPvRecent();
 })();
-$('#pv-open').onclick = async () => {
+async function pickPreviewTarget() {
+  togglePvMenu(false);
   if (!pvAvailable()) { toast('此环境无法读取本地文件', 2000); return; }
   try {
     const r = await api.previewPick();
@@ -561,7 +578,25 @@ $('#pv-open').onclick = async () => {
   } catch (err) {
     pvState('选择失败：' + String((err && err.message) || err), true);
   }
-};
+}
+$('#pv-open').onclick = pickPreviewTarget;
+const pvEmptyOpen = $('#pv-empty-open');
+if (pvEmptyOpen) pvEmptyOpen.onclick = pickPreviewTarget;
+const pvMoreBtn = $('#pv-more');
+if (pvMoreBtn) {
+  pvMoreBtn.onclick = (e) => {
+    e.stopPropagation();
+    togglePvMenu();
+  };
+}
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('click', (e) => {
+    const m = $('#pv-menu');
+    if (!m || m.hidden) return;
+    if (m.contains(e.target) || (pvMoreBtn && pvMoreBtn.contains(e.target))) return;
+    togglePvMenu(false);
+  });
+}
 $('#pv-path').addEventListener('focus', (e) => { e.target.select(); });
 $('#pv-path').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); loadPreviewInput(e.target.value); } });
 const pvHistory = { stack: [], idx: -1, navigating: false };
@@ -602,9 +637,9 @@ async function clearPreview() {
   updatePvNavBtns();
   if (pvAvailable()) await api.previewUnwatch();
 }
-$('#pv-back').onclick = () => goPvHistory(-1);
-$('#pv-fwd').onclick = () => goPvHistory(1);
-$('#pv-clear').onclick = clearPreview;
+$('#pv-back').onclick = () => { togglePvMenu(false); goPvHistory(-1); };
+$('#pv-fwd').onclick = () => { togglePvMenu(false); goPvHistory(1); };
+$('#pv-clear').onclick = () => { togglePvMenu(false); clearPreview(); };
 $('#pv-reload').onclick = reloadPreview;
 $('#pv-external').onclick = async () => {
   const target = pv.filePath || pv.url || $('#pv-path').value.trim();

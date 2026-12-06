@@ -847,25 +847,21 @@
 
       <div class="rail-pane" id="preview-pane">
         <div class="pv-bar">
-          <button class="pv-icon" id="pv-back" title="后退" aria-label="后退" disabled>‹</button>
-          <button class="pv-icon" id="pv-fwd" title="前进" aria-label="前进" disabled>›</button>
-          <button class="pv-btn" id="pv-open" title="选择本机文件或目录（网页 / PDF / 图片 / 文档 / 表格 / 文件夹）">打开文件</button>
-          <input id="pv-path" type="text" placeholder="本地文件、目录路径或 http(s) 地址，⏎ 加载" spellcheck="false" />
-          <button class="pv-icon" id="pv-reload" title="刷新预览" aria-label="刷新预览">↻</button>
-          <button class="pv-icon" id="pv-clear" title="清空预览" aria-label="清空预览">✕</button>
-          <button class="pv-icon" id="pv-external" title="在系统默认程序打开" aria-label="在系统默认程序打开">↗</button>
-        </div>
-        <div class="pv-sub">
-          <label class="pv-auto"><input type="checkbox" id="pv-auto" checked /> 自动跟随 Agent 生成的文件</label>
-          <span class="pv-state" id="pv-state">尚未加载</span>
-        </div>
-        <!-- 视图切换条：按当前文件类型动态生成可用渲染器，避免一个 iframe 硬扛所有格式 -->
-        <div class="pv-views" id="pv-views" hidden>
-          <span class="pv-kind" id="pv-kind"></span>
-          <div class="pv-view-btns" id="pv-view-btns" role="tablist" aria-label="预览视图"></div>
-          <div class="pv-tools" id="pv-tools">
-            <button class="pv-tbtn" id="pv-img-zoom" type="button" title="切换适应画布 / 原始尺寸" hidden>1:1</button>
-            <button class="pv-tbtn" id="pv-copy" type="button" title="复制当前文本内容" hidden>复制</button>
+          <div class="pv-addr">
+            <input id="pv-path" type="text" placeholder="本地文件、目录路径或 http(s) 地址，⏎ 加载" spellcheck="false" />
+          </div>
+          <button class="pv-icon pv-more-btn" id="pv-more" type="button" title="预览操作菜单" aria-label="预览操作菜单" aria-haspopup="menu" aria-expanded="false">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.25"/><circle cx="8" cy="8" r="1.25"/><circle cx="12.5" cy="8" r="1.25"/></svg>
+          </button>
+          <div class="pv-menu" id="pv-menu" role="menu" hidden>
+            <button class="pv-m-item" id="pv-open" type="button" role="menuitem" title="选择本机文件或目录（网页 / PDF / 图片 / 文档 / 表格 / 文件夹）">打开文件 / 目录…</button>
+            <button class="pv-m-item" id="pv-back" type="button" role="menuitem" disabled>‹ 后退</button>
+            <button class="pv-m-item" id="pv-fwd" type="button" role="menuitem" disabled>› 前进</button>
+            <div class="pv-m-sep"></div>
+            <label class="pv-m-item pv-auto"><input type="checkbox" id="pv-auto" checked /> 自动跟随 Agent 写入</label>
+            <div class="pv-m-sep"></div>
+            <button class="pv-m-item is-danger" id="pv-clear" type="button" role="menuitem" disabled>✕ 清空预览</button>
+            <div class="pv-m-foot"><span class="pv-state" id="pv-state">尚未加载</span></div>
           </div>
         </div>
         <div class="pv-stage">
@@ -875,14 +871,27 @@
           <div class="pv-surface pv-doc" id="pv-doc" hidden></div>
           <div class="pv-surface pv-table" id="pv-table" hidden></div>
           <pre class="pv-surface pv-raw" id="pv-raw" hidden></pre>
+          <!-- 底部悬浮迷你胶囊（QuickLook 风格）：仅在有内容时浮现，不占顶部垂直空间 -->
+          <div class="pv-views" id="pv-views" hidden>
+            <span class="pv-kind" id="pv-kind"></span>
+            <div class="pv-view-btns" id="pv-view-btns" role="tablist" aria-label="预览视图"></div>
+            <div class="pv-tools" id="pv-tools">
+              <button class="pv-tbtn" id="pv-img-zoom" type="button" title="切换适应画布 / 原始尺寸" hidden>1:1</button>
+              <button class="pv-tbtn" id="pv-copy" type="button" title="复制当前文本内容" hidden>复制</button>
+              <span class="pv-tsep" aria-hidden="true"></span>
+              <button class="pv-tbtn pv-ticon" id="pv-reload" type="button" title="刷新预览" aria-label="刷新预览">↻</button>
+              <button class="pv-tbtn pv-ticon" id="pv-external" type="button" title="在系统默认程序打开" aria-label="在系统默认程序打开">↗</button>
+            </div>
+          </div>
           <div class="pv-empty" id="pv-empty">
             <div class="pv-empty-ico">◫</div>
             <div class="pv-empty-title">预览 Agent 生成的文件</div>
-            <div class="pv-empty-hint">网页 / PDF / 图片 / 文档 / 表格都会自动显示在这里，也可以拖拽文件到此或点「打开文件」。</div>
+            <div class="pv-empty-hint">网页 / PDF / 图片 / 文档 / 表格 / 目录都会显示在这里，拖拽到此或点右上角 ⋯ 打开。</div>
+            <button class="pv-empty-btn" id="pv-empty-open" type="button">打开文件 / 目录…</button>
             <div class="pv-recent" id="pv-recent" hidden></div>
           </div>
           <div class="pv-drop" id="pv-drop" hidden aria-hidden="true">
-            <div class="pv-drop-box">松开以预览文件</div>
+            <div class="pv-drop-box">松开以预览文件或目录</div>
           </div>
         </div>
       </div>
