@@ -254,7 +254,7 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
 .md-img, .md-img-fallback { border-color: var(--line-2); }
 .md-img-fallback:hover { color: var(--blue); border-color: var(--blue); }
 .md-details { border-color: var(--line-2); }
-.tool-detail { background: var(--fill-2); }
+.tool-detail { background: var(--glass-card-bg); border-color: var(--glass-card-border); }
 /* 运行中的图标必须与 --red 分得开：--blue 是陶土橙，和失败同色系，这里用赭黄 */
 .tool-row.running .ticon { color: var(--yellow); }
 .spin { color: var(--blue); }

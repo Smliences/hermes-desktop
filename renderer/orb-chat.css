@@ -1144,8 +1144,8 @@ body[data-running="true"][data-side="bottom"] .oc-rail {
 }
 
 .oc-approval {
-  border: 1px solid rgba(217, 119, 6, 0.28);
-  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--drawer-border));
+  background: color-mix(in srgb, var(--accent) 7%, var(--drawer-bubble));
   border-radius: 12px;
   padding: 10px 12px;
   display: flex;
@@ -1153,18 +1153,18 @@ body[data-running="true"][data-side="bottom"] .oc-rail {
   gap: 7px;
 }
 [data-theme="dark"] .oc-approval {
-  border-color: rgba(245, 158, 11, 0.38);
-  background: rgba(245, 158, 11, 0.12);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--drawer-border));
+  background: color-mix(in srgb, var(--accent) 12%, var(--drawer-bubble));
 }
 .oc-approval-head {
   font-size: 12px;
   font-weight: 600;
-  color: #b45309;
+  color: var(--blue-text);
   display: flex;
   align-items: center;
   gap: 5px;
 }
-[data-theme="dark"] .oc-approval-head { color: #fcd34d; }
+[data-theme="dark"] .oc-approval-head { color: var(--blue-text); }
 .oc-approval-cmd {
   font-family: var(--mono);
   font-size: 11.5px;

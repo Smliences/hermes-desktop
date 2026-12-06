@@ -135,8 +135,8 @@
   background: color-mix(in srgb, var(--fill-2) 55%, transparent);
 }
 .tool-stream > .tool-item.open {
-  border-color: var(--line);
-  background: color-mix(in srgb, var(--fill-2) 42%, var(--canvas));
+  border-color: var(--glass-card-border);
+  background: var(--glass-card-bg);
   padding: 5px 8px 8px; margin: 0 -8px 12px;
 }
 .tool-stream > .tool-item.open:has(> .tool-row.error) {
@@ -144,8 +144,8 @@
   background: color-mix(in srgb, var(--red-soft) 35%, var(--canvas));
 }
 .tool-stream > .tool-item.open:has(> .tool-row.running) {
-  border-color: color-mix(in srgb, var(--yellow) 34%, var(--line));
-  background: color-mix(in srgb, var(--yellow) 4%, var(--canvas));
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
+  background: color-mix(in srgb, var(--accent) 5%, var(--canvas));
 }
 /* 字号跟正文同一档（WB 的工具行和正文都是 14px，比例 1:1）。
    本项目正文是 --msg-font-size（默认 16），所以这里不能再写死 14 —— 写死就变成
@@ -226,8 +226,8 @@
 .tool-detail {
   display: block; box-sizing: border-box; min-width: 0;
   margin: 4px 0; padding: 12px;
-  border: 1px solid var(--line); border-radius: 4px;
-  background: var(--fill-2); color: var(--text-2);
+  border: 1px solid var(--glass-card-border); border-radius: 4px;
+  background: var(--glass-card-bg); color: var(--text-2);
   font: 400 calc(var(--msg-font-size) * 0.86)/1.5 var(--sans);
   word-break: break-word;
 }
