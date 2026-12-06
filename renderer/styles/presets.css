@@ -187,6 +187,9 @@
     0 4px 14px -4px rgba(0, 0, 0, 0.42),
     inset 0 1px 0 rgba(255, 255, 255, calc(var(--lg-rim) * 0.26));
 }
+[data-preset="liquid-glass"] .subpage {
+  background: var(--canvas-ambient);
+}
 [data-preset="liquid-glass"] #frame {
   background:
     radial-gradient(540px 380px at 8% 4%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 64%),
@@ -226,6 +229,7 @@
 [data-preset="liquid-glass"] .set-card,
 [data-preset="liquid-glass"] .kbm-card,
 [data-preset="liquid-glass"] .rkb-card,
+[data-preset="liquid-glass"] .kb-col,
 [data-preset="liquid-glass"] .kb-drawer,
 [data-preset="liquid-glass"] .kb-dispatch {
   backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
