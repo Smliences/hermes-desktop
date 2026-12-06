@@ -200,6 +200,7 @@
 [data-preset="liquid-glass"] .clarify-card,
 [data-preset="liquid-glass"] .tool-stream > .tool-item.open,
 [data-preset="liquid-glass"] .step-group.open,
+[data-preset="liquid-glass"] .grp-stage,
 [data-preset="liquid-glass"] .grp-action-card {
   backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
   -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
