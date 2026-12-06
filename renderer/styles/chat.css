@@ -135,8 +135,9 @@
   background: color-mix(in srgb, var(--fill-2) 55%, transparent);
 }
 .tool-stream > .tool-item.open {
-  border-color: var(--line);
-  background: color-mix(in srgb, var(--fill-2) 42%, var(--canvas));
+  border-color: var(--glass-card-border);
+  background: var(--glass-card-bg);
+  box-shadow: var(--glass-card-shadow);
   padding: 5px 8px 8px; margin: 0 -8px 12px;
 }
 .tool-stream > .tool-item.open:has(> .tool-row.error) {
@@ -144,8 +145,8 @@
   background: color-mix(in srgb, var(--red-soft) 35%, var(--canvas));
 }
 .tool-stream > .tool-item.open:has(> .tool-row.running) {
-  border-color: color-mix(in srgb, var(--yellow) 34%, var(--line));
-  background: color-mix(in srgb, var(--yellow) 4%, var(--canvas));
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--glass-card-border));
+  background: color-mix(in srgb, var(--accent) 5%, var(--canvas));
 }
 /* 字号跟正文同一档（WB 的工具行和正文都是 14px，比例 1:1）。
    本项目正文是 --msg-font-size（默认 16），所以这里不能再写死 14 —— 写死就变成
@@ -217,7 +218,7 @@
   -webkit-text-fill-color: transparent; color: transparent;
   animation: tool-sweep 2.2s linear infinite;
 }
-.tool-row.running .ticon { color: var(--yellow); }
+.tool-row.running .ticon { color: var(--accent); }
 @keyframes tool-sweep { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
 /* 展开的详情：WB 的 .default-tool-details —— 软底、圆角 4、padding 12，
@@ -226,12 +227,12 @@
 .tool-detail {
   display: block; box-sizing: border-box; min-width: 0;
   margin: 4px 0; padding: 12px;
-  border: 1px solid var(--line); border-radius: 4px;
-  background: var(--fill-2); color: var(--text-2);
+  border: 1px solid var(--glass-card-border); border-radius: 4px;
+  background: var(--glass-card-bg); color: var(--text-2);
   font: 400 calc(var(--msg-font-size) * 0.86)/1.5 var(--sans);
   word-break: break-word;
 }
-.step-body .tool-detail { background: var(--canvas); }
+.step-body .tool-detail { background: color-mix(in srgb, var(--canvas) 62%, transparent); border-color: var(--glass-card-border); }
 .tool-detail.hidden { display: none; }
 /* 标题行：WB 的 .default-tool-title —— gap 8，底部分隔线让头与内容分层。
    名字按 .tool-name：500 字重、继承正文字号与字体（不是等宽）。 */
@@ -255,13 +256,14 @@
 }
 .tool-detail-head .tdh-state.done { color: var(--green-text); background: color-mix(in srgb, var(--green) 12%, transparent); }
 .tool-detail-head .tdh-state.error { color: var(--red); background: color-mix(in srgb, var(--red) 10%, transparent); }
-.tool-detail-head .tdh-state.running { color: var(--yellow); background: color-mix(in srgb, var(--yellow) 12%, transparent); }
+.tool-detail-head .tdh-state.running { color: var(--blue-text); background: var(--blue-soft); }
 .tool-detail-head .tdh-pv-btn {
-  border: 1px solid var(--line-2); border-radius: 4px;
-  background: var(--canvas); color: var(--text-2);
+  border: 1px solid var(--glass-border); border-radius: 4px;
+  background: var(--glass-bg); color: var(--text-2);
   padding: 1px 7px; font-size: 11px; cursor: pointer;
 }
-.tool-detail-head .tdh-pv-btn:hover { color: var(--blue); border-color: var(--blue); }
+.tool-detail-head .tdh-pv-btn:hover { color: var(--blue-text); border-color: var(--glass-focus-border); background: var(--glass-bg-hover); }
+.tool-detail-head .tdh-json-btn.is-on { color: var(--blue-text); border-color: var(--glass-focus-border); background: var(--blue-soft); }
 /* 段：WB 是 .detail-section:not(:last-child){margin-bottom:12px} */
 .tool-detail .detail-section:not(:last-child) { margin-bottom: 12px; }
 /* 分段标签：WB 的 .detail-label —— 与详情正文同字号 / 600 / 大写 / 字距 .5px / 下距 6px；
@@ -275,7 +277,7 @@
 .tool-detail .detail-content {
   margin: 0; padding: 8px 12px;
   border: 1px solid var(--line); border-radius: 4px;
-  background: var(--canvas); color: var(--text-2);
+  background: color-mix(in srgb, var(--canvas) 72%, transparent); color: var(--text-2);
   font: 400 1em/1.5 var(--mono);
   max-height: 300px; overflow: auto;
   white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;
@@ -296,7 +298,7 @@
 /* 改动：照 WB 的 diff-viewer —— 每行 18px、左侧 16px 竖条（2px 左边框），
    增行绿、删行红，未变的行只有代码不着色。 */
 .tool-detail .dv {
-  border: 1px solid var(--line); border-radius: 4px; background: var(--canvas);
+  border: 1px solid var(--line); border-radius: 4px; background: color-mix(in srgb, var(--canvas) 72%, transparent);
   max-height: 300px; overflow: auto; padding: 4px 0;
   font: 400 1em/1.5 var(--mono);
 }
@@ -327,13 +329,14 @@
 }
 .step-group:hover { background: color-mix(in srgb, var(--fill-2) 55%, transparent); }
 .step-group.open {
-  border-color: var(--line);
-  background: color-mix(in srgb, var(--fill-2) 55%, var(--canvas));
+  border-color: var(--glass-card-border);
+  background: var(--glass-card-bg);
+  box-shadow: var(--glass-card-shadow);
   padding: 5px 6px 8px;
 }
 .step-group.running {
-  border-color: color-mix(in srgb, var(--yellow) 36%, var(--line));
-  background: color-mix(in srgb, var(--yellow) 4%, var(--canvas));
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--glass-card-border));
+  background: color-mix(in srgb, var(--accent) 5%, var(--canvas));
 }
 .step-group.error {
   border-color: color-mix(in srgb, var(--red) 34%, var(--line));
@@ -375,7 +378,7 @@
 .step-head:hover .tchev, .step-group.open .step-head .tchev { opacity: 1; }
 .step-head.error .tstate, .step-head.error .tobj { color: var(--red); }
 .step-head.error .ticon { color: var(--red); }
-.step-head.running .ticon { color: var(--yellow); }
+.step-head.running .ticon { color: var(--accent); }
 /* 子项容器：那条 2px 竖线对齐父行图标中心（WB 的 .cb-task-tool-item-inner） */
 .step-body { border-left: 2px solid var(--line-2); margin: 4px 4px 4px 13px; padding-left: 12px; }
 .step-body.hidden { display: none; }

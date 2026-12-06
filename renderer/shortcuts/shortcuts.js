@@ -420,11 +420,12 @@ window.addEventListener('keydown', (e) => {
 /** Escape 统一收起所有轻浮层；返回是否确实关掉了东西（决定要不要中断生成）。 */
 function closeAllOverlays() {
   let closed = false;
-  ['#pf-menu', '#session-menu', '#storage-pop', '#chip-menu', '#chip-submenu'].forEach((sel) => {
+  ['#pf-menu', '#pv-menu', '#session-menu', '#storage-pop', '#chip-menu', '#chip-submenu'].forEach((sel) => {
     const el = $(sel);
     if (el && !el.hidden) {
       if (sel === '#chip-menu' && typeof chipMenuCleanup === 'function') chipMenuCleanup();
       else if (sel === '#pf-menu' && typeof togglePfMenu === 'function') togglePfMenu(false);
+      else if (sel === '#pv-menu' && typeof togglePvMenu === 'function') togglePvMenu(false);
       else el.hidden = true;
       closed = true;
     }

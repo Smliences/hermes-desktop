@@ -293,7 +293,12 @@ function focusProjectToggle(pid) {
 }
 
 function renderSessions(q = '') {
-  const ul = $('#session-list'); ul.innerHTML = '';
+  const ul = $('#session-list');
+  const prevPill = ul.querySelector && ul.querySelector(':scope > .ui-tab-pill');
+  const prevPillRect = prevPill && prevPill.style.opacity === '1'
+    ? { w: prevPill.style.width, h: prevPill.style.height, tr: prevPill.style.transform, sid: ul._activeSid || '' }
+    : null;
+  ul.innerHTML = '';
   const query = q || (($('#session-search') && $('#session-search').value.trim()) || '');
   const searching = !!query;
   const projects = (!searching && Array.isArray(state.projectsTree)) ? state.projectsTree : [];
@@ -415,11 +420,50 @@ function renderSessions(q = '') {
     ul.appendChild(sessionItemEl(s, { query, snippet: s.snippet }));
   }
   if (!ul.children.length) {
+    ul.classList.remove('has-pill');
+    ul._activeSid = '';
     // 首屏还没拿到第一个确定答案：铺骨架 + 状态说明，而不是直接说「暂无会话」
     if (!query && !state.booted) { renderSidebarSkeleton(ul); return; }
     const li = document.createElement('li');
     li.innerHTML = `<span class="s-title" style="color:var(--text-3)">${query ? '没有匹配的会话' : '暂无会话'}</span>`;
     ul.appendChild(li);
+  }
+  const activeRow = ul.querySelector && ul.querySelector('li[role="option"].active');
+  const nextSid = (activeTabObj && activeTabObj.sessionId) || '';
+  if (activeRow && activeRow.offsetWidth && activeRow.offsetHeight && typeof document !== 'undefined' && typeof document.createElement === 'function') {
+    const pill = document.createElement('div');
+    pill.className = 'ui-tab-pill';
+    pill.setAttribute('aria-hidden', 'true');
+    if (typeof ul.prepend === 'function') ul.prepend(pill);
+    else ul.appendChild(pill);
+    ul.classList.add('has-pill');
+    ul._activeSid = nextSid;
+    const nextW = `${activeRow.offsetWidth}px`;
+    const nextH = `${activeRow.offsetHeight}px`;
+    const nextTr = `translate(${activeRow.offsetLeft}px, ${activeRow.offsetTop}px)`;
+    if (prevPillRect && prevPillRect.sid && prevPillRect.sid !== nextSid) {
+      pill.style.transition = 'none';
+      pill.style.width = prevPillRect.w;
+      pill.style.height = prevPillRect.h;
+      pill.style.transform = prevPillRect.tr;
+      pill.style.opacity = '1';
+      void pill.offsetWidth;
+      pill.style.transition = '';
+      pill.style.width = nextW;
+      pill.style.height = nextH;
+      pill.style.transform = nextTr;
+    } else {
+      pill.style.transition = 'none';
+      pill.style.width = nextW;
+      pill.style.height = nextH;
+      pill.style.transform = nextTr;
+      pill.style.opacity = '1';
+      void pill.offsetWidth;
+      pill.style.transition = '';
+    }
+  } else {
+    ul.classList.remove('has-pill');
+    ul._activeSid = '';
   }
 }
 /* ---------- 会话操作菜单 / 空间管理 ---------- */
@@ -781,10 +825,18 @@ function closeSubpages() {
 
 async function openSession(sessionId) {
   closeSubpages();
+  const prevTab = activeTab();
+  const prevSid = prevTab && prevTab.sessionId;
+  let switchDir = 1;
+  if (prevSid && prevSid !== sessionId) {
+    const prevIdx = state.sessions.findIndex((s) => s.id === prevSid);
+    const nextIdx = state.sessions.findIndex((s) => s.id === sessionId);
+    if (prevIdx >= 0 && nextIdx >= 0) switchDir = nextIdx >= prevIdx ? 1 : -1;
+  }
   const existing = state.tabs.find((t) => t.sessionId === sessionId);
   if (existing) {
     state.view = 'chat';
-    setActiveTab(existing.id);
+    setActiveTab(existing.id, false, switchDir);
     return;
   }
   const cur = activeTab();
@@ -864,7 +916,14 @@ async function openSession(sessionId) {
   finally { if (gen === tab.loadGen) tab.loading = false; }
   if (gen !== tab.loadGen || !state.tabs.includes(tab)) return;
   renderTabs();
-  if (tab.id === state.activeTabId) { renderChat(); updateStatus(); }
+  if (tab.id === state.activeTabId) {
+    renderChat();
+    updateStatus();
+    if (typeof animateTabPanel === 'function') {
+      const target = $('#landing') && !$('#landing').hidden ? $('#landing') : $('#chat');
+      if (target) animateTabPanel(target, switchDir, 'y');
+    }
+  }
   renderSessions();
   if (typeof renderAttach === 'function') renderAttach();
   // 状态条用量初值改为非阻塞后台回写（带代次与存活校验，不拖慢首屏渲染也不串写）

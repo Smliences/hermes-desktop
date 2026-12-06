@@ -307,6 +307,15 @@
       if (f.type === 'image' || f.type === 'pdf') return { ok: false, error: '该类型不提供文本视图：' + f.label };
       return { ok: true, text: f.text, size: f.text.length, type: f.type, filePath: f.path, label: f.label };
     },
+    async previewListDir(input) {
+      return {
+        ok: true, dirPath: String(input || '/tmp/demo'), parentDir: '', label: 'demo',
+        entries: DEMO_PREVIEW_FILES.map((f) => ({
+          name: f.label, path: f.path, isDir: false, ext: f.ext, type: f.type, previewable: true, size: f.text.length,
+        })),
+        total: DEMO_PREVIEW_FILES.length, truncated: false,
+      };
+    },
     async previewPick() { return this.previewResolve('/tmp/demo/report.md'); },
     async previewWatch() { return { ok: true, watching: false }; },
     async previewUnwatch() { return { ok: true }; },

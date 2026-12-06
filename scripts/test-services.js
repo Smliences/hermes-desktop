@@ -3366,6 +3366,183 @@ async function run() {
     }
   });
 
+  section('28. 右侧栏预览深度回归（后端安全 + 渲染层动态 VM 行为）');
+  await t('hermes-preview：符号链接不可绕过白名单、畸形 URL 被拒、平衡括号 URL 保留', () => {
+    const pvSvc = svc('hermes-preview.js');
+    const pvDir = path.join(tmp, 'pv-deep');
+    fs.mkdirSync(pvDir, { recursive: true });
+    const envFile = path.join(pvDir, '.env');
+    fs.writeFileSync(envFile, 'SECRET=1');
+    const sneak = path.join(pvDir, 'sneaky.txt');
+    fs.symlinkSync(envFile, sneak);
+    assert.strictEqual(pvSvc.resolveLocal(sneak).ok, false, '指向 .env 的符号链接必须被拒绝');
+    assert.strictEqual(pvSvc.readText(sneak).ok, false, 'readText 不得通过符号链接读出 .env');
+    assert.strictEqual(pvSvc.resolveLocal('http://').ok, false, '畸形 http:// 必须被拒绝');
+    const wiki = 'https://en.wikipedia.org/wiki/Electron_(software_framework)';
+    const rw = pvSvc.resolveLocal(wiki);
+    assert.strictEqual(rw.ok, true);
+    assert.strictEqual(rw.url, wiki, '平衡括号 URL 不应被截断尾括号');
+    const wrapped = pvSvc.resolveLocal(`(${wiki})`);
+    assert.strictEqual(wrapped.ok, false, '未剥前导 ( 的串不是合法 URL');
+    // 目录支持：resolveLocal 返回 kind=dir，readText 拒绝目录，listDir 正确排序并拦截指向 .env 的符号链接
+    const subDir = path.join(pvDir, 'sub');
+    fs.mkdirSync(subDir, { recursive: true });
+    fs.writeFileSync(path.join(pvDir, 'readme.md'), '# hi');
+    const rd = pvSvc.resolveLocal(pvDir);
+    assert.strictEqual(rd.ok, true);
+    assert.strictEqual(rd.kind, 'dir');
+    assert.strictEqual(rd.type, 'dir');
+    assert.strictEqual(pvSvc.readText(pvDir).ok, false, 'readText 不得读取目录');
+    const ld = pvSvc.listDir(pvDir);
+    assert.strictEqual(ld.ok, true);
+    assert.strictEqual(ld.entries[0].isDir, true, '目录应排在文件前面');
+    assert.strictEqual(ld.entries[0].name, 'sub');
+    const mdItem = ld.entries.find((e) => e.name === 'readme.md');
+    assert.ok(mdItem && mdItem.previewable === true && mdItem.type === 'doc', '白名单文件应标记可预览');
+    const sneakItem = ld.entries.find((e) => e.name === 'sneaky.txt');
+    assert.ok(sneakItem && sneakItem.previewable === false, '指向 .env 的符号链接应标记不可预览');
+  });
+
+  await t('renderer/preview/preview.js：iframe 切离卸载 / #hash 刷新 / CSV BOM+多列 / 相对路径跟随 / Markdown #anchor / 图片错误 / 自动刷新状态', async () => {
+    const vm = require('vm');
+    const makeEl = (id, tag = 'div') => {
+      const attrs = new Map(), classes = new Set(), listeners = new Map();
+      return {
+        id, tagName: tag.toUpperCase(), hidden: false, disabled: false, checked: true,
+        value: '', textContent: '', innerHTML: '', src: '', alt: '', naturalWidth: 0, naturalHeight: 0,
+        dataset: {}, style: {},
+        classList: {
+          add: (c) => classes.add(c), remove: (c) => classes.delete(c),
+          toggle: (c, f) => { const on = f === undefined ? !classes.has(c) : !!f; if (on) classes.add(c); else classes.delete(c); return on; },
+          contains: (c) => classes.has(c),
+        },
+        setAttribute: (k, v) => attrs.set(k, String(v)),
+        getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+        removeAttribute: (k) => attrs.delete(k),
+        addEventListener: (ev, fn) => { if (!listeners.has(ev)) listeners.set(ev, []); listeners.get(ev).push(fn); },
+        dispatch: (ev, obj = {}) => { for (const fn of (listeners.get(ev) || [])) fn(obj); },
+        focus: () => {}, select: () => {}, closest: () => null, _listeners: listeners,
+      };
+    };
+    const ids = [
+      'rail', 'rail-tabs', 'rt-pv-dot', 'preview-pane', 'kanban-pane', 'rail-hint', 'btn-rail-toggle', 'btn-rail-close',
+      'pv-state', 'pv-frame', 'pv-image', 'pv-img', 'pv-doc', 'pv-table', 'pv-raw', 'pv-empty', 'pv-recent', 'pv-drop',
+      'pv-views', 'pv-view-btns', 'pv-kind', 'pv-copy', 'pv-img-zoom', 'pv-path', 'pv-auto', 'pv-open', 'pv-back',
+      'pv-fwd', 'pv-clear', 'pv-reload', 'pv-external', 'rkb-refresh', 'rkb-new', 'rkb-expand', 'rkb-board',
+      'rkb-summary', 'rkb-groups', 'rkb-scroll', 'kanban-page',
+    ];
+    const els = Object.fromEntries(ids.map((id) => [id, makeEl(id)]));
+    els.rail.hidden = false;
+    els['kanban-page'].hidden = true;
+    const rtP = makeEl('rt-p', 'button'); rtP.dataset.rail = 'preview';
+    const rtK = makeEl('rt-k', 'button'); rtK.dataset.rail = 'kanban';
+    const store = new Map();
+    let onChanged = null;
+    const files = {
+      '/tmp/a.html': { ok: true, kind: 'file', type: 'web', ext: '.html', filePath: '/tmp/a.html', baseDir: '/tmp', url: 'file:///tmp/a.html', label: 'a.html', text: '<h1>Hi</h1>' },
+      '/tmp/b.md':   { ok: true, kind: 'file', type: 'doc', ext: '.md', filePath: '/tmp/b.md', baseDir: '/tmp', url: 'file:///tmp/b.md', label: 'b.md', text: '# Hi' },
+      '/tmp/c.csv':  { ok: true, kind: 'file', type: 'table', ext: '.csv', filePath: '/tmp/c.csv', baseDir: '/tmp', url: 'file:///tmp/c.csv', label: 'c.csv', text: '\uFEFFcol1,col2\n1,2,EXTRA_COL\n' },
+      '/tmp/rel.md': { ok: true, kind: 'file', type: 'doc', ext: '.md', filePath: '/tmp/rel.md', baseDir: '/tmp', url: 'file:///tmp/rel.md', label: 'rel.md', text: 'Rel' },
+    };
+    const api = {
+      previewResolve: async (input, baseDir) => {
+        const key = path.isAbsolute(input) ? input : path.join(baseDir || '/tmp', input);
+        return files[key] ? { ...files[key] } : { ok: false, error: '文件不存在：' + key };
+      },
+      previewRead: async (input) => (files[input] ? { ok: true, text: files[input].text || '' } : { ok: false, error: '读取失败' }),
+      previewWatch: async () => ({ ok: true }),
+      previewUnwatch: async () => ({ ok: true }),
+      previewOpenExternal: async () => ({ ok: true }),
+      previewPick: async () => ({ ok: false, canceled: true }),
+      onPreviewChanged: (cb) => { onChanged = cb; },
+    };
+    const ctx = {
+      console, setTimeout, clearTimeout, Date, URL, Array, Object, String, Number, Math, JSON, RegExp, Promise, Map, Set,
+      RAIL_TAB_KEY: 'rail-tab', hasNative: true, api,
+      localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) },
+      KB: { error: null, filters: { board: '' }, status: '' },
+      $: (sel) => (sel.startsWith('#') ? els[sel.slice(1)] || null : null),
+      document: { body: makeEl('body'), activeElement: null, querySelectorAll: (s) => (s === '#rail-tabs .rt' ? [rtP, rtK] : []) },
+      esc: (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+      activeTab: () => ({ cwd: '/tmp' }),
+      renderMarkdown: (s) => `<md>${s}</md>`,
+      mdCodeBlock: (l, s) => `<code lang="${l}">${s}</code>`,
+      copyText: async () => {}, toast: () => {},
+      renderRailKanban: () => {}, kanbanLoad: () => {}, kanbanStartPolling: () => {}, kanbanStopPolling: () => {},
+      showKanban: () => {}, openKanbanTask: () => {}, kbModalOpen: () => {},
+    };
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'renderer/preview/preview.js'), 'utf8'), ctx);
+    const getPv = () => vm.runInContext('pv', ctx);
+
+    // 1. iframe teardown on switching to source
+    await ctx.loadPreviewInput('/tmp/a.html');
+    await new Promise((r) => setTimeout(r, 35));
+    assert.strictEqual(els['pv-frame'].src, 'file:///tmp/a.html');
+    ctx.setPvView('source');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.strictEqual(els['pv-frame'].src, 'about:blank', '切离 iframe 必须卸载 about:blank');
+
+    // 2. reload URL with #hash puts cache-buster before #hash
+    await ctx.loadPreviewInput('https://example.com/docs#sec1');
+    await new Promise((r) => setTimeout(r, 35));
+    await ctx.reloadPreview();
+    await new Promise((r) => setTimeout(r, 35));
+    assert.ok(/\?_hermes=\d+#sec1$/.test(els['pv-frame'].src), '缓存参数应在 #hash 之前：' + els['pv-frame'].src);
+
+    // 3. malformed http:// rejected
+    await ctx.loadPreviewInput('http://');
+    assert.notStrictEqual(getPv().url, 'http://', '畸形 URL 不得写入预览态');
+
+    // 4. CSV strips UTF-8 BOM and keeps extra columns
+    await ctx.loadPreviewInput('/tmp/c.csv');
+    assert.ok(!els['pv-table'].innerHTML.includes('\uFEFF'), 'CSV 应剥离 UTF-8 BOM');
+    assert.ok(els['pv-table'].innerHTML.includes('EXTRA_COL'), 'CSV 不应丢弃超出表头的数据列');
+
+    // 5. #pv-img error listener exists
+    assert.ok((els['pv-img']._listeners.get('error') || []).length > 0, '#pv-img 应监听 error');
+
+    // 6. maybeAutoPreview follows relative write_file path
+    await ctx.loadPreviewInput('/tmp/a.html');
+    await ctx.maybeAutoPreview({ name: 'write_file', input: { file_path: 'rel.md', content: 'x' }, output: 'ok', isError: false });
+    assert.strictEqual(getPv().filePath, '/tmp/rel.md', '相对路径 write_file 应触发自动跟随');
+
+    // 7. Markdown relative link with #anchor strips #anchor
+    await ctx.loadPreviewInput('/tmp/b.md');
+    els['pv-doc'].dispatch('click', {
+      target: { closest: () => ({ getAttribute: (k) => (k === 'href' ? 'rel.md#sec' : null) }) },
+      preventDefault: () => {},
+    });
+    await new Promise((r) => setTimeout(r, 25));
+    assert.strictEqual(getPv().filePath, '/tmp/rel.md', 'Markdown 相对链接应剥离 #anchor');
+
+    // 8. onPreviewChanged awaits reloadPreview and sets 已自动刷新
+    onChanged({ filePath: '/tmp/rel.md' });
+    await new Promise((r) => setTimeout(r, 240));
+    assert.strictEqual(els['pv-state'].textContent, '已自动刷新', '自动刷新状态不应被覆写');
+
+    // 9. 裸域名与 localhost 自动补全协议，且不误伤 rel.md 相对文件
+    await ctx.loadPreviewInput('github.com/Smliences/hermes-desktop');
+    assert.strictEqual(getPv().url, 'https://github.com/Smliences/hermes-desktop', '裸域名应自动补 https://');
+    await ctx.loadPreviewInput('localhost:3000/demo');
+    assert.strictEqual(getPv().url, 'http://localhost:3000/demo', 'localhost 应自动补 http://');
+    await ctx.loadPreviewInput('rel.md');
+    assert.strictEqual(getPv().filePath, '/tmp/rel.md', 'rel.md 不应被误判为域名');
+
+    // 10. 多页签切换与关闭保持各自状态独立
+    await ctx.addPvTab('github.com');
+    const tabsRef = vm.runInContext('pvTabs', ctx);
+    assert.ok(tabsRef.length >= 2, 'addPvTab 应新增页签');
+    const urlTabId = tabsRef[tabsRef.length - 1].id;
+    const prevTabId = tabsRef[tabsRef.length - 2].id;
+    await ctx.selectPvTab(prevTabId);
+    assert.strictEqual(getPv().filePath, '/tmp/rel.md', '切回旧页签应恢复 /tmp/rel.md');
+    await ctx.selectPvTab(urlTabId);
+    assert.strictEqual(getPv().url, 'https://github.com/', '切回网址页签应恢复 https://github.com/');
+    await ctx.closePvTab(urlTabId);
+    assert.strictEqual(getPv().filePath, '/tmp/rel.md', '关闭当前页签应自动回落邻近页签');
+  });
+
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
 
   console.log('\n' + '─'.repeat(56));

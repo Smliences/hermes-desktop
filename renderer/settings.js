@@ -242,7 +242,15 @@ function renderSettingsNav() {
     b.setAttribute('aria-selected', c.id === settingsCat ? 'true' : 'false');
     const icoHtml = SET_CAT_ICONS[c.id] || esc(c.ico);
     b.innerHTML = `<span class="set-nav-ico" aria-hidden="true">${icoHtml}</span>${esc(c.label)}`;
-    b.onclick = () => { settingsCat = c.id; renderSettingsNav(); renderSettingsPanel(); };
+    b.onclick = () => {
+      const prevIdx = SETTINGS_CATEGORIES.findIndex((x) => x.id === settingsCat);
+      const nextIdx = SETTINGS_CATEGORIES.findIndex((x) => x.id === c.id);
+      const dir = prevIdx >= 0 && nextIdx >= 0 && prevIdx !== nextIdx ? (nextIdx > prevIdx ? 1 : -1) : 0;
+      settingsCat = c.id;
+      renderSettingsNav();
+      renderSettingsPanel();
+      if (dir && typeof animateTabPanel === 'function') animateTabPanel($('#set-panel'), dir, 'y');
+    };
     nav.appendChild(b);
   });
   if (!nav._keyBound) {

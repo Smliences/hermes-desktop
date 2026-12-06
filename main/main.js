@@ -212,7 +212,7 @@ function boot() {
       trafficLightPosition: process.platform === 'darwin' ? { x: 16, y: 13 } : undefined,
       webPreferences: {
         preload: path.join(__dirname, '..', 'preload', 'preload.js'),
-        contextIsolation: true, nodeIntegration: false, sandbox: true,
+        contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: true,
       },
     });
     if (ws.maximized) mainWindow.maximize();
@@ -238,6 +238,18 @@ function boot() {
     });
     mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
     if (isDev) mainWindow.webContents.openDevTools({ mode: 'detach' });
+    mainWindow.webContents.on('will-attach-webview', (event, webPreferences, params) => {
+      // 预览 <webview> 强制隔离：无 preload、无 Node、强沙箱，仅放行 http(s) 或 about:blank
+      delete webPreferences.preload;
+      delete webPreferences.preloadURL;
+      webPreferences.nodeIntegration = false;
+      webPreferences.contextIsolation = true;
+      webPreferences.sandbox = true;
+      const src = String((params && params.src) || '');
+      if (src && src !== 'about:blank' && !/^https?:\/\//i.test(src)) {
+        event.preventDefault();
+      }
+    });
     mainWindow.webContents.setWindowOpenHandler(({ url }) => {
       // GHSA-9f4c-93c8-jc8g (CVE-2026-70608): 绝不在 windowOpenHandler 里拉起外部浏览器，
       // 防止沙箱 iframe / 不可信页面无手势强制触发系统浏览器导航。
@@ -256,6 +268,17 @@ function boot() {
     mainWindow.on('closed', () => { mainWindow = null; });
     return mainWindow;
   }
+
+  // 预览 <webview> 内点击 target="_blank" 链接：留在当前 webview 内跳转，绝不弹出新的 Electron 窗口
+  app.on('web-contents-created', (_event, contents) => {
+    if (!contents || contents.getType() !== 'webview') return;
+    contents.setWindowOpenHandler(({ url }) => {
+      if (/^https?:\/\//i.test(String(url || ''))) {
+        try { contents.loadURL(url); } catch {}
+      }
+      return { action: 'deny' };
+    });
+  });
 
   turnOps = registerIpcHandlers({
     app, log, chat, kanban, warmTimers,

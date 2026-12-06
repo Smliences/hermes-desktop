@@ -281,11 +281,17 @@ function setupKanban() {
   if (statusbar) statusbar.addEventListener('click', (e) => {
     const chip = e.target.closest && e.target.closest('[data-kb-status]');
     if (!chip) return;
+    const chips = Array.from(statusbar.querySelectorAll('.kb-status-chip'));
+    const prevIdx = chips.findIndex((c) => c.classList.contains('on'));
     const v = chip.getAttribute('data-kb-status') || '';
     KB.status = KB.status === v ? '' : v;
+    const nextIdx = chips.findIndex((c) => (c.getAttribute('data-kb-status') || '') === KB.status);
+    const dir = prevIdx >= 0 && nextIdx >= 0 && prevIdx !== nextIdx ? (nextIdx > prevIdx ? 1 : -1) : 0;
     kbSavePrefs();
     renderKanbanStatusbar();
     renderKanbanBody();
+    const kbStage = $('#kb-columns') && !$('#kb-columns').hidden ? $('#kb-columns') : $('#kb-groups');
+    if (dir && kbStage && typeof animateTabPanel === 'function') animateTabPanel(kbStage, dir);
   });
 
   let qTimer = null;
@@ -390,9 +396,13 @@ function setupKanban() {
       if (feedTab) {
         const nextTab = feedTab.getAttribute('data-kb-feed-tab') || 'comments';
         if (KB.feedTab !== nextTab) {
+          const order = ['comments', 'activity', 'runs', 'log'];
+          const dir = order.indexOf(nextTab) > order.indexOf(KB.feedTab) ? 1 : -1;
           if (KB.feedTab === 'log') kbStopLogTail();
           KB.feedTab = nextTab;
           if (KB.detail) renderKanbanDetail(KB.detail);
+          const feedBody = body.querySelector('.kbd-list, .kbd-log, .kbd-empty-inline');
+          if (feedBody && typeof animateTabPanel === 'function') animateTabPanel(feedBody, dir);
         }
         return;
       }

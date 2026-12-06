@@ -35,7 +35,8 @@
   border-radius: 12px;
   background: var(--glass-card-bg);
   box-shadow: var(--glass-card-shadow);
-  backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(var(--lg-blur, 14px)) saturate(var(--lg-sat, 160%));
+  -webkit-backdrop-filter: blur(var(--lg-blur, 14px)) saturate(var(--lg-sat, 160%));
   overflow: hidden;
   min-height: 0;
 }
@@ -260,7 +261,7 @@
   line-height: 1.6;
 }
 
-/* ── 中间主对话舞台 ── */
+/* ── 中间主对话舞台（12px 圆角玻璃浮层，与左侧房间栏和右侧抽屉同语言） ── */
 .grp-stage {
   flex: 1;
   min-width: 0;
@@ -268,7 +269,10 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  background: var(--canvas);
+  border: 1px solid var(--glass-card-border);
+  border-radius: 12px;
+  background: var(--glass-card-bg);
+  box-shadow: var(--glass-card-shadow);
   position: relative;
 }
 
@@ -405,7 +409,7 @@
 .grp-actions-bar {
   padding: 10px 18px;
   border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--yellow) 6%, var(--canvas));
+  background: color-mix(in srgb, var(--accent) 5%, var(--canvas));
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -418,12 +422,14 @@
   gap: 12px;
   padding: 9px 12px;
   border-radius: var(--r-md);
-  border: 1px solid var(--line-2);
-  background: var(--canvas);
+  border: 1px solid var(--glass-card-border);
+  background: var(--glass-card-bg);
+  box-shadow: var(--glass-card-shadow);
 }
 
 .grp-action-card.is-approval {
-  border-color: color-mix(in srgb, var(--yellow) 45%, var(--line));
+  border-color: color-mix(in srgb, var(--accent) 36%, var(--glass-card-border));
+  border-left: 3px solid var(--accent);
 }
 
 .grp-action-body {
@@ -888,7 +894,8 @@
   border-radius: 12px;
   background: var(--glass-card-bg);
   box-shadow: var(--glass-card-shadow);
-  backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(var(--lg-blur, 14px)) saturate(var(--lg-sat, 160%));
+  -webkit-backdrop-filter: blur(var(--lg-blur, 14px)) saturate(var(--lg-sat, 160%));
   overflow: hidden;
   display: flex;
   flex-direction: column;

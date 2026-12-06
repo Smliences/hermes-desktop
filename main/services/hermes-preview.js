@@ -41,18 +41,48 @@ let watchedDir = '';
 let notify = null;
 let debounce = null;
 
+/** 剥离路径/URL 外层多余尾部标点，但保留成对平衡的 `)`（例如 Wikipedia URL 或 `report (1).md`） */
+function stripTrailingPunct(s) {
+  let out = String(s || '').trim();
+  while (out.length) {
+    const last = out[out.length - 1];
+    if (last === ',' || last === ';') {
+      out = out.slice(0, -1).trim();
+      continue;
+    }
+    if (last === ')') {
+      const opens = (out.match(/\(/g) || []).length;
+      const closes = (out.match(/\)/g) || []).length;
+      if (closes > opens) {
+        out = out.slice(0, -1).trim();
+        continue;
+      }
+    }
+    break;
+  }
+  return out;
+}
+
 /** 把用户输入（绝对路径 / ~/ 相对 / file:// / 引号包裹）解析成本机绝对路径 */
 function resolveLocal(input, baseDir) {
   let raw = String(input == null ? '' : input).trim();
   if (!raw) return { ok: false, error: '路径为空' };
-  // 先剥尾部标点，再剥引号，再剥一次：tool 输出常见 `"/path/a.html",`
+  // 先剥尾部多余标点，再剥引号，再剥一次：tool 输出常见 `"/path/a.html",`
   // 这类「引号外还有逗号」的包裹，只做一遍会留下引号导致 statSync 失败。
-  raw = raw.replace(/[),;]+$/, '').trim();
+  raw = stripTrailingPunct(raw);
   raw = raw.replace(/^["'`]+|["'`]+$/g, '').trim();
-  raw = raw.replace(/[),;]+$/, '').trim();
-  if (/^https?:\/\//i.test(raw)) return { ok: true, url: raw, kind: 'url', type: 'url', label: raw };
+  raw = stripTrailingPunct(raw);
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const u = new URL(raw);
+      if (!u.hostname) return { ok: false, error: '网页地址格式无效' };
+      return { ok: true, url: u.href, kind: 'url', type: 'url', label: raw };
+    } catch {
+      return { ok: false, error: '网页地址格式无效' };
+    }
+  }
   if (raw.startsWith('file://')) {
-    try { raw = fileURLToPath(raw.split('#')[0]); }
+    try { raw = fileURLToPath(raw.split('#')[0].split('?')[0]); }
     catch { return { ok: false, error: 'file:// 地址无法解析' }; }
   }
   if (raw === '~' || raw.startsWith('~/') || raw.startsWith('~\\')) {
@@ -62,10 +92,25 @@ function resolveLocal(input, baseDir) {
   let st;
   try { st = fs.statSync(abs); }
   catch { return { ok: false, error: '文件不存在：' + abs }; }
-  if (!st.isFile()) return { ok: false, error: '不是文件：' + abs };
+  if (st.isDirectory()) {
+    const parent = path.dirname(abs);
+    return {
+      ok: true, kind: 'dir', type: 'dir', ext: '',
+      filePath: abs, baseDir: abs, parentDir: parent !== abs ? parent : '',
+      url: pathToFileURL(abs).href, label: path.basename(abs) || abs,
+    };
+  }
+  if (!st.isFile()) return { ok: false, error: '不是文件或目录：' + abs };
   const ext = path.extname(abs).toLowerCase();
   if (!EXTS.has(ext)) {
     return { ok: false, error: '不支持预览该类型：' + path.basename(abs) };
+  }
+  // 校验符号链接真实目标扩展名，防止 sneaky.txt -> .env 绕过白名单读取敏感文件
+  let realPath = abs;
+  try { realPath = fs.realpathSync(abs); } catch {}
+  const realExt = path.extname(realPath).toLowerCase();
+  if (!EXTS.has(realExt)) {
+    return { ok: false, error: '不支持预览链接指向的文件类型：' + path.basename(realPath) };
   }
   return {
     ok: true, kind: 'file', type: TYPE_BY_EXT[ext], ext,
@@ -95,20 +140,87 @@ function readText(input, baseDir) {
   return { ok: true, text, size: st.size, type: r.type, filePath: r.filePath, label: r.label };
 }
 
-/** 监听文件所在目录；写入保存（含编辑器原子替换）后去抖通知渲染层 */
+/** 读取目录条目供右侧栏目录浏览（按目录优先、名称排序，不读文件内容，最多 500 项） */
+function listDir(input, baseDir) {
+  const r = resolveLocal(input, baseDir);
+  if (!r.ok) return r;
+  if (r.kind !== 'dir') return { ok: false, error: '不是目录：' + r.label };
+  let dirents;
+  try { dirents = fs.readdirSync(r.filePath, { withFileTypes: true }); }
+  catch (err) { return { ok: false, error: '无法读取目录：' + String((err && err.message) || err) }; }
+  const MAX_ENTRIES = 500;
+  const items = [];
+  for (const d of dirents) {
+    const name = d.name;
+    if (!name || name === '.' || name === '..') continue;
+    const full = path.join(r.filePath, name);
+    let isDir = d.isDirectory();
+    let isFile = d.isFile();
+    let size = 0;
+    if (d.isSymbolicLink() || (!isDir && !isFile)) {
+      try {
+        const st = fs.statSync(full);
+        isDir = st.isDirectory();
+        isFile = st.isFile();
+        size = isFile ? st.size : 0;
+      } catch {
+        continue;
+      }
+    } else if (isFile) {
+      try { size = fs.statSync(full).size; } catch {}
+    }
+    if (!isDir && !isFile) continue;
+    let ext = '';
+    let type = '';
+    let previewable = false;
+    if (isFile) {
+      ext = path.extname(name).toLowerCase();
+      if (EXTS.has(ext)) {
+        let realPath = full;
+        try { realPath = fs.realpathSync(full); } catch {}
+        const realExt = path.extname(realPath).toLowerCase();
+        if (EXTS.has(realExt)) {
+          previewable = true;
+          type = TYPE_BY_EXT[ext] || '';
+        }
+      }
+    }
+    items.push({ name, path: full, isDir, ext, type, previewable, size });
+  }
+  items.sort((a, b) => {
+    if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
+    return a.name.localeCompare(b.name, 'zh-CN', { numeric: true, sensitivity: 'base' });
+  });
+  const total = items.length;
+  const truncated = total > MAX_ENTRIES;
+  return {
+    ok: true,
+    dirPath: r.filePath,
+    parentDir: r.parentDir || '',
+    label: r.label,
+    entries: truncated ? items.slice(0, MAX_ENTRIES) : items,
+    total,
+    truncated,
+  };
+}
+
+/** 监听文件所在目录或目标目录；写入保存（含编辑器原子替换）后去抖通知渲染层 */
 function watch(filePath, cb) {
   unwatch();
   if (!filePath || typeof cb !== 'function') return { ok: false, error: '参数无效' };
   let st;
-  try { st = fs.statSync(filePath); } catch { return { ok: false, error: '文件不存在' }; }
-  if (!st.isFile()) return { ok: false, error: '不是文件' };
+  try { st = fs.statSync(filePath); } catch { return { ok: false, error: '路径不存在' }; }
+  const isDir = st.isDirectory();
+  if (!isDir && !st.isFile()) return { ok: false, error: '不是文件或目录' };
   watchedFile = filePath;
-  watchedDir = path.dirname(filePath);
+  watchedDir = isDir ? filePath : path.dirname(filePath);
   notify = cb;
   try {
     watcher = fs.watch(watchedDir, { persistent: false }, (_event, filename) => {
-      const name = filename ? String(filename) : path.basename(watchedFile);
-      if (path.join(watchedDir, name) !== watchedFile) return;
+      if (!isDir) {
+        const name = filename ? String(filename) : path.basename(watchedFile);
+        if (path.join(watchedDir, name) !== watchedFile) return;
+      }
       clearTimeout(debounce);
       debounce = setTimeout(() => {
         // 原子写（tmp + rename）后目标文件可能短暂消失，存在才通知
@@ -132,6 +244,6 @@ function unwatch() {
 }
 
 module.exports = {
-  resolveLocal, readText, watch, unwatch,
+  resolveLocal, readText, listDir, watch, unwatch,
   EXTS, TYPE_BY_EXT, TEXT_TYPES, MAX_TEXT_BYTES,
 };

@@ -68,9 +68,12 @@ function renderChat() {
     ).join('');
     bar.onclick = (e) => {
       const b = e.target.closest && e.target.closest('[data-tf]');
-      if (!b) return;
+      if (!b || b.dataset.tf === traceFilter) return;
+      const order = ['all', 'tool', 'error', 'approval'];
+      const dir = order.indexOf(b.dataset.tf) >= order.indexOf(traceFilter) ? 1 : -1;
       traceFilter = b.dataset.tf;
       renderChat();
+      if (typeof animateTabPanel === 'function') animateTabPanel($('#chat'), dir);
     };
     chat.appendChild(bar);
   }
@@ -441,6 +444,51 @@ function renderItem(item, header = false, sub = false) {
     row.onkeydown = (e) => {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
     };
+    const jsonBlocks = [];
+    body.querySelectorAll('.detail-content, .stdout-content .content').forEach((pre) => {
+      const raw = String(pre.textContent || '');
+      const trimmed = raw.trim();
+      if (!trimmed || (trimmed[0] !== '{' && trimmed[0] !== '[')) return;
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (parsed && typeof parsed === 'object') {
+          const pretty = JSON.stringify(parsed, null, 2);
+          const compact = JSON.stringify(parsed);
+          jsonBlocks.push({ pre, raw, pretty, compact, wasPretty: trimmed === pretty });
+        }
+      } catch {}
+    });
+    if (jsonBlocks.length) {
+      const head = body.querySelector('.tool-detail-head');
+      const stateBadge = head && head.querySelector('.tdh-state');
+      if (head) {
+        let isPretty = typeof item.jsonFormatted === 'boolean'
+          ? item.jsonFormatted
+          : jsonBlocks.every((b) => b.wasPretty);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tdh-pv-btn tdh-json-btn';
+        const syncJsonView = (apply) => {
+          btn.classList.toggle('is-on', isPretty);
+          btn.textContent = isPretty ? '压缩 JSON' : '格式化 JSON';
+          btn.title = isPretty ? '切换为紧凑 / 原始 JSON' : '格式化展开 JSON 数据';
+          btn.setAttribute('aria-pressed', String(isPretty));
+          if (!apply) return;
+          for (const b of jsonBlocks) {
+            b.pre.textContent = isPretty ? b.pretty : (b.wasPretty ? b.compact : b.raw);
+          }
+        };
+        syncJsonView(typeof item.jsonFormatted === 'boolean');
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          isPretty = !isPretty;
+          item.jsonFormatted = isPretty;
+          syncJsonView(true);
+        };
+        if (stateBadge) head.insertBefore(btn, stateBadge);
+        else head.appendChild(btn);
+      }
+    }
   } else if (item.kind === 'error') {
     el.className = 'msg msg-error';
     el.innerHTML = item.failure
