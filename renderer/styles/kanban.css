@@ -338,7 +338,8 @@ body.kb-dragging * { cursor: grabbing !important; }
   background: var(--glass-card-bg); color: var(--text); font: 400 12px/1.5 var(--sans);
   overflow: hidden;
   box-shadow: var(--glass-card-shadow);
-  backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(var(--lg-blur, 14px)) saturate(var(--lg-sat, 160%));
+  -webkit-backdrop-filter: blur(var(--lg-blur, 14px)) saturate(var(--lg-sat, 160%));
   transition: transform .22s cubic-bezier(.16, 1, .3, 1), border-color .18s ease, box-shadow .22s ease, background .18s ease;
 }
 .kb-card:hover {
@@ -353,15 +354,15 @@ body.kb-dragging * { cursor: grabbing !important; }
   border-color: var(--blue);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 22%, transparent);
 }
-/* 运行中的卡片：顶部 2.5px 进度条 + 轻绿描边，跟「待办」的黄色区分开 */
+/* 运行中的卡片：顶部 2.5px 进度条 + 轻绿描边，保留玻璃卡面质感 */
 .kb-card:has(.kb-run) {
   padding-top: 13px;
-  border-color: color-mix(in srgb, var(--green) 36%, var(--line));
-  background: color-mix(in srgb, var(--green) 3%, var(--canvas));
+  border-color: color-mix(in srgb, var(--green) 38%, var(--glass-card-border));
+  box-shadow: var(--glass-card-shadow), inset 0 0 0 1px color-mix(in srgb, var(--green) 14%, transparent);
 }
 .kb-card:has(.kb-run.is-hot) {
-  border-color: color-mix(in srgb, var(--red) 42%, var(--line));
-  background: color-mix(in srgb, var(--red) 4%, var(--canvas));
+  border-color: color-mix(in srgb, var(--red) 44%, var(--glass-card-border));
+  box-shadow: var(--glass-card-shadow), inset 0 0 0 1px color-mix(in srgb, var(--red) 16%, transparent);
 }
 /* 优先级 P 编号胶囊：P0/P1 红 · P2 陶土橙 · P3 赭黄（P4 不渲染） */
 .kb-pri {
@@ -482,8 +483,9 @@ body.kb-dragging * { cursor: grabbing !important; }
   --kb-dot: var(--n-400);
   position: relative;
   flex: 1 1 0; min-width: 160px; max-width: 460px; display: flex; flex-direction: column; min-height: 0;
-  background: color-mix(in srgb, var(--fill-2) 55%, var(--canvas));
-  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); border-radius: var(--r-lg);
+  background: var(--glass-well-bg);
+  border: 1px solid var(--glass-card-border); border-radius: var(--r-lg);
+  box-shadow: var(--glass-well-shadow);
 }
 .kb-col[data-dot="yellow"] { --kb-dot: var(--yellow); }
 .kb-col[data-dot="accent"] { --kb-dot: var(--accent); }
@@ -631,7 +633,8 @@ body.kb-dragging .kb-col.is-empty.over .kb-col-empty {
 .kb-empty-state {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
   min-height: 190px; padding: 26px; text-align: center;
-  border: 1px dashed var(--line-2); border-radius: var(--r-lg); background: var(--fill-2);
+  border: 1px dashed var(--glass-card-border); border-radius: var(--r-lg);
+  background: var(--glass-card-bg); box-shadow: var(--glass-card-shadow);
 }
 .kb-empty-state h2 { margin: 0; color: var(--text); font: 500 16px/1.4 var(--serif); }
 .kb-empty-state p { margin: 0; max-width: 440px; color: var(--caption); font: 400 11.5px/1.7 var(--sans); }
@@ -647,7 +650,7 @@ body.kb-dragging .kb-col.is-empty.over .kb-col-empty {
   width: min(940px, calc(100% - 32px)); max-width: 96%;
   height: min(86vh, 800px); max-height: calc(100% - 28px);
   display: flex; flex-direction: column;
-  background: var(--canvas); border: 1px solid var(--line-2); border-radius: var(--r-lg);
+  background: var(--glass-card-bg); border: 1px solid var(--glass-card-border); border-radius: var(--r-lg);
   box-shadow: 0 22px 54px color-mix(in srgb, var(--n-1000) 24%, transparent);
   animation: kb-drawer-in .16s cubic-bezier(.16, 1, .3, 1);
 }
@@ -937,7 +940,7 @@ body.kb-dragging .kb-col.is-empty.over .kb-col-empty {
 .kb-dispatch {
   position: absolute; top: 0; right: 0; bottom: 0; z-index: 15;
   width: min(500px, 94%); display: flex; flex-direction: column;
-  border-left: 1px solid var(--line-2); background: var(--canvas);
+  border-left: 1px solid var(--glass-card-border); background: var(--glass-card-bg);
   box-shadow: -8px 0 28px color-mix(in srgb, var(--n-1000) 12%, transparent);
   animation: kb-drawer-in .16s cubic-bezier(.16, 1, .3, 1);
 }
@@ -970,7 +973,7 @@ body.kb-dragging .kb-col.is-empty.over .kb-col-empty {
 .kb-dp-cols {
   display: flex; flex-direction: column; gap: 10px;
 }
-.kb-dp-col { min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--fill-2); }
+.kb-dp-col { min-width: 0; padding: 10px 12px; border: 1px solid var(--glass-card-border); border-radius: var(--r-md); background: var(--glass-card-bg); box-shadow: var(--glass-card-shadow); }
 .kb-dp-col h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; color: var(--text-2); font: 500 11.5px/1.3 var(--sans); }
 .kb-dp-tag { padding: 2px 7px; border-radius: 99px; background: var(--fill-3); color: var(--caption); font: 500 10px/1.4 var(--sans); }
 .kb-dp-tag.real { background: var(--blue-soft); color: var(--blue); }
@@ -1144,7 +1147,8 @@ body.kb-dragging .kb-col.is-empty.over .kb-col-empty {
 
 .kbd-callout {
   display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px;
-  border: 1px solid var(--line-2); border-radius: var(--r-md); background: var(--fill-2);
+  border: 1px solid var(--glass-card-border); border-radius: var(--r-md);
+  background: var(--glass-card-bg); box-shadow: var(--glass-card-shadow);
 }
 .kbd-callout.tone-warn {
   border-color: color-mix(in srgb, var(--yellow) 45%, var(--line-2));
@@ -1186,8 +1190,9 @@ body.kb-dragging .kb-col.is-empty.over .kb-col-empty {
 .kbd-sec { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .kbd-sec-head { color: var(--caption); font: 600 11px/1.3 var(--sans); letter-spacing: .04em; text-transform: uppercase; }
 .kbd-desc-box, .kbd-result-box {
-  padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md);
-  background: var(--canvas); color: var(--text); font: 400 12.5px/1.65 var(--sans); overflow-wrap: anywhere;
+  padding: 10px 12px; border: 1px solid var(--glass-card-border); border-radius: var(--r-md);
+  background: var(--glass-card-bg); box-shadow: var(--glass-card-shadow);
+  color: var(--text); font: 400 12.5px/1.65 var(--sans); overflow-wrap: anywhere;
 }
 .kbd-desc-empty { cursor: pointer; padding: 10px 12px; border: 1px dashed var(--line); border-radius: var(--r-md); }
 .kbd-desc-empty:hover { border-color: var(--accent); color: var(--text-2); }
@@ -1205,7 +1210,7 @@ body.kb-dragging .kb-col.is-empty.over .kb-col-empty {
 .kbd-empty-inline { color: var(--caption); font: 400 11.5px/1.6 var(--sans); }
 
 .kbd-kids { display: flex; flex-direction: column; gap: 6px; }
-.kbd-kid-row { padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--fill-2); }
+.kbd-kid-row { padding: 7px 10px; border: 1px solid var(--glass-card-border); border-radius: var(--r-sm); background: var(--glass-card-bg); box-shadow: var(--glass-card-shadow); }
 .kbd-kid-btn {
   display: flex; align-items: center; gap: 7px; width: 100%; padding: 0; border: 0;
   background: transparent; color: var(--text); font: 500 12px/1.4 var(--sans); text-align: left; cursor: pointer;
@@ -1234,7 +1239,7 @@ body.kb-dragging .kb-col.is-empty.over .kb-col-empty {
 }
 
 .kbd-cmt-list { display: flex; flex-direction: column; gap: 9px; }
-.kbd-cmt { padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--fill-2); }
+.kbd-cmt { padding: 9px 11px; border: 1px solid var(--glass-card-border); border-radius: var(--r-md); background: var(--glass-card-bg); box-shadow: var(--glass-card-shadow); }
 .kbd-cmt-head { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; }
 .kbd-cmt-author { color: var(--text); font: 500 11.5px/1.2 var(--sans); }
 .kbd-cmt-time { margin-left: auto; color: var(--caption); font: 400 10.5px/1.2 var(--mono); }
@@ -1253,7 +1258,7 @@ body.kb-dragging .kb-col.is-empty.over .kb-col-empty {
 .kbd-ev-time { color: var(--caption); font: 400 10.5px/1.4 var(--mono); flex: 0 0 auto; }
 
 .kbd-runs-list { display: flex; flex-direction: column; gap: 7px; }
-.kbd-run-card { padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--fill-2); }
+.kbd-run-card { padding: 8px 10px; border: 1px solid var(--glass-card-border); border-radius: var(--r-md); background: var(--glass-card-bg); box-shadow: var(--glass-card-shadow); }
 .kbd-run-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 .kbd-run-id { color: var(--caption); font: 500 11px/1.2 var(--mono); }
 .kbd-run-st {

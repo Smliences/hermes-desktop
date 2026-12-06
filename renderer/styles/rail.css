@@ -494,7 +494,6 @@ button.pv-dir-item:focus-visible { outline: 1.5px solid var(--glass-focus-border
 }
 /* 子项一律不收缩：被压扁的多行文本会从 line-clamp 漏出半行 */
 .rkb-card > * { flex-shrink: 0; }
-.rkb-card:hover { background: var(--fill-3); border-color: var(--line-2); }
 .rkb-card:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: -2px; }
 /* 运行中的卡给一点点绿边：格子铺开后只看底边进度条不够，扫视时要先认出它在跑 */
 .rkb-card.is-running { border-color: color-mix(in srgb, var(--green) 30%, var(--line)); }

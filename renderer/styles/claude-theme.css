@@ -410,18 +410,20 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
 .gw-live.on { background: var(--green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 18%, transparent); }
 .gw-stat, .gw-card, .gw-prof-card, .gw-empty, .gw-grid > * { border-color: var(--glass-card-border); }
 .gw-stat b { font-family: var(--serif); font-weight: 600; }
-.gw-card, .cat-card, .mk-card, .pf-card, .set-card, .set-provider {
+.gw-stat, .gw-card, .gw-prof-card, .cat-card, .mk-card, .mk-confirm, .mk-empty,
+.pf-card, .set-card, .set-provider, .kbm-card {
   background: var(--glass-card-bg); border-color: var(--glass-card-border);
   box-shadow: var(--glass-card-shadow);
   transition: border-color .18s ease, transform .2s cubic-bezier(.16, 1, .3, 1), box-shadow .2s ease, background .18s ease;
 }
-.gw-card:hover, .mk-card:hover, .cat-card:hover, .set-provider:hover,
-.set-card:hover, .pp-row:hover { border-color: var(--glass-border-hover); }
-.gw-card:hover, .set-card:hover, .set-provider:hover {
+.gw-card:hover, .gw-prof-card:hover, .mk-card:hover, .cat-card:hover, .set-provider:hover,
+.set-card:hover, .kbm-card:hover, .pp-row:hover { border-color: var(--glass-border-hover); }
+.gw-card:hover, .gw-prof-card:hover, .set-card:hover, .set-provider:hover, .kbm-card:hover {
   background: var(--glass-card-bg-hover);
   transform: translateY(-1px);
   box-shadow: var(--glass-card-shadow-hover);
 }
+.kbm-card.on { border-color: var(--accent); background: var(--blue-soft); }
 .gw-card-actions button:hover { color: var(--blue-text); }
 .gw-badge.ok { color: var(--green-text); background: color-mix(in srgb, var(--green) 11%, transparent); border-color: color-mix(in srgb, var(--green) 30%, transparent); }
 .gw-badge.part { color: var(--yellow); background: color-mix(in srgb, var(--yellow) 12%, transparent); border-color: color-mix(in srgb, var(--yellow) 30%, transparent); }

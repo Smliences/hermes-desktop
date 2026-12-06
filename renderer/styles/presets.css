@@ -201,7 +201,18 @@
 [data-preset="liquid-glass"] .tool-stream > .tool-item.open,
 [data-preset="liquid-glass"] .step-group.open,
 [data-preset="liquid-glass"] .grp-stage,
-[data-preset="liquid-glass"] .grp-action-card {
+[data-preset="liquid-glass"] .grp-action-card,
+[data-preset="liquid-glass"] .gw-stat,
+[data-preset="liquid-glass"] .gw-card,
+[data-preset="liquid-glass"] .gw-prof-card,
+[data-preset="liquid-glass"] .cat-card,
+[data-preset="liquid-glass"] .mk-card,
+[data-preset="liquid-glass"] .pf-card,
+[data-preset="liquid-glass"] .set-card,
+[data-preset="liquid-glass"] .kbm-card,
+[data-preset="liquid-glass"] .rkb-card,
+[data-preset="liquid-glass"] .kb-drawer,
+[data-preset="liquid-glass"] .kb-dispatch {
   backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
   -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
 }
