@@ -68,9 +68,12 @@ function renderChat() {
     ).join('');
     bar.onclick = (e) => {
       const b = e.target.closest && e.target.closest('[data-tf]');
-      if (!b) return;
+      if (!b || b.dataset.tf === traceFilter) return;
+      const order = ['all', 'tool', 'error', 'approval'];
+      const dir = order.indexOf(b.dataset.tf) >= order.indexOf(traceFilter) ? 1 : -1;
       traceFilter = b.dataset.tf;
       renderChat();
+      if (typeof animateTabPanel === 'function') animateTabPanel($('#chat'), dir);
     };
     chat.appendChild(bar);
   }

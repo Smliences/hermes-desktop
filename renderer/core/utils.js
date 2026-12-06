@@ -122,6 +122,53 @@ function syncSlidingPill(bar, activeSel, immediate) {
   pill.style.opacity = '1';
   if (immediate || wasHidden) { void pill.offsetWidth; pill.style.transition = ''; }
 }
+/** 跨 innerHTML 重建保留滑动胶囊位置（#session-list / #grp-room-list / #grp-model-tabs / #rkb-summary） */
+function capturePillRect(bar, prevKey) {
+  if (!bar || typeof bar.querySelector !== 'function') return null;
+  const p = bar.querySelector(':scope > .ui-tab-pill') || bar.querySelector('.ui-tab-pill');
+  if (!p || p.style.opacity !== '1') return null;
+  return { w: p.style.width, h: p.style.height, tr: p.style.transform, key: String(prevKey || '') };
+}
+function applySlidingPill(bar, activeSel, prevRect, nextKey) {
+  if (!bar || typeof bar.querySelector !== 'function') return;
+  const active = bar.querySelector(activeSel);
+  const key = String(nextKey || '');
+  if (active && active.offsetWidth && active.offsetHeight && typeof document !== 'undefined' && typeof document.createElement === 'function') {
+    const pill = document.createElement('div');
+    pill.className = 'ui-tab-pill';
+    pill.setAttribute('aria-hidden', 'true');
+    if (typeof bar.prepend === 'function') bar.prepend(pill);
+    else bar.appendChild(pill);
+    bar.classList.add('has-pill');
+    bar._pillKey = key;
+    const nextW = `${active.offsetWidth}px`;
+    const nextH = `${active.offsetHeight}px`;
+    const nextTr = `translate(${active.offsetLeft}px, ${active.offsetTop}px)`;
+    if (prevRect && prevRect.key !== key) {
+      pill.style.transition = 'none';
+      pill.style.width = prevRect.w;
+      pill.style.height = prevRect.h;
+      pill.style.transform = prevRect.tr;
+      pill.style.opacity = '1';
+      void pill.offsetWidth;
+      pill.style.transition = '';
+      pill.style.width = nextW;
+      pill.style.height = nextH;
+      pill.style.transform = nextTr;
+    } else {
+      pill.style.transition = 'none';
+      pill.style.width = nextW;
+      pill.style.height = nextH;
+      pill.style.transform = nextTr;
+      pill.style.opacity = '1';
+      void pill.offsetWidth;
+      pill.style.transition = '';
+    }
+  } else {
+    bar.classList.remove('has-pill');
+    bar._pillKey = '';
+  }
+}
 // 左侧栏导航组（.sb-menu）滑动胶囊 + 整页切换方向动效自动联动
 (function initSidebarNavAnimation() {
   if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;

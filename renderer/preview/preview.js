@@ -726,10 +726,15 @@ if (rkbBoardSel) {
 $('#rkb-summary').addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-rkb-group]');
   if (!b) return;
+  const chips = [...document.querySelectorAll('#rkb-summary .rkb-stat')];
+  const prevIdx = chips.findIndex((x) => x.classList.contains('is-on'));
   const key = String(b.dataset.rkbGroup || '');
   // 再点一次同一组 = 回到全部；筛出 0 张也照样切过去（「这一组是空的」也是信息）
   rkbFilter = rkbFilter === key ? '' : key;
+  const nextIdx = chips.findIndex((x) => String(x.dataset.rkbGroup || '') === rkbFilter);
+  const dir = (prevIdx >= 0 && nextIdx >= 0 && nextIdx < prevIdx) ? -1 : 1;
   renderRailKanban();
+  if (typeof animateTabPanel === 'function') animateTabPanel($('#rkb-groups'), dir);
   const sc = $('#rkb-scroll');
   if (sc) sc.scrollTop = 0;
 });

@@ -903,6 +903,7 @@ function renderRailKanban() {
   // 统计与筛选合一：点一下只看这一组，再点一次回到全部（本地过滤，不打 REST）
   const sum = $('#rkb-summary');
   if (sum) {
+    const prevPill = typeof capturePillRect === 'function' ? capturePillRect(sum, sum._pillKey) : null;
     const chip = (key, label, dot, n, tip) =>
       `<button class="rkb-stat${rkbFilter === key ? ' is-on' : ''}" type="button" data-rkb-group="${esc(key)}"`
       + (dot ? ` data-dot="${esc(dot)}"` : '')
@@ -911,6 +912,9 @@ function renderRailKanban() {
       + `${esc(label)}<b>${Number(n) || 0}</b></button>`;
     sum.innerHTML = chip('', '全部', '', total, '显示全部任务')
       + groups.map((g) => chip(g.key, g.label, g.dot, g.all.length, `${g.hint} · 点一下只看这一组`)).join('');
+    if (typeof applySlidingPill === 'function') {
+      applySlidingPill(sum, '.rkb-stat.is-on', prevPill, rkbFilter || '__all__');
+    }
   }
   if (KB.error) {
     host.innerHTML = `<div class="rkb-empty"><div class="rkb-empty-main">${esc(KB.error)}</div></div>`;

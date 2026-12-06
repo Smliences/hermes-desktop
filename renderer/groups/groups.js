@@ -244,7 +244,13 @@ async function grpLoadRooms(opts = {}) {
 
 async function grpSelectRoom(roomId, opts = {}) {
   if (!roomId) return;
-  const changed = GRP.activeRoomId !== roomId;
+  const prevRoomId = GRP.activeRoomId;
+  const changed = prevRoomId !== roomId;
+  if (changed) {
+    const prevIdx = GRP.rooms.findIndex((r) => r.roomId === prevRoomId);
+    const nextIdx = GRP.rooms.findIndex((r) => r.roomId === roomId);
+    GRP._pendingSwitchDir = (prevIdx >= 0 && nextIdx >= 0 && nextIdx < prevIdx) ? -1 : 1;
+  }
   GRP.activeRoomId = roomId;
   GRP.disbandConfirm = false;
   if (changed || !opts.keepEvents) {
@@ -319,6 +325,12 @@ async function grpSyncActiveRoom(opts = {}) {
     GRP.loadingRoom = false;
     grpRenderSidebar();
     grpRenderStage({ scrollBottom: opts.full || streamChanged });
+    if (GRP._pendingSwitchDir && typeof animateTabPanel === 'function') {
+      const dir = GRP._pendingSwitchDir;
+      GRP._pendingSwitchDir = 0;
+      const inner = $('#grp-stream-inner');
+      if (inner) animateTabPanel(inner, dir, 'y');
+    }
   } catch (e) {
     if (ep !== GRP.epoch || rep !== GRP.roomEpoch) return;
     GRP.loadingRoom = false;
@@ -341,7 +353,10 @@ function grpRenderSidebar() {
   }
   const listEl = $('#grp-room-list');
   if (!listEl) return;
+  const prevPill = typeof capturePillRect === 'function' ? capturePillRect(listEl, listEl._pillKey) : null;
   if (GRP.loadingRooms && !GRP.rooms.length) {
+    listEl.classList.remove('has-pill');
+    listEl._pillKey = '';
     listEl.innerHTML = '<div class="grp-list-empty">正在读取群聊列表…</div>';
     return;
   }
@@ -355,6 +370,8 @@ function grpRenderSidebar() {
       || (m.displayName || '').toLowerCase().includes(q));
   });
   if (!filtered.length) {
+    listEl.classList.remove('has-pill');
+    listEl._pillKey = '';
     listEl.innerHTML = GRP.rooms.length
       ? '<div class="grp-list-empty">没有匹配的群聊</div>'
       : '<div class="grp-list-empty">还没有群聊<br>点击上方「新建群聊」拉起多个 Profile 协作讨论</div>';
@@ -378,6 +395,9 @@ function grpRenderSidebar() {
       </div>
     </button>`;
   }).join('');
+  if (typeof applySlidingPill === 'function') {
+    applySlidingPill(listEl, '.grp-room-item.active', prevPill, GRP.activeRoomId || '');
+  }
 }
 
 /* ---------- 判定哪些讨论目前处于可继续（bounded pause）状态 ---------- */
@@ -1079,6 +1099,7 @@ function grpRenderModelTabs() {
   const tabsEl = $('#grp-model-tabs');
   if (!tabsEl) return;
   const mm = GRP.modelModal;
+  const prevPill = typeof capturePillRect === 'function' ? capturePillRect(tabsEl, tabsEl._pillKey) : null;
   tabsEl.innerHTML = mm.targets.map((t) => {
     const active = t.profile === mm.activeProfile;
     const label = t.handle ? `@${t.handle}` : t.profile;
@@ -1087,6 +1108,9 @@ function grpRenderModelTabs() {
       <span>${esc(label)}</span>
     </button>`;
   }).join('');
+  if (typeof applySlidingPill === 'function') {
+    applySlidingPill(tabsEl, '.grp-model-tab.active', prevPill, mm.activeProfile || '');
+  }
 }
 
 function grpSyncModelDropdowns() {
@@ -1560,7 +1584,13 @@ function setupGroups() {
     const tabBtn = e.target.closest('[data-grp-model-tab]');
     if (tabBtn) {
       const pf = tabBtn.getAttribute('data-grp-model-tab');
-      if (pf && pf !== GRP.modelModal.activeProfile) grpLoadMemberModelOptions(pf, false);
+      if (pf && pf !== GRP.modelModal.activeProfile) {
+        const prevIdx = GRP.modelModal.targets.findIndex((t) => t.profile === GRP.modelModal.activeProfile);
+        const nextIdx = GRP.modelModal.targets.findIndex((t) => t.profile === pf);
+        const dir = (prevIdx >= 0 && nextIdx >= 0 && nextIdx < prevIdx) ? -1 : 1;
+        grpLoadMemberModelOptions(pf, false);
+        if (typeof animateTabPanel === 'function') animateTabPanel($('#grp-model-current'), dir);
+      }
     }
   };
   const modelClose = $('#grp-model-close');

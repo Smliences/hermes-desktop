@@ -877,6 +877,28 @@ body.dropping #composer { border-color: var(--accent); box-shadow: 0 0 0 2px col
   background: transparent; border-color: transparent; box-shadow: none;
   backdrop-filter: none; -webkit-backdrop-filter: none;
 }
+#grp-room-list { position: relative; }
+#grp-room-list > .grp-room-item { position: relative; z-index: 1; }
+#grp-room-list > .ui-tab-pill { border-radius: var(--r-md); }
+#grp-room-list.has-pill > .grp-room-item.active {
+  background: transparent; border-color: transparent; box-shadow: none;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+#grp-model-tabs { position: relative; }
+#grp-model-tabs > .grp-model-tab { position: relative; z-index: 1; }
+#grp-model-tabs > .ui-tab-pill { border-radius: var(--r-sm); }
+#grp-model-tabs.has-pill > .grp-model-tab.active {
+  background: transparent; border-color: transparent; box-shadow: none;
+}
+#rkb-summary { position: relative; }
+#rkb-summary > .rkb-stat { position: relative; z-index: 1; }
+#rkb-summary > .ui-tab-pill {
+  border-radius: 99px;
+  background: var(--fill-3);
+  border-color: transparent;
+  box-shadow: none;
+}
+#rkb-summary.has-pill > .rkb-stat.is-on { background: transparent; }
 .pp-filters { position: relative; }
 .pp-filters button { position: relative; z-index: 1; }
 .pp-filters:has(> .ui-tab-pill) button.on { background: transparent; border-color: transparent; box-shadow: none; }
