@@ -485,9 +485,13 @@ $('#pv-recent').addEventListener('click', (e) => {
 })();
 $('#pv-open').onclick = async () => {
   if (!pvAvailable()) { toast('此环境无法读取本地文件', 2000); return; }
-  const r = await api.previewPick();
-  if (r && r.ok) await setPreview(r);
-  else if (r && !r.canceled) pvState(r.error || '选择失败', true);
+  try {
+    const r = await api.previewPick();
+    if (r && r.ok) await setPreview(r);
+    else if (r && !r.canceled) pvState(r.error || '选择失败', true);
+  } catch (err) {
+    pvState('选择失败：' + String((err && err.message) || err), true);
+  }
 };
 $('#pv-path').addEventListener('focus', (e) => { e.target.select(); });
 $('#pv-path').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); loadPreviewInput(e.target.value); } });
