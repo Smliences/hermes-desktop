@@ -146,6 +146,7 @@ class GatewayTurn {
     this.liveId = '';
     this.storedId = opts.sessionId || '';
     this.model = opts.model || '';
+    this.profile = profile.current() || '';
     this.executionGeneration = 0;
     this._run();
   }
@@ -165,6 +166,8 @@ class GatewayTurn {
 
       // ---- 确保活会话 ----
       const isHostGateway = !!(this.channel.backend && this.channel.backend.mode === 'host-gateway');
+      const turnProfile = this.profile || profile.current() || '';
+      const withProfile = (p) => (turnProfile ? { ...p, profile: turnProfile } : p);
       if (tab && tab.liveId) {
         this.liveId = tab.liveId;
         this.storedId = tab.storedId || this.storedId;
@@ -176,9 +179,7 @@ class GatewayTurn {
       } else if (this.storedId) {
         // 续接既有会话（serve 重启后活会话丢失，用 stored id 恢复）
         try {
-          const resumeParams = { session_id: this.storedId };
-          const curProf = profile.current();
-          if (curProf) resumeParams.profile = curProf;
+          const resumeParams = withProfile({ session_id: this.storedId });
           const r = await gw.rpc('session.resume', resumeParams, 30000);
           this.liveId = r?.session_id || '';
           if (Number.isInteger(r?.execution_generation)) this.executionGeneration = r.execution_generation;
@@ -204,12 +205,10 @@ class GatewayTurn {
         // canonical host-gateway 校验 CanonicalCreateParams：
         //   - source 枚举仅允许 cli/tui/gui/acp/tool/oneshot（'gui' 双端均兼容）
         //   - 推理力度字段在 canonical 为 reasoning，在 standalone serve 为 reasoning_effort
-        const createParams = {
+        const createParams = withProfile({
           cwd: this.opts.cwd || os.homedir(),
           source: 'gui',
-        };
-        const curProf = profile.current();
-        if (curProf) createParams.profile = curProf;
+        });
         if (this.opts.model) createParams.model = this.opts.model;
         if (this.opts.reasoning && this.opts.reasoning !== 'default') {
           if (isHostGateway) createParams.reasoning = this.opts.reasoning;
@@ -228,6 +227,7 @@ class GatewayTurn {
       if (tab) {
         tab.liveId = this.liveId;
         tab.storedId = this.storedId;
+        tab.profile = turnProfile;
         tab.executionGeneration = this.executionGeneration;
         tab.revision = Number.isInteger(this.revision) ? this.revision : (Number(tab.revision) || 0);
         if (createdNow) {
@@ -254,14 +254,14 @@ class GatewayTurn {
         if ((modelChanged || providerChanged || reasoningChanged) && syncModel) {
           const eff = normR(nextReasoning);
           if (isHostGateway) {
-            const doMutate = (operation, payload) => gw.rpc('session.mutate', {
+            const doMutate = (operation, payload) => gw.rpc('session.mutate', withProfile({
               session_id: this.liveId,
               request_id: `req_${operation}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
               expected_revision: Number.isInteger(this.revision) ? this.revision : 0,
               expected_generation: Number.isInteger(this.executionGeneration) ? this.executionGeneration : 0,
               operation,
               payload,
-            }, 30000);
+            }), 30000);
             const runWithRetry = async (operation, payload) => {
               let mr;
               try {
@@ -269,7 +269,7 @@ class GatewayTurn {
               } catch (err) {
                 const msg = String((err && err.message) || err || '');
                 if (/revision_conflict|stale_generation/i.test(msg)) {
-                  const snap = await gw.rpc('session.resume', { session_id: this.liveId, ...(profile.current() ? { profile: profile.current() } : {}) }, 15000);
+                  const snap = await gw.rpc('session.resume', withProfile({ session_id: this.liveId }), 15000);
                   if (Number.isInteger(snap?.revision)) this.revision = snap.revision;
                   if (Number.isInteger(snap?.execution_generation)) this.executionGeneration = snap.execution_generation;
                   mr = await doMutate(operation, payload);
@@ -305,7 +305,7 @@ class GatewayTurn {
           } else {
             const cmd = `/model ${syncModel}${syncProvider ? ` --provider ${syncProvider}` : ''}${eff ? ` --reasoning ${eff}` : ''}`;
             try {
-              await gw.rpc('slash.exec', { session_id: this.liveId, command: cmd }, 30000);
+              await gw.rpc('slash.exec', withProfile({ session_id: this.liveId, command: cmd }), 30000);
               if (tab) {
                 tab.model = syncModel;
                 tab.provider = syncProvider;
@@ -335,9 +335,10 @@ class GatewayTurn {
 
       // ---- 提交回合 ----
       this.channel.activeTurns.set(this.liveId, this);
-      // canonical host-gateway 要求 submission_id 非空，且 surface 仅允许 'hud' | 'voice-live'（常规桌面端须省略）
+      // canonical host-gateway 要求 submission_id 非空，且 surface 仅允许 'hud' | 'voice-live'（常规桌面端须省略）；
+      // 复用宿主机多 profile 网关时必须携带 profile，否则会路由到 default 权威并报 permission_denied。
       const submitParams = isHostGateway
-        ? { session_id: this.liveId, text: String(this.opts.query || ''), submission_id: this.turnId }
+        ? withProfile({ session_id: this.liveId, text: String(this.opts.query || ''), submission_id: this.turnId })
         : { session_id: this.liveId, text: String(this.opts.query || ''), surface: 'desktop' };
       const submitRes = await gw.rpc('prompt.submit', submitParams, 600000);
       if (submitRes && Number.isInteger(submitRes.execution_generation)) {
@@ -364,7 +365,9 @@ class GatewayTurn {
     for (const p of paths) {
       if (this.finished || this.aborted) return;
       try {
-        await gw.rpc(attachMethod(p), { session_id: this.liveId, path: p }, 20000);
+        const attachParams = { session_id: this.liveId, path: p };
+        if (this.profile) attachParams.profile = this.profile;
+        await gw.rpc(attachMethod(p), attachParams, 20000);
       } catch (err) {
         failed.push(`${path.basename(p)}：${(err && err.message) || '附加失败'}`);
       }
@@ -484,7 +487,7 @@ class GatewayTurn {
       try {
         const isHostGateway = !!(this.channel.backend && this.channel.backend.mode === 'host-gateway');
         const params = isHostGateway
-          ? { session_id: this.liveId, execution_generation: Number(this.executionGeneration) || 0 }
+          ? { session_id: this.liveId, execution_generation: Number(this.executionGeneration) || 0, ...(this.profile ? { profile: this.profile } : {}) }
           : { session_id: this.liveId };
         this.channel.gateway?.rpc('session.interrupt', params, 15000).catch(() => {});
       } catch { /* 连接已关闭 */ }
@@ -597,8 +600,9 @@ class ChatChannel {
     if (!this.gateway || !this.gateway.connected) return { ok: false, error: 'gateway 尚未连接' };
     const isHostGateway = !!(this.backend && this.backend.mode === 'host-gateway');
     const execGen = Number((tab && tab.current && tab.current.executionGeneration) ?? (tab && tab.executionGeneration) ?? 0) || 0;
+    const steerProfile = (tab && tab.current && tab.current.profile) || (tab && tab.profile) || profile.current() || '';
     const steerParams = isHostGateway
-      ? { session_id: liveId, text, execution_generation: execGen }
+      ? { session_id: liveId, text, execution_generation: execGen, ...(steerProfile ? { profile: steerProfile } : {}) }
       : { session_id: liveId, message: text };
     try {
       await this.gateway.rpc('session.steer', steerParams, 15000);
@@ -748,7 +752,7 @@ class ChatChannel {
         try { p.respond({ choice: 'deny' }); } catch {}
       } else {
         try {
-          this.gateway?.rpc('approval.respond', { session_id: p.sid, request_id: rid, choice: 'deny' }, 5000).catch(() => {});
+          this.gateway?.rpc('approval.respond', { session_id: p.sid, request_id: rid, choice: 'deny', ...(p.profile ? { profile: p.profile } : {}) }, 5000).catch(() => {});
         } catch { /* 连接已关闭 */ }
       }
     }
@@ -996,12 +1000,13 @@ class ChatChannel {
     const tabId = this._resolveTabIdForSession(sid);
     const tab = tabId ? this.tabs.get(tabId) : null;
     const yolo = !!(tab && tab.current && tab.current.opts.yolo);
+    const approvalProfile = (tab && tab.current && tab.current.profile) || (tab && tab.profile) || profile.current() || '';
     const sendAnswer = (choice) => {
       if (req && typeof req.respond === 'function') {
         try { req.respond({ choice }); return Promise.resolve(); } catch {}
       }
       if (this.gateway && typeof this.gateway.rpc === 'function') {
-        return this.gateway.rpc('approval.respond', { session_id: sid, request_id: requestId, choice }, 15000).catch(() => {});
+        return this.gateway.rpc('approval.respond', { session_id: sid, request_id: requestId, choice, ...(approvalProfile ? { profile: approvalProfile } : {}) }, 15000).catch(() => {});
       }
       return Promise.resolve();
     };
@@ -1041,6 +1046,7 @@ class ChatChannel {
     this._pendingApprovals.set(requestId, {
       tabId,
       sid,
+      profile: approvalProfile,
       serverRequestId,
       respond: req && typeof req.respond === 'function' ? req.respond : null,
       timer,
@@ -1133,7 +1139,7 @@ class ChatChannel {
     if (typeof p.respond === 'function') {
       try { p.respond({ choice: c }); } catch {}
     } else {
-      this.gateway?.rpc('approval.respond', { session_id: p.sid, request_id: key, choice: c }, 15000)
+      this.gateway?.rpc('approval.respond', { session_id: p.sid, request_id: key, choice: c, ...(p.profile ? { profile: p.profile } : {}) }, 15000)
         .catch((e) => log.error('chat', `approval respond: ${e.message}`));
     }
     return true;
