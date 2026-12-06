@@ -57,6 +57,43 @@ body.rail-resizing iframe { pointer-events: none; }
 .rail-head .ir-btn { flex-shrink: 0; }
 .rail-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
+.pv-tabstrip {
+  display: flex; align-items: center; gap: 3px;
+  padding: 5px 8px 0;
+  background: var(--fill-2);
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto; scrollbar-width: none; flex-shrink: 0;
+}
+.pv-tabstrip::-webkit-scrollbar { display: none; }
+.pv-tab {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 26px; max-width: 138px; padding: 0 5px 0 8px;
+  border-radius: var(--r-xs) var(--r-xs) 0 0;
+  border: 1px solid transparent; border-bottom: 0;
+  background: transparent; color: var(--text-3); cursor: pointer;
+  font: 400 11px/1 var(--sans); flex-shrink: 0;
+  transition: background .12s, color .12s;
+}
+.pv-tab:hover { color: var(--text); background: color-mix(in srgb, var(--canvas) 55%, transparent); }
+.pv-tab.on {
+  background: var(--canvas); color: var(--text); font-weight: 500;
+  border-color: var(--line); position: relative; top: 1px;
+}
+.pv-tab:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: -2px; }
+.pv-tab-ico { font-size: 10.5px; opacity: .75; flex-shrink: 0; }
+.pv-tab-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-tab-x {
+  width: 15px; height: 15px; border-radius: 4px; display: grid; place-items: center;
+  font-size: 10px; color: var(--caption); opacity: .6; flex-shrink: 0;
+}
+.pv-tab-x:hover { opacity: 1; background: var(--fill-3); color: var(--text); }
+.pv-tab-add {
+  width: 22px; height: 22px; border-radius: var(--r-xs); display: grid; place-items: center;
+  border: 0; background: transparent; color: var(--text-3); font-size: 14px; cursor: pointer;
+  flex-shrink: 0; margin-bottom: 2px; transition: background .12s, color .12s;
+}
+.pv-tab-add:hover { background: var(--fill-3); color: var(--text); }
+.pv-tab-add:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: -1px; }
 .pv-bar {
   position: relative;
   display: flex; align-items: center; gap: 6px; padding: 7px 10px;
@@ -110,6 +147,8 @@ body.rail-resizing iframe { pointer-events: none; }
 .pv-state.err { color: var(--red); }
 .pv-stage { flex: 1; min-height: 0; position: relative; border-top: 1px solid var(--line); background: var(--canvas); }
 #pv-frame { width: 100%; height: 100%; border: 0; display: block; background: #fff; }
+#pv-webview { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--canvas); }
+#pv-webview[hidden] { display: none; }
 .pv-empty {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 9px; padding: 28px; text-align: center; background: var(--sidebar-fill);

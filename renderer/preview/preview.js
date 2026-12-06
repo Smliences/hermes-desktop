@@ -149,17 +149,34 @@ function loadFrame(url, srcdoc) {
   f.src = 'about:blank';
   pvFrameTimer = setTimeout(() => { pvFrameTimer = null; f.src = url; }, 24);
 }
-/** 五个渲染面互斥：只显示当前视图，其余 hidden；切离 iframe 时彻底卸载以停止后台脚本。 */
+/** 五个渲染面互斥：只显示当前视图，其余 hidden；切离 iframe / webview 时彻底卸载以停止后台脚本。 */
 function pvShow(sel) {
   if (sel !== '#pv-frame') {
     if (pvFrameTimer) { clearTimeout(pvFrameTimer); pvFrameTimer = null; }
     const f = $('#pv-frame');
     if (f) { f.removeAttribute('srcdoc'); f.src = 'about:blank'; }
   }
+  const wv = $('#pv-webview');
+  if (wv) {
+    wv.hidden = sel !== '#pv-webview';
+    if (sel !== '#pv-webview' && wv.src && wv.src !== 'about:blank') {
+      try { wv.src = 'about:blank'; } catch {}
+    }
+  }
   for (const s of ['#pv-frame', '#pv-image', '#pv-doc', '#pv-table', '#pv-raw']) {
     const el = $(s); if (el) el.hidden = s !== sel;
   }
   $('#pv-empty').hidden = true;
+}
+function pvWebviewAvailable() {
+  const wv = $('#pv-webview');
+  return !!(wv && wv.tagName === 'WEBVIEW' && typeof wv.loadURL === 'function');
+}
+function loadWebview(url) {
+  const wv = $('#pv-webview');
+  if (!wv) return;
+  if (wv.src !== url) wv.src = url;
+  else if (typeof wv.reload === 'function') { try { wv.reload(); } catch {} }
 }
 /** 文本类才走 IPC 读原文；同一文件缓存，文件变更时由 reloadPreview 清掉。 */
 async function pvReadText() {
@@ -341,9 +358,113 @@ async function renderPreviewContent() {
     img.src = pv.url;
     return true;
   }
+  if (pv.type === 'url' && pvWebviewAvailable()) {
+    pvShow('#pv-webview');
+    loadWebview(pv.url);
+    return true;
+  }
   pvShow('#pv-frame');
   loadFrame(pv.url, pv.srcdoc);
   return true;
+}
+/* ---------- 多页签预览（方案 B1：紧凑横排页签条） ---------- */
+const pvTabs = [];
+let pvActiveTabId = 0;
+let pvNextTabId = 1;
+const PV_TAB_ICO = { url: '🌐', web: '◇', pdf: '▤', image: '◫', doc: '◇', table: '▦', dir: '▸', empty: '○' };
+function findPvTab(id) { return pvTabs.find((t) => t.id === id) || null; }
+function snapshotActivePvTab() {
+  const tab = findPvTab(pvActiveTabId);
+  if (!tab) return;
+  tab.url = pv.url; tab.filePath = pv.filePath; tab.label = pv.label;
+  tab.kind = pv.kind; tab.type = pv.type; tab.view = pv.view;
+  tab.ext = pv.ext; tab.baseDir = pv.baseDir; tab.srcdoc = pv.srcdoc;
+  tab.imgActual = pv.imgActual;
+  tab.history = { stack: [...pvHistory.stack], idx: pvHistory.idx };
+}
+function renderPvTabs() {
+  const bar = $('#pv-tabs');
+  if (!bar) return;
+  if (!pvTabs.length) { bar.hidden = true; bar.innerHTML = ''; return; }
+  bar.hidden = false;
+  bar.innerHTML = pvTabs.map((t) => {
+    const on = t.id === pvActiveTabId;
+    const ico = PV_TAB_ICO[t.type || 'empty'] || '◇';
+    const title = t.label || (t.url ? t.url.replace(/^https?:\/\//i, '').split('/')[0] : '新页签');
+    const tip = t.filePath || t.url || '空白页签';
+    return `<button class="pv-tab${on ? ' on' : ''}" type="button" role="tab" aria-selected="${on}" data-pv-tab="${t.id}" title="${esc(tip)}">` +
+      `<span class="pv-tab-ico" aria-hidden="true">${ico}</span>` +
+      `<span class="pv-tab-txt">${esc(title)}</span>` +
+      `<span class="pv-tab-x" role="button" tabindex="-1" aria-label="关闭页签" data-pv-tab-close="${t.id}">✕</span>` +
+      `</button>`;
+  }).join('') + `<button class="pv-tab-add" type="button" data-pv-tab-add="1" title="新建预览页签" aria-label="新建预览页签">＋</button>`;
+}
+async function selectPvTab(id) {
+  const target = findPvTab(id);
+  if (!target) return;
+  if (target.id === pvActiveTabId && (pv.url || pv.filePath || !target.url)) return;
+  snapshotActivePvTab();
+  pvActiveTabId = target.id;
+  pv.url = target.url || ''; pv.filePath = target.filePath || ''; pv.label = target.label || '';
+  pv.kind = target.kind || ''; pv.type = target.type || ''; pv.view = target.view || '';
+  pv.ext = target.ext || ''; pv.baseDir = target.baseDir || pv.baseDir;
+  pv.srcdoc = target.srcdoc || ''; pv.text = ''; pv.textLoadedFor = ''; pv.imgActual = !!target.imgActual;
+  pvHistory.stack = target.history && Array.isArray(target.history.stack) ? [...target.history.stack] : [];
+  pvHistory.idx = target.history && typeof target.history.idx === 'number' ? target.history.idx : -1;
+  renderPvTabs();
+  updatePvNavBtns();
+  const displayTarget = (pv.kind === 'file' || pv.kind === 'dir') ? pv.filePath : pv.url;
+  $('#pv-path').value = displayTarget || '';
+  if (!displayTarget) {
+    if (pvFrameTimer) { clearTimeout(pvFrameTimer); pvFrameTimer = null; }
+    const f = $('#pv-frame'); if (f) { f.removeAttribute('srcdoc'); f.src = 'about:blank'; }
+    const wv = $('#pv-webview'); if (wv) { wv.hidden = true; try { wv.src = 'about:blank'; } catch {} }
+    for (const s of ['#pv-frame', '#pv-image', '#pv-doc', '#pv-table', '#pv-raw']) {
+      const el = $(s); if (el) el.hidden = true;
+    }
+    $('#pv-views').hidden = true;
+    $('#pv-empty').hidden = false;
+    pvState('空白页签');
+    if (pvAvailable()) await api.previewUnwatch();
+    return;
+  }
+  renderPreviewViews();
+  await renderPreviewContent();
+  if (pvAvailable()) {
+    if ((pv.kind === 'file' || pv.kind === 'dir') && pv.filePath) await api.previewWatch(pv.filePath);
+    else await api.previewUnwatch();
+  }
+}
+async function addPvTab(initialTarget) {
+  snapshotActivePvTab();
+  const id = pvNextTabId++;
+  pvTabs.push({ id, url: '', filePath: '', label: '新页签', kind: '', type: '', view: '', ext: '', baseDir: pv.baseDir || '', srcdoc: '', imgActual: false, history: { stack: [], idx: -1 } });
+  await selectPvTab(id);
+  if (initialTarget) {
+    await loadPreviewInput(initialTarget);
+  } else {
+    const inp = $('#pv-path');
+    if (inp) { try { inp.focus(); } catch {} }
+  }
+}
+async function closePvTab(id) {
+  const idx = pvTabs.findIndex((t) => t.id === id);
+  if (idx < 0) return;
+  const wasActive = pvTabs[idx].id === pvActiveTabId;
+  pvTabs.splice(idx, 1);
+  if (!pvTabs.length) {
+    pvActiveTabId = 0;
+    renderPvTabs();
+    await clearPreview(true);
+    return;
+  }
+  if (wasActive) {
+    const next = pvTabs[idx] || pvTabs[idx - 1];
+    pvActiveTabId = 0;
+    await selectPvTab(next.id);
+  } else {
+    renderPvTabs();
+  }
 }
 async function setPreview(res) {
   if (!res || !res.ok) { pvState((res && res.error) || '加载失败', true); return false; }
@@ -351,6 +472,11 @@ async function setPreview(res) {
   const isDir = res.kind === 'dir';
   const isLocal = isFile || isDir;
   const target = isLocal ? res.filePath : res.url;
+  if (!findPvTab(pvActiveTabId)) {
+    const id = pvNextTabId++;
+    pvTabs.push({ id, url: '', filePath: '', label: '', kind: '', type: '', view: '', ext: '', baseDir: '', srcdoc: '', imgActual: false, history: { stack: [], idx: -1 } });
+    pvActiveTabId = id;
+  }
   if (!pvHistory.navigating && target && pvHistory.stack[pvHistory.idx] !== target) {
     pvHistory.stack = pvHistory.stack.slice(0, pvHistory.idx + 1);
     pvHistory.stack.push(target);
@@ -364,6 +490,8 @@ async function setPreview(res) {
   pv.text = ''; pv.textLoadedFor = ''; pv.view = ''; pv.imgActual = false;
   $('#pv-path').value = target;
   pvState(isDir ? '目录浏览' : (isFile ? (pv.type === 'web' ? '已加载（沙箱模式）' : '已加载') : '网页预览'));
+  snapshotActivePvTab();
+  renderPvTabs();
   updatePvNavBtns();
   pushPvRecent({ target, label: res.label, type: pv.type });
   // 用户正在 rail 里看看板时，别把页签抢回预览：内容照常备好，切回来就是最新的
@@ -375,19 +503,34 @@ async function setPreview(res) {
   }
   renderPreviewViews();
   await renderPreviewContent();
+  snapshotActivePvTab();
   if (!pvAvailable()) return true;
   if (isLocal) await api.previewWatch(res.filePath);
   else await api.previewUnwatch();
   return true;
+}
+/** 识别裸域名与本机端口（如 github.com、localhost:3000），但不误伤相对文件名（如 rel.md、a.html） */
+const PV_LOCAL_EXT_RE = /\.(?:html?|xhtml|svg|pdf|png|jpe?g|gif|webp|bmp|avif|ico|md|markdown|txt|log|jsonl?|ya?ml|xml|csv|tsv|js|mjs|cjs|tsx?|jsx|py|css|scss|sh|rb|go|rs|java|c|h|cpp|sql|toml)$/i;
+function normalizePreviewUrl(v) {
+  if (/^https?:\/\//i.test(v)) return v;
+  if (/^(?:file:\/\/|\/|~|\.\.?\/)/i.test(v) || /\s/.test(v)) return '';
+  if (/^(?:localhost|127\.0\.0\.1)(?::\d+)?(?:\/|\?|#|$)/i.test(v)) return 'http://' + v;
+  if (/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+(?::\d+)?(?:\/|\?|#|$)/i.test(v)) {
+    const barePath = v.split(/[?#]/)[0];
+    if (!barePath.includes('/') && PV_LOCAL_EXT_RE.test(barePath)) return '';
+    return 'https://' + v;
+  }
+  return '';
 }
 let pvLoadSeq = 0;
 async function loadPreviewInput(raw, baseDirOverride) {
   const v = String(raw || '').trim();
   if (!v) return;
   const seq = ++pvLoadSeq;
-  if (/^https?:\/\//i.test(v)) {
+  const urlCandidate = normalizePreviewUrl(v);
+  if (urlCandidate) {
     let parsed;
-    try { parsed = new URL(v); } catch {}
+    try { parsed = new URL(urlCandidate); } catch {}
     if (!parsed || !parsed.hostname) { pvState('网页地址格式无效', true); return; }
     await setPreview({ ok: true, kind: 'url', type: 'url', url: parsed.href, label: parsed.host });
     return;
@@ -406,16 +549,21 @@ async function reloadPreview() {
   if (!pv.url) { pvState('请先打开一个文件', true); return false; }
   let ok = true;
   if (/^https?:\/\//i.test(pv.url)) {
-    let nextUrl = pv.url;
-    try {
-      const u = new URL(pv.url);
-      u.searchParams.set('_hermes', String(Date.now()));
-      nextUrl = u.href;
-    } catch {
-      const [base, hash] = pv.url.split('#');
-      nextUrl = base + (base.includes('?') ? '&' : '?') + '_hermes=' + Date.now() + (hash ? '#' + hash : '');
+    if (pv.type === 'url' && pvWebviewAvailable()) {
+      const wv = $('#pv-webview');
+      try { wv.reload(); } catch { loadWebview(pv.url); }
+    } else {
+      let nextUrl = pv.url;
+      try {
+        const u = new URL(pv.url);
+        u.searchParams.set('_hermes', String(Date.now()));
+        nextUrl = u.href;
+      } catch {
+        const [base, hash] = pv.url.split('#');
+        nextUrl = base + (base.includes('?') ? '&' : '?') + '_hermes=' + Date.now() + (hash ? '#' + hash : '');
+      }
+      loadFrame(nextUrl, pv.srcdoc);
     }
-    loadFrame(nextUrl, pv.srcdoc);
   } else {
     pv.textLoadedFor = ''; // 文件可能被改写，文本视图必须重读
     if (pv.type === 'image') {
@@ -529,7 +677,10 @@ $('#pv-doc').addEventListener('click', async (e) => {
   const dirBtn = e.target.closest && e.target.closest('[data-pv-dir-open]');
   if (dirBtn) {
     const target = dirBtn.dataset.pvDirOpen;
-    if (target) loadPreviewInput(target);
+    if (target) {
+      if (e.metaKey || e.ctrlKey) addPvTab(target);
+      else loadPreviewInput(target);
+    }
     return;
   }
   const a = e.target.closest && e.target.closest('a[href]');
@@ -580,6 +731,42 @@ async function pickPreviewTarget() {
   }
 }
 $('#pv-open').onclick = pickPreviewTarget;
+const pvNewTabBtn = $('#pv-new-tab');
+if (pvNewTabBtn) pvNewTabBtn.onclick = () => { togglePvMenu(false); addPvTab(); };
+const pvTabsBar = $('#pv-tabs');
+if (pvTabsBar) {
+  pvTabsBar.addEventListener('click', (e) => {
+    const addBtn = e.target.closest && e.target.closest('[data-pv-tab-add]');
+    if (addBtn) { addPvTab(); return; }
+    const closeBtn = e.target.closest && e.target.closest('[data-pv-tab-close]');
+    if (closeBtn) { e.stopPropagation(); closePvTab(Number(closeBtn.dataset.pvTabClose)); return; }
+    const tabBtn = e.target.closest && e.target.closest('[data-pv-tab]');
+    if (tabBtn) selectPvTab(Number(tabBtn.dataset.pvTab));
+  });
+}
+const pvWebviewEl = $('#pv-webview');
+if (pvWebviewEl && typeof pvWebviewEl.addEventListener === 'function') {
+  const syncWvUrl = (nextUrl) => {
+    if (pv.type !== 'url' || !nextUrl || nextUrl === 'about:blank') return;
+    pv.url = nextUrl;
+    $('#pv-path').value = nextUrl;
+    try { pv.label = new URL(nextUrl).host; } catch {}
+    snapshotActivePvTab();
+    renderPvTabs();
+  };
+  pvWebviewEl.addEventListener('did-navigate', (e) => syncWvUrl(e.url));
+  pvWebviewEl.addEventListener('did-navigate-in-page', (e) => syncWvUrl(e.url));
+  pvWebviewEl.addEventListener('page-title-updated', (e) => {
+    if (pv.type !== 'url' || !e.title) return;
+    pv.label = e.title.slice(0, 28);
+    snapshotActivePvTab();
+    renderPvTabs();
+  });
+  pvWebviewEl.addEventListener('did-fail-load', (e) => {
+    if (pv.type !== 'url' || !e || e.errorCode === -3 || e.isMainFrame === false) return;
+    pvState(`网页加载失败 (${e.errorDescription || e.errorCode})`, true);
+  });
+}
 const pvEmptyOpen = $('#pv-empty-open');
 if (pvEmptyOpen) pvEmptyOpen.onclick = pickPreviewTarget;
 const pvMoreBtn = $('#pv-more');
@@ -619,15 +806,22 @@ async function goPvHistory(delta) {
     updatePvNavBtns();
   }
 }
-async function clearPreview() {
+async function clearPreview(skipTabRemove) {
   pvLoadSeq += 1;
   if (pvFrameTimer) { clearTimeout(pvFrameTimer); pvFrameTimer = null; }
   if (pvReloadTimer) { clearTimeout(pvReloadTimer); pvReloadTimer = null; }
   pvReadSeq += 1;
+  if (!skipTabRemove && pvTabs.length) {
+    pvTabs.length = 0;
+    pvActiveTabId = 0;
+    renderPvTabs();
+  }
   pv.url = ''; pv.filePath = ''; pv.label = ''; pv.kind = ''; pv.type = '';
   pv.ext = ''; pv.srcdoc = ''; pv.text = ''; pv.textLoadedFor = ''; pv.view = ''; pv.imgActual = false;
+  pvHistory.stack = []; pvHistory.idx = -1;
   $('#pv-path').value = '';
   const f = $('#pv-frame'); if (f) { f.removeAttribute('srcdoc'); f.src = 'about:blank'; }
+  const wv = $('#pv-webview'); if (wv) { wv.hidden = true; try { wv.src = 'about:blank'; } catch {} }
   for (const s of ['#pv-frame', '#pv-image', '#pv-doc', '#pv-table', '#pv-raw']) {
     const el = $(s); if (el) el.hidden = true;
   }

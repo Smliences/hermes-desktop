@@ -3520,6 +3520,27 @@ async function run() {
     onChanged({ filePath: '/tmp/rel.md' });
     await new Promise((r) => setTimeout(r, 240));
     assert.strictEqual(els['pv-state'].textContent, '已自动刷新', '自动刷新状态不应被覆写');
+
+    // 9. 裸域名与 localhost 自动补全协议，且不误伤 rel.md 相对文件
+    await ctx.loadPreviewInput('github.com/Smliences/hermes-desktop');
+    assert.strictEqual(getPv().url, 'https://github.com/Smliences/hermes-desktop', '裸域名应自动补 https://');
+    await ctx.loadPreviewInput('localhost:3000/demo');
+    assert.strictEqual(getPv().url, 'http://localhost:3000/demo', 'localhost 应自动补 http://');
+    await ctx.loadPreviewInput('rel.md');
+    assert.strictEqual(getPv().filePath, '/tmp/rel.md', 'rel.md 不应被误判为域名');
+
+    // 10. 多页签切换与关闭保持各自状态独立
+    await ctx.addPvTab('github.com');
+    const tabsRef = vm.runInContext('pvTabs', ctx);
+    assert.ok(tabsRef.length >= 2, 'addPvTab 应新增页签');
+    const urlTabId = tabsRef[tabsRef.length - 1].id;
+    const prevTabId = tabsRef[tabsRef.length - 2].id;
+    await ctx.selectPvTab(prevTabId);
+    assert.strictEqual(getPv().filePath, '/tmp/rel.md', '切回旧页签应恢复 /tmp/rel.md');
+    await ctx.selectPvTab(urlTabId);
+    assert.strictEqual(getPv().url, 'https://github.com/', '切回网址页签应恢复 https://github.com/');
+    await ctx.closePvTab(urlTabId);
+    assert.strictEqual(getPv().filePath, '/tmp/rel.md', '关闭当前页签应自动回落邻近页签');
   });
 
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}

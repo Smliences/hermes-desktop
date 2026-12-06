@@ -846,14 +846,16 @@
       </div>
 
       <div class="rail-pane" id="preview-pane">
+        <div class="pv-tabstrip" id="pv-tabs" role="tablist" aria-label="预览页签" hidden></div>
         <div class="pv-bar">
           <div class="pv-addr">
-            <input id="pv-path" type="text" placeholder="本地文件、目录路径或 http(s) 地址，⏎ 加载" spellcheck="false" />
+            <input id="pv-path" type="text" placeholder="文件路径、目录或网址（可省略 https://），⏎ 打开" spellcheck="false" />
           </div>
           <button class="pv-icon pv-more-btn" id="pv-more" type="button" title="预览操作菜单" aria-label="预览操作菜单" aria-haspopup="menu" aria-expanded="false">
             <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.25"/><circle cx="8" cy="8" r="1.25"/><circle cx="12.5" cy="8" r="1.25"/></svg>
           </button>
           <div class="pv-menu" id="pv-menu" role="menu" hidden>
+            <button class="pv-m-item" id="pv-new-tab" type="button" role="menuitem">＋ 新建空白页签</button>
             <button class="pv-m-item" id="pv-open" type="button" role="menuitem" title="选择本机文件或目录（网页 / PDF / 图片 / 文档 / 表格 / 文件夹）">打开文件 / 目录…</button>
             <button class="pv-m-item" id="pv-back" type="button" role="menuitem" disabled>‹ 后退</button>
             <button class="pv-m-item" id="pv-fwd" type="button" role="menuitem" disabled>› 前进</button>
@@ -867,6 +869,7 @@
         <div class="pv-stage">
           <iframe id="pv-frame" title="内容预览" referrerpolicy="no-referrer"
             sandbox="allow-scripts allow-forms allow-modals allow-downloads"></iframe>
+          <webview id="pv-webview" partition="persist:preview" hidden></webview>
           <div class="pv-surface pv-image" id="pv-image" hidden><img id="pv-img" alt="预览图片" /></div>
           <div class="pv-surface pv-doc" id="pv-doc" hidden></div>
           <div class="pv-surface pv-table" id="pv-table" hidden></div>
