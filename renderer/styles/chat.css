@@ -263,6 +263,7 @@
   padding: 1px 7px; font-size: 11px; cursor: pointer;
 }
 .tool-detail-head .tdh-pv-btn:hover { color: var(--blue-text); border-color: var(--glass-focus-border); background: var(--glass-bg-hover); }
+.tool-detail-head .tdh-json-btn.is-on { color: var(--blue-text); border-color: var(--glass-focus-border); background: var(--blue-soft); }
 /* 段：WB 是 .detail-section:not(:last-child){margin-bottom:12px} */
 .tool-detail .detail-section:not(:last-child) { margin-bottom: 12px; }
 /* 分段标签：WB 的 .detail-label —— 与详情正文同字号 / 600 / 大写 / 字距 .5px / 下距 6px；
