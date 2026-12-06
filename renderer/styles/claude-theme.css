@@ -548,3 +548,19 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
   button:active:not(:disabled), .cat-card:hover, .mk-card:hover, .gw-card:hover, .pf-chip:hover, .pf-chip:active,
   .new-session-btn:hover, .gw-btn:hover, .mk-btn:hover, .pv-btn:hover, .pv-icon:hover, .set-cancel:hover { transform: none !important; }
 }
+
+/* Apple Liquid Glass 无障碍降级：系统开启「降低透明度」时退回不透明实底并关闭模糊 */
+@media (prefers-reduced-transparency: reduce) {
+  :root, [data-theme="dark"] {
+    --glass-bg: var(--canvas);
+    --glass-bg-hover: var(--fill-2);
+    --glass-pop-bg: var(--canvas);
+    --glass-card-bg: var(--canvas);
+    --glass-card-bg-hover: var(--fill-2);
+    --nav-active: var(--canvas);
+  }
+  * {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
