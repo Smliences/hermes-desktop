@@ -19,6 +19,29 @@ const SETTINGS_CATEGORIES = [
           { v: 'light', label: '浅色', ico: '☀' }, { v: 'dark', label: '深色', ico: '☾' }, { v: 'system', label: '跟随系统', ico: '🖥' },
         ]},
       ]},
+      { title: '界面风格与质感', items: [
+        { type: 'presets', key: 'uiPreset', bare: true, value: 'native', options: [
+          { v: 'native', label: '原生默认', desc: 'macOS 暖中性 + 轻玻璃', swatch: 'linear-gradient(135deg,#ffffff,#e6eaf2)' },
+          { v: 'liquid-glass', label: 'Apple Liquid Glass', desc: '液态玻璃分层 + 镜面高光', swatch: 'linear-gradient(135deg,#dff2fe,#ede9fe,#fce7f3)' },
+          { v: 'minimal-flat', label: '极简纯平', desc: '零阴影零模糊、低功耗', swatch: '#ffffff' },
+          { v: 'warm-paper', label: '柔光纸感', desc: '暖米白 / 深棕炭护眼', swatch: 'linear-gradient(135deg,#faf8f2,#e6dfd0)' },
+          { v: 'swiss-mono', label: '终端极客', desc: '硬朗描边 + 等宽元信息', swatch: 'linear-gradient(135deg,#f8f9f6,#d6ddd0)' },
+        ]},
+        { type: 'segmented', key: 'uiIntensity', label: '质感强弱', hint: '调节液态玻璃透度、镜面高光与层级深度（实时预览）', value: 2, options: [
+          { v: 1, label: '轻 · 克制' }, { v: 2, label: '标准' }, { v: 3, label: '强 · 高透' },
+        ]},
+        { type: 'segmented', key: 'uiRadius', label: '圆角松紧', hint: '统一调节卡片、按钮、输入框与 HUD 的圆角弧度', value: 'md', options: [
+          { v: 'tight', label: '紧凑' }, { v: 'md', label: '标准' }, { v: 'soft', label: '圆润' },
+        ]},
+        { type: 'accents', key: 'uiAccent', label: '强调色', hint: '切换选中态、发送键、链接与焦点高亮的主色', value: 'blue', options: [
+          { v: 'blue', label: 'Apple 蓝', color: '#007aff' },
+          { v: 'terracotta', label: '陶土橙', color: '#c96442' },
+          { v: 'emerald', label: '翡翠绿', color: '#0f9f6e' },
+          { v: 'violet', label: '紫罗兰', color: '#7c3aed' },
+          { v: 'graphite', label: '石墨黑', color: '#374151' },
+        ]},
+        { type: 'toggle', key: 'uiGlassBlur', label: '背景模糊（GPU 合成）', hint: '关闭即进入「零模糊省电模式」，仅保留高光与半透层次', value: true },
+      ]},
       { title: '字体', items: [
         { type: 'stepper', key: 'fontSize', label: '字号大小', hint: '正文/输入框/信息行同步缩放，默认 16', value: 16, min: 10, max: 20, unit: 'px' },
       ]},
@@ -70,14 +93,26 @@ const SETTINGS_CATEGORIES = [
 ];
 const SETTINGS_STORE_KEY = 'hermes.settings';
 const SETTINGS_DEFAULTS = {
-  theme: 'light', fontSize: 16, approvalMode: '工作区内修改',
+  theme: 'light', uiPreset: 'native', uiIntensity: 2, uiRadius: 'md', uiAccent: 'blue', uiGlassBlur: true,
+  fontSize: 16, approvalMode: '工作区内修改',
   stepDetail: '详细', streamThink: true, autoCollapse: true,
 };
 const SETTINGS_ENUMS = {
   theme: ['light', 'dark', 'system'],
+  uiPreset: ['native', 'liquid-glass', 'minimal-flat', 'warm-paper', 'swiss-mono'],
+  uiIntensity: [1, 2, 3],
+  uiRadius: ['tight', 'md', 'soft'],
+  uiAccent: ['blue', 'terracotta', 'emerald', 'violet', 'graphite'],
   approvalMode: ['工作区内修改', '自动批准全部', '每次询问'],
   stepDetail: ['详细', '简洁'],
 };
+const LIVE_PREVIEW_KEYS = new Set(['theme', 'uiPreset', 'uiIntensity', 'uiRadius', 'uiAccent', 'uiGlassBlur', 'fontSize']);
+function previewSettingsIfLive(key) {
+  if (!LIVE_PREVIEW_KEYS.has(key)) return;
+  if (typeof applySettings === 'function') {
+    applySettings({ ...settingsRead(), ...cleanSettings(settingsDraft) });
+  }
+}
 /** 设置值会被拼进 innerHTML：类型 + 枚举 + 范围全部收敛，杜绝存储型 XSS，
  *  也防止被篡改的 localStorage 把任意 HTML 带进设置页。 */
 function cleanSettings(raw) {
@@ -139,6 +174,9 @@ function toggleSettings(show) {
     }
     const activeNav = $('#set-nav .set-nav-item.active') || $('#set-close');
     if (activeNav) { try { activeNav.focus({ preventScroll: true }); } catch {} }
+  } else {
+    settingsDraft = {};
+    if (typeof applySettings === 'function') applySettings();
   }
 }
 function requestCloseSettings() {
@@ -247,8 +285,17 @@ function buildControl(c) {
   }
   if (c.type === 'toggle') {
     const sw = document.createElement('button');
+    sw.type = 'button';
     sw.className = 'plg-switch' + (val() ? ' on' : ''); sw.setAttribute('role', 'switch');
-    sw.onclick = () => { sw.classList.toggle('on'); settingsDraft[c.key] = sw.classList.contains('on'); markSettingsDirty(); };
+    sw.setAttribute('aria-checked', val() ? 'true' : 'false');
+    sw.onclick = () => {
+      sw.classList.toggle('on');
+      const next = sw.classList.contains('on');
+      sw.setAttribute('aria-checked', next ? 'true' : 'false');
+      settingsDraft[c.key] = next;
+      markSettingsDirty();
+      previewSettingsIfLive(c.key);
+    };
     return sw;
   }
   if (c.type === 'stepper') {
@@ -258,8 +305,8 @@ function buildControl(c) {
     const minus = document.createElement('button'); minus.textContent = '−'; minus.setAttribute('aria-label', '减小字号');
     const plus = document.createElement('button'); plus.textContent = '＋'; plus.setAttribute('aria-label', '增大字号');
     const clamp = (v) => Math.min(c.max, Math.max(c.min, v));
-    minus.onclick = () => { settingsDraft[c.key] = clamp((+num.textContent) - 1); num.textContent = settingsDraft[c.key]; markSettingsDirty(); };
-    plus.onclick = () => { settingsDraft[c.key] = clamp((+num.textContent) + 1); num.textContent = settingsDraft[c.key]; markSettingsDirty(); };
+    minus.onclick = () => { settingsDraft[c.key] = clamp((+num.textContent) - 1); num.textContent = settingsDraft[c.key]; markSettingsDirty(); previewSettingsIfLive(c.key); };
+    plus.onclick = () => { settingsDraft[c.key] = clamp((+num.textContent) + 1); num.textContent = settingsDraft[c.key]; markSettingsDirty(); previewSettingsIfLive(c.key); };
     wrap.append(minus, num, unit, plus);
     return wrap;
   }
@@ -273,8 +320,65 @@ function buildControl(c) {
         card.className = 'set-card' + (o.v === val() ? ' active' : '');
         const icoHtml = THEME_CARD_ICONS[o.v] || esc(o.ico);
         card.innerHTML = `<span class="set-card-ico" aria-hidden="true">${icoHtml}</span>${esc(o.label)}`;
-        card.onclick = () => { settingsDraft[c.key] = o.v; markSettingsDirty(); render(); };
+        card.onclick = () => { settingsDraft[c.key] = o.v; markSettingsDirty(); previewSettingsIfLive(c.key); render(); };
         wrap.appendChild(card);
+      });
+    };
+    render();
+    return wrap;
+  }
+  if (c.type === 'presets') {
+    const wrap = document.createElement('div'); wrap.className = 'set-preset-grid';
+    const render = () => {
+      wrap.innerHTML = '';
+      c.options.forEach((o) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        const active = o.v === val();
+        card.className = 'set-preset-card' + (active ? ' active' : '');
+        card.setAttribute('aria-pressed', active ? 'true' : 'false');
+        card.innerHTML = `<span class="set-preset-swatch" style="background:${o.swatch}" aria-hidden="true"></span>` +
+          `<span class="set-preset-meta"><strong>${esc(o.label)}</strong><span>${esc(o.desc || '')}</span></span>`;
+        card.onclick = () => { settingsDraft[c.key] = o.v; markSettingsDirty(); previewSettingsIfLive(c.key); render(); };
+        wrap.appendChild(card);
+      });
+    };
+    render();
+    return wrap;
+  }
+  if (c.type === 'segmented') {
+    const wrap = document.createElement('div'); wrap.className = 'set-seg';
+    const render = () => {
+      wrap.innerHTML = '';
+      c.options.forEach((o) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const active = o.v === val();
+        btn.className = active ? 'on' : '';
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.textContent = o.label;
+        btn.onclick = () => { settingsDraft[c.key] = o.v; markSettingsDirty(); previewSettingsIfLive(c.key); render(); };
+        wrap.appendChild(btn);
+      });
+    };
+    render();
+    return wrap;
+  }
+  if (c.type === 'accents') {
+    const wrap = document.createElement('div'); wrap.className = 'set-accent-row';
+    const render = () => {
+      wrap.innerHTML = '';
+      c.options.forEach((o) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const active = o.v === val();
+        btn.className = 'set-accent-dot' + (active ? ' on' : '');
+        btn.style.background = o.color;
+        btn.title = o.label;
+        btn.setAttribute('aria-label', o.label);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.onclick = () => { settingsDraft[c.key] = o.v; markSettingsDirty(); previewSettingsIfLive(c.key); render(); };
+        wrap.appendChild(btn);
       });
     };
     render();
@@ -325,7 +429,7 @@ function renderSettingsPanel() {
     const gt = document.createElement('div'); gt.className = 'pp-group-label'; gt.textContent = g.title;
     panel.appendChild(gt);
     g.items.forEach((c) => {
-      if (g.bare) { panel.appendChild(buildControl(c)); return; }
+      if (g.bare || c.bare) { panel.appendChild(buildControl(c)); return; }
       panel.appendChild(setRow(c.label, c.hint, buildControl(c)));
     });
   });

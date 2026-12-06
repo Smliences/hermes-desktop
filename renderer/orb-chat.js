@@ -405,7 +405,13 @@ function paint() {
   }
   els.title.textContent = S.title || '新会话';
   if (els.popTitle) els.popTitle.textContent = S.title || '新会话';
-  document.documentElement.setAttribute('data-theme', S.theme === 'dark' ? 'dark' : 'light');
+  const rootEl = document.documentElement;
+  const ap = S.appearance || {};
+  rootEl.setAttribute('data-theme', S.theme === 'dark' ? 'dark' : 'light');
+  rootEl.setAttribute('data-preset', ap.preset || 'native');
+  rootEl.setAttribute('data-intensity', String(ap.intensity || 2));
+  rootEl.setAttribute('data-radius', ap.radius || 'md');
+  rootEl.setAttribute('data-accent', ap.accent || 'blue');
   document.body.dataset.hasMessages = S.items.length > 0 ? 'true' : 'false';
 
   const running = S.running;
@@ -1202,6 +1208,7 @@ api.onSync((p) => {
   if (p.attachSide) applyAttachSide(p.attachSide);
   if (p.fontSize) applyFontSize(p.fontSize);
   if (p.theme) S.theme = p.theme;
+  if (p.appearance && typeof p.appearance === 'object') S.appearance = p.appearance;
   if (p.title) S.title = p.title;
   if (p.model) S.model = p.model;
   if (typeof p.running === 'boolean') { S.running = p.running; applyTurnState(p.running); }
@@ -1258,6 +1265,7 @@ function hydrate(messages, running) {
       S.title = b.title || '新会话';
       S.model = b.model || '';
       S.theme = b.theme === 'dark' ? 'dark' : 'light';
+      S.appearance = b.appearance && typeof b.appearance === 'object' ? b.appearance : {};
       S.running = !!b.running;
       applyTurnState(S.running);
       hydrate(b.messages, S.running);

@@ -204,6 +204,16 @@ function publishOrbContext() {
         tokens: Number(i.tokens) || 0,
         turnMs: Number(i.turnMs) || 0,
       }));
+    const el = document.documentElement;
+    const appearance = {
+      preset: el.getAttribute('data-preset') || 'native',
+      intensity: Number(el.getAttribute('data-intensity') || 2) || 2,
+      radius: el.getAttribute('data-radius') || 'md',
+      accent: el.getAttribute('data-accent') || 'blue',
+      glassBlur: el.getAttribute('data-blur') !== 'off',
+    };
+    const fsRaw = parseInt(el.style.getPropertyValue('--ui-fs'), 10);
+    const fs = Number.isFinite(fsRaw) ? fsRaw : (typeof SettingsStore !== 'undefined' ? SettingsStore.get('fontSize', 16) : 16);
     try {
       api.orbContext({
         tabId: tab.id,
@@ -211,12 +221,13 @@ function publishOrbContext() {
         title: tab.title || '新会话',
         model: tab.model || (state.config && state.config.model) || '',
         cwd: tab.cwd || undefined,
-        theme: document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light',
-        fontSize: typeof SettingsStore !== 'undefined' ? SettingsStore.get('fontSize', 16) : 16,
+        theme: el.getAttribute('data-theme') === 'dark' ? 'dark' : 'light',
+        appearance,
+        fontSize: fs,
         messages,
       });
     } catch { /* 退出中：主进程已不可达 */ }
-  }, 300);
+  }, 120);
 }
 /** macOS 隐藏式滚动条会让长代码行看起来像被截断；仅在实际超宽时给头部一个明确提示。 */
 function syncCodeScrollHints() {

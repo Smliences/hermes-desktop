@@ -673,19 +673,31 @@ function onPromptClear(payload) {
   if (changed) renderChat();
 }
 
-/** 设置落盘后立刻生效；字号只作用于聊天正文，不动用户定稿的几何尺寸。 */
-function applySettings() {
-  const s = settingsRead();
+/** 设置落盘（或实时预览）后立刻生效；不动用户定稿的布局几何尺寸。 */
+function applySettings(override) {
+  const s = override && typeof override === 'object' ? { ...settingsRead(), ...override } : settingsRead();
   const theme = s.theme === 'dark' ? 'dark'
     : s.theme === 'system' ? ((window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light')
       : 'light';
-  document.documentElement.setAttribute('data-theme', theme);
+  const preset = ['native', 'liquid-glass', 'minimal-flat', 'warm-paper', 'swiss-mono'].includes(s.uiPreset) ? s.uiPreset : 'native';
+  const intensity = [1, 2, 3].includes(Number(s.uiIntensity)) ? Number(s.uiIntensity) : 2;
+  const radius = ['tight', 'md', 'soft'].includes(s.uiRadius) ? s.uiRadius : 'md';
+  const accent = ['blue', 'terracotta', 'emerald', 'violet', 'graphite'].includes(s.uiAccent) ? s.uiAccent : 'blue';
+  const glassBlur = s.uiGlassBlur !== false;
+
+  const el = document.documentElement;
+  el.setAttribute('data-theme', theme);
+  el.setAttribute('data-preset', preset);
+  el.setAttribute('data-intensity', String(intensity));
+  el.setAttribute('data-radius', radius);
+  el.setAttribute('data-accent', accent);
+  el.setAttribute('data-blur', glassBlur ? 'on' : 'off');
   // 字号是一个旋钮：写 --ui-fs，正文/气泡/摘要行/信息行/输入框/状态条全部按比例派生
   const fsPx = (Math.max(10, Math.min(20, Number(s.fontSize) || 16))) + 'px';
-  document.documentElement.style.setProperty('--ui-fs', fsPx);
-  document.documentElement.style.setProperty('--msg-font-size', fsPx);
-  document.documentElement.classList.toggle('compact-steps', s.stepDetail === '简洁');
-  // 主题变了迷你聊天窗也要跟着变（它自己读不到主窗口的 localStorage）
+  el.style.setProperty('--ui-fs', fsPx);
+  el.style.setProperty('--msg-font-size', fsPx);
+  el.classList.toggle('compact-steps', s.stepDetail === '简洁');
+  // 主题与风格变了迷你聊天窗/小球也要跟着变（它们读不到主窗口的 localStorage）
   publishOrbContext();
 }
 if (window.matchMedia) {

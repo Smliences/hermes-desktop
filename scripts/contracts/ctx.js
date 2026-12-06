@@ -58,6 +58,7 @@ const CSS_FILES = [
   'renderer/styles/rail.css',
   'renderer/styles/pages.css',
   'renderer/styles/claude-theme.css',
+  'renderer/styles/presets.css',
   'renderer/styles/enhancements.css',
   'renderer/styles/kanban.css',
   'renderer/styles/groups.css',

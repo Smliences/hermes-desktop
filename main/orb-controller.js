@@ -80,14 +80,34 @@ function createOrbController(deps) {
     return { state: 'idle', count: 0 };
   }
 
-  /** 状态快照里顺带告诉球「迷你聊天窗是否展开」：球据此亮内环，
-   *  与小窗朝球那一侧的连接轨呼应，点球→开窗形成可见的状态闭环。 */
+  const VALID_PRESETS = new Set(['native', 'liquid-glass', 'minimal-flat', 'warm-paper', 'swiss-mono']);
+  const VALID_RADII = new Set(['tight', 'md', 'soft']);
+  const VALID_ACCENTS = new Set(['blue', 'terracotta', 'emerald', 'violet', 'graphite']);
+  function cleanAppearance(raw) {
+    const a = raw && typeof raw === 'object' ? raw : {};
+    const inten = Number(a.intensity);
+    return {
+      preset: VALID_PRESETS.has(a.preset) ? a.preset : 'native',
+      intensity: (inten === 1 || inten === 2 || inten === 3) ? inten : 2,
+      radius: VALID_RADII.has(a.radius) ? a.radius : 'md',
+      accent: VALID_ACCENTS.has(a.accent) ? a.accent : 'blue',
+      glassBlur: a.glassBlur !== false,
+    };
+  }
+
+  /** 状态快照里顺带告诉球「迷你聊天窗是否展开」与外观主题：球据此实时同步。 */
   function orbSnapshot() {
     let model = (orbCtx && orbCtx.model) || '';
     if (!model) {
       try { model = String((loadConfig() || {}).model || ''); } catch {}
     }
-    return { ...orbStatus(), open: !!(orbChat && orbChat.isOpen()), model };
+    return {
+      ...orbStatus(),
+      open: !!(orbChat && orbChat.isOpen()),
+      model,
+      theme: (orbCtx && orbCtx.theme) || 'light',
+      appearance: cleanAppearance(orbCtx && orbCtx.appearance),
+    };
   }
 
   /** 球态、迷你小窗的状态对齐都收在这一处：
@@ -409,6 +429,7 @@ function createOrbController(deps) {
         title: (orbCtx && orbCtx.title) || '新会话',
         model: (orbCtx && orbCtx.model) || '',
         theme: (orbCtx && orbCtx.theme) || 'light',
+        appearance: cleanAppearance(orbCtx && orbCtx.appearance),
         fontSize: orbCtx && orbCtx.fontSize,
         messages: (orbCtx && orbCtx.messages) || [],
         approvals: Array.from(ops.activeApprovals.values()).filter((a) => !orbCtx || !a.tabId || a.tabId === orbCtx.tabId),
@@ -520,6 +541,7 @@ function createOrbController(deps) {
         model: typeof ctx.model === 'string' ? ctx.model.slice(0, 80) : '',
         cwd: typeof ctx.cwd === 'string' ? ctx.cwd : undefined,
         theme: ctx.theme === 'dark' ? 'dark' : 'light',
+        appearance: cleanAppearance(ctx.appearance),
         fontSize: (ctx.fontSize != null && ctx.fontSize !== '' && Number.isFinite(Number(ctx.fontSize)))
           ? Math.max(10, Math.min(20, Number(ctx.fontSize))) : undefined,
         messages: Array.isArray(ctx.messages) ? ctx.messages.slice(-14).map((m) => ({
@@ -531,7 +553,8 @@ function createOrbController(deps) {
           turnMs: Number(m && m.turnMs) || 0,
         })) : [],
       };
-      if (orbChat && orbChat.isOpen()) { orbChat.pushSync(); syncOrb(); }
+      if (orbChat && orbChat.isOpen()) orbChat.pushSync();
+      syncOrb();
     });
   }
 
