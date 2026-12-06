@@ -136,16 +136,16 @@ body.rail-resizing iframe { pointer-events: none; }
 }
 .pv-addr:hover { background: var(--glass-card-bg-hover); border-color: var(--line-2); }
 .pv-addr:focus-within {
-  background: var(--canvas);
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--line-2));
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent);
+  background: var(--glass-bg);
+  border-color: var(--glass-focus-border);
+  box-shadow: var(--glass-focus-ring);
 }
 .pv-addr-ico {
   width: 12px; height: 12px; display: inline-flex; align-items: center; justify-content: center;
   color: var(--caption); flex-shrink: 0; transition: color .14s var(--ease);
 }
 .pv-addr-ico svg { width: 12px; height: 12px; display: block; }
-.pv-addr:focus-within .pv-addr-ico { color: var(--accent); }
+.pv-addr:focus-within .pv-addr-ico { color: var(--text-2); }
 .pv-btn, .pv-icon {
   height: 28px; border: 1px solid transparent; border-radius: var(--r-sm);
   background: transparent; color: var(--text-3); cursor: pointer; flex-shrink: 0;
