@@ -16,8 +16,8 @@ const { app, BrowserWindow, ipcMain, screen, shell } = require('electron');
 const path = require('path');
 const { WIN_W: ORB_WIN_W, WIN_H: ORB_WIN_H, PILL_H: ORB_PILL_H } = require('./orb');
 
-const W = 600;
-const H = 500;
+const W = 612;
+const H = 514;
 const GAP = 0;
 const EDGE = 12;   // 距屏幕工作区的留白
 const DRAFT_MAX = 4000;
@@ -51,9 +51,9 @@ function createOrbChat(opts) {
   let programmaticResize = false;
   let dir = 'down';
   let attachSide = 'right';   // 融合球在胶囊的哪一端：'right'（输入条向左伸出）| 'left'（输入条向右伸出）
-  const BAR_H = 58;
-  const WIN_PAD_X = 10;       // 与 CSS .oc-shell 左右 padding 严格一致
-  const WIN_PAD_Y = 7;        // 与 CSS .oc-shell 上下 padding 严格一致（7 + 44 + 7 = BAR_H）
+  const BAR_H = 72;
+  const WIN_PAD_X = 16;       // 与 CSS .oc-shell 左右 padding 严格一致
+  const WIN_PAD_Y = 14;       // 与 CSS .oc-shell 上下 padding 严格一致（14 + 44 + 14 = BAR_H）
   const BALL_SIZE = ORB_PILL_H || 44;
 
   function dirForBarY(barY, area) {
@@ -229,8 +229,8 @@ function createOrbChat(opts) {
     win = new BrowserWindow({
       width: (savedSize && savedSize.width) || W, height: (savedSize && savedSize.height) || H,
       show: false, frame: false, transparent: true, backgroundColor: '#00000000',
-      resizable: true, minWidth: 440, minHeight: 54, maxWidth: 820, maxHeight: 760,
-      hasShadow: false, roundedCorners: true, skipTaskbar: true,
+      resizable: true, minWidth: 440, minHeight: 72, maxWidth: 820, maxHeight: 760,
+      hasShadow: false, roundedCorners: false, skipTaskbar: true,
       alwaysOnTop: true, acceptFirstMouse: true, autoHideMenuBar: true,
       webPreferences: {
         preload: path.join(__dirname, '..', 'preload', 'orb-chat-preload.js'),
@@ -239,6 +239,7 @@ function createOrbChat(opts) {
       },
     });
     win.setMenu(null);
+    win.setHasShadow(false);
     win.webContents.on('before-input-event', (event, input) => {
       if (input.type === 'keyDown' && input.alt && input.shift && !input.meta && !input.control
         && (input.code === 'KeyJ' || (typeof input.key === 'string' && input.key.toLowerCase() === 'j'))) {

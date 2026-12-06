@@ -21,7 +21,7 @@
   --drawer-code: #f2f3f6;
   --drawer-pre-bg: #f6f7f9;
   --drawer-pre-border: rgba(17, 24, 39, 0.08);
-  --drawer-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+  --drawer-shadow: 0 4px 10px rgba(15, 23, 42, 0.12);
   --text: #18181b;
   --text-2: #3f3f46;
   --text-3: #71717a;
@@ -39,7 +39,7 @@
   --blue-soft: rgba(0, 122, 255, 0.11);
   --red: #dc2626;
   --red-soft: rgba(220, 38, 38, 0.09);
-  --shell-shadow: 0 2px 6px rgba(9, 9, 11, 0.12);
+  --shell-shadow: 0 2px 7px rgba(9, 9, 11, 0.11);
   --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --serif: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "PingFang SC",
@@ -60,7 +60,7 @@
   --drawer-code: #262932;
   --drawer-pre-bg: #181a20;
   --drawer-pre-border: rgba(255, 255, 255, 0.08);
-  --drawer-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
+  --drawer-shadow: 0 4px 10px rgba(0, 0, 0, 0.36);
   --text: #f1f2f6;
   --text-2: #bcc0cc;
   --text-3: #9096a8;
@@ -78,7 +78,7 @@
   --blue-soft: rgba(59, 130, 246, 0.18);
   --red: #f87171;
   --red-soft: rgba(220, 38, 38, 0.20);
-  --shell-shadow: 0 2px 7px rgba(0, 0, 0, 0.32);
+  --shell-shadow: 0 2px 7px rgba(0, 0, 0, 0.30);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -104,7 +104,7 @@ button { font-family: var(--sans); cursor: pointer; border: none; background: no
 .oc-shell {
   position: relative;
   height: 100%;
-  padding: 7px 10px;
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
   background: transparent;
@@ -285,7 +285,7 @@ body[data-closing="true"] .hud-bar-inner {
 }
 
 /* 契约要求：focus 不得使用 --accent，边框颜色保持 --line-2，只给品牌色 --blue 柔光；
-   阴影半径收敛在 7px 透明窗口安全边距（WIN_PAD_Y）内，避免聚焦时在窗口底缘被硬裁切 */
+   阴影半径收敛在 14px 透明窗口安全边距（WIN_PAD_Y）内，避免聚焦时在窗口底缘被硬裁切 */
 .oc-composer:focus-within {
   border-color: var(--line-2);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 18%, transparent),
@@ -1210,9 +1210,9 @@ body[data-running="true"][data-side="bottom"] .oc-rail {
 .oc-popover,
 .oc-model-popover {
   position: absolute;
-  top: 56px;
-  right: 18px;
-  width: min(300px, calc(100% - 36px));
+  top: 64px;
+  right: 22px;
+  width: min(300px, calc(100% - 44px));
   z-index: 30;
   background: var(--canvas-solid);
   color: var(--text);
@@ -1229,7 +1229,7 @@ body[data-running="true"][data-side="bottom"] .oc-rail {
 body[data-dir="up"] .oc-popover,
 body[data-dir="up"] .oc-model-popover {
   top: auto;
-  bottom: 56px;
+  bottom: 64px;
   animation-name: oc-pop-in-up;
 }
 @keyframes oc-pop-in-up {
@@ -1238,8 +1238,8 @@ body[data-dir="up"] .oc-model-popover {
 }
 
 .oc-model-popover {
-  right: 88px;
-  width: min(270px, calc(100% - 24px));
+  right: 94px;
+  width: min(270px, calc(100% - 32px));
   max-height: 240px;
   overflow-y: auto;
   display: flex;
@@ -1552,8 +1552,8 @@ body[data-dir="up"] .oc-model-popover {
   --drawer-bg: linear-gradient(180deg, rgba(255, 255, 255, var(--hud-lg-drw)) 0%, rgba(246, 249, 255, var(--hud-lg-lo)) 100%);
   --drawer-border: rgba(255, 255, 255, 0.70);
   --drawer-bubble: rgba(255, 255, 255, 0.78);
-  --shell-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.14), inset 0 1.5px 0 rgba(255, 255, 255, 0.94), 0 0 0 0.5px rgba(15, 23, 42, 0.10);
-  --drawer-shadow: 0 12px 30px -6px rgba(15, 23, 42, 0.16), inset 0 1.5px 0 rgba(255, 255, 255, 0.92), 0 0 0 0.5px rgba(15, 23, 42, 0.10);
+  --shell-shadow: 0 3px 9px -1px rgba(15, 23, 42, 0.13), inset 0 1.5px 0 rgba(255, 255, 255, 0.94), 0 0 0 0.5px rgba(15, 23, 42, 0.10);
+  --drawer-shadow: 0 4px 10px -1px rgba(15, 23, 42, 0.15), inset 0 1.5px 0 rgba(255, 255, 255, 0.92), 0 0 0 0.5px rgba(15, 23, 42, 0.10);
 }
 [data-theme="dark"][data-preset="liquid-glass"] {
   --canvas: linear-gradient(180deg, rgba(40, 45, 58, var(--hud-lg-hi)) 0%, rgba(24, 28, 38, var(--hud-lg-lo)) 100%);
@@ -1561,8 +1561,8 @@ body[data-dir="up"] .oc-model-popover {
   --drawer-bg: linear-gradient(180deg, rgba(30, 34, 46, var(--hud-lg-drw)) 0%, rgba(20, 23, 32, var(--hud-lg-lo)) 100%);
   --drawer-border: rgba(255, 255, 255, 0.16);
   --drawer-bubble: rgba(255, 255, 255, 0.10);
-  --shell-shadow: 0 4px 14px -2px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 0 0 0.5px rgba(0, 0, 0, 0.32);
-  --drawer-shadow: 0 16px 38px -6px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 0 0 0.5px rgba(0, 0, 0, 0.35);
+  --shell-shadow: 0 3px 9px -1px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 0 0 0.5px rgba(0, 0, 0, 0.32);
+  --drawer-shadow: 0 4px 10px -1px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 0 0 0.5px rgba(0, 0, 0, 0.35);
 }
 [data-preset="liquid-glass"] .hud-orb-face.oc-glyph {
   border-color: rgba(255, 255, 255, 0.72);
@@ -1583,7 +1583,7 @@ body[data-dir="up"] .oc-model-popover {
 [data-preset="minimal-flat"] {
   --canvas: #ffffff; --canvas-solid: #ffffff; --drawer-bg: #ffffff;
   --shell-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
-  --drawer-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+  --drawer-shadow: 0 3px 9px rgba(15, 23, 42, 0.12);
 }
 [data-preset="minimal-flat"] .hud-orb-face.oc-glyph {
   background: #ffffff;
@@ -1595,8 +1595,8 @@ body[data-dir="up"] .oc-model-popover {
 [data-preset="minimal-flat"] .hud-orb-face.oc-glyph::after { opacity: 0; }
 [data-theme="dark"][data-preset="minimal-flat"] {
   --canvas: #16181d; --canvas-solid: #16181d; --drawer-bg: #16181d;
-  --shell-shadow: 0 1px 6px rgba(0, 0, 0, 0.44);
-  --drawer-shadow: 0 6px 20px rgba(0, 0, 0, 0.48);
+  --shell-shadow: 0 1px 6px rgba(0, 0, 0, 0.40);
+  --drawer-shadow: 0 4px 10px rgba(0, 0, 0, 0.38);
 }
 [data-theme="dark"][data-preset="minimal-flat"] .hud-orb-face.oc-glyph {
   background: #1e212a;

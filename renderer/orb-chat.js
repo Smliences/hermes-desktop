@@ -1134,7 +1134,7 @@ api.onApprovalResolved((p) => {
 });
 
 function syncHudWidth() {
-  const w = Math.max(320, (window.innerWidth || 600) - 20);
+  const w = Math.max(320, (window.innerWidth || 612) - 32);
   document.documentElement.style.setProperty('--hud-w', `${w}px`);
 }
 syncHudWidth();

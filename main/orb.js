@@ -20,7 +20,7 @@ const path = require('path');
 const fs = require('fs');
 
 const BALL = 44;   // 可见球直径（与 HUD 输入条高度 44px 1:1 等高，展开零纵向跳变）
-const WIN = 84;    // 窗口边长：四周各留 16px，避免投影与呼吸光晕被透明窗口边界裁成方形底座
+const WIN = 96;    // 窗口边长：四周各留 26px，避免 drop-shadow 与呼吸光晕被透明窗口边界裁成方形阴影
 const WIN_W = WIN;
 const WIN_H = WIN;
 const PILL_H = BALL;
@@ -173,6 +173,7 @@ function createOrb(opts) {
       },
     });
     win.setMenu(null);
+    win.setHasShadow(false);
     win.setAlwaysOnTop(true, 'pop-up-menu', 1);
     // 跨桌面空间 + 全屏应用之上都可见：悬浮球的意义就在这里
     try { win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true }); } catch { /* 非 macOS */ }
