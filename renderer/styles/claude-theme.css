@@ -191,7 +191,7 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
   box-shadow: var(--glass-shadow-hover);
 }
 .pp-input:focus, .set-input:focus, #gw-search:focus, #mk-query:focus,
-.pp-search-wrap input:focus, #pv-path:focus {
+.pp-search-wrap input:focus {
   outline: none;
   background: var(--glass-bg);
   border-color: var(--glass-focus-border);
