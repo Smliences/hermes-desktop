@@ -177,6 +177,8 @@ async function openKanbanTask(id, silent) {
     const ae = document.activeElement;
     if (ae && ae !== document.body && !dr.contains(ae)) kbDrawerOpener = ae;
   }
+  const prevInput = $('#kbd-comment-input');
+  if (prevInput && KB.detailId && prevInput.value) kbDrafts[String(KB.detailId)] = prevInput.value;
   const sameCard = KB.detailId === id;
   if (!sameCard) kbStopLogTail();
   const my = ++KB.detailEpoch;
@@ -206,11 +208,6 @@ async function openKanbanTask(id, silent) {
       return;
     }
     KB.detail = r;
-    if (!silent) {
-      KB.estimateBusy = '';
-      KB.decomposeBusy = '';
-      KB.specifyBusy = '';
-    }
     // 静默轮询刷新时若用户正在编辑标题/模型或有确认卡展开，跳过破坏性重绘以免丢失编辑内容
     const editOpen = !!(body && (body.querySelector('#kbd-edit-form:not([hidden])') || body.querySelector('[data-kb-model-form]') || body.querySelector('.op-confirm')));
     if (silent && editOpen) return;
@@ -828,7 +825,7 @@ async function kbLoadTaskLog(taskId, silent = false) {
   } catch (e) {
     if (KB.detailEpoch === epoch && metaEl.isConnected) metaEl.textContent = (e && e.message) || '读取失败';
   } finally {
-    KB.logTailInFlight = false;
+    if (KB.detailEpoch === epoch) KB.logTailInFlight = false;
   }
 }
 
@@ -844,6 +841,7 @@ function kbDecomposeTask(taskId, host) {
   const params = kbParams();
   const q = params.board ? `?board=${params.board}` : '';
   const say = (txt, err) => {
+    if (KB.detailId !== id) return;
     const n = document.querySelector('#kbd-act-note');
     if (n) { n.textContent = txt; n.classList.toggle('err', !!err); }
   };
@@ -913,6 +911,7 @@ function kbSpecifyTask(taskId, host) {
   if (KB.specifyBusy) { toast('上一条补规格还没返回，请稍候', 2400); return; }
   const q = KB.filters.board ? `?board=${KB.filters.board}` : '';
   const say = (txt, err) => {
+    if (KB.detailId !== id) return;
     const n = document.querySelector('#kbd-act-note');
     if (n) { n.textContent = txt; n.classList.toggle('err', !!err); }
   };
@@ -1140,10 +1139,11 @@ function kbSubmitTask(taskId, host) {
     confirmLabel: '提交派发',
     onGo: async () => {
       try {
-        const r = await a.kanbanSubmitTask(id, { board: KB.filters.board || '' });
+        const r = await a.kanbanSubmitTask(id, kbParams());
         if (!r || !r.ok) { toast('提交失败：' + ((r && r.error) || '未知错误'), 3400); return; }
         toast('已提交到「待派发」', 2200);
         await kanbanLoad(true);
+        if (KB.dispatch && KB.dispatch.open && typeof kbDispatchLoadWorkers === 'function') kbDispatchLoadWorkers();
         if (KB.detailId === id) await openKanbanTask(id, true);
       } catch (e) {
         toast('提交失败：' + ((e && e.message) || '未知错误'), 3400);
@@ -1160,7 +1160,7 @@ async function kbReassignTask(taskId, host) {
   const sel = $('#kbd-assignee');
   if (!sel) return;
   const name = String(sel.value || '');
-  const btn = host ? host.querySelector(`[data-kb-reassign="${id}"]`) : null;
+  const btn = host ? host.querySelector(`[data-kb-reassign="${CSS.escape(id)}"]`) : null;
   if (btn) btn.disabled = true;
   try {
     const r = await a.kanbanReassign(taskId, { assignee: name, board: KB.filters.board || '' });
@@ -1195,11 +1195,15 @@ function kbDeleteTask(id, host) {
     confirmLabel: '确认删除',
     danger: true,
     onGo: async () => {
-      const r = await a.kanbanDeleteTask(id, kbParams());
-      if (!r || !r.ok) { toast('删除失败：' + ((r && r.error) || '未知错误'), 3600); return; }
-      toast('任务已删除', 2200);
-      closeKanbanDrawer();
-      await kanbanLoad(true);
+      try {
+        const r = await a.kanbanDeleteTask(id, kbParams());
+        if (!r || !r.ok) { toast('删除失败：' + ((r && r.error) || '未知错误'), 3600); return; }
+        toast('任务已删除', 2200);
+        if (KB.detailId === id) closeKanbanDrawer();
+        await kanbanLoad(true);
+      } catch (e) {
+        toast('删除失败：' + ((e && e.message) || '未知错误'), 3600);
+      }
     },
   });
 }

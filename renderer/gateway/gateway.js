@@ -27,17 +27,23 @@ function closeGatewayPage() {
   const out = $('#gw-cli-out'); if (out) { out.hidden = true; out.textContent = ''; }
 }
 
+let gwLoadSeq = 0;
 async function loadGatewayOverview() {
+  const seq = ++gwLoadSeq;
   const stateEl = $('#gw-service-state');
   if (stateEl) stateEl.textContent = '读取中…';
   const api = window.hermesAPI;
+  let nextData;
   if (!api || !api.gwOverview) {
-    gwData = { ok: false, error: '此页需要在 Hermes 桌面端运行（Demo 模式无本地配置）', platforms: [] };
+    nextData = { ok: false, error: '此页需要在 Hermes 桌面端运行（Demo 模式无本地配置）', platforms: [] };
   } else {
-    try { gwData = await api.gwOverview(); }
-    catch (e) { gwData = { ok: false, error: e.message, platforms: [] }; }
+    try { nextData = await api.gwOverview(); }
+    catch (e) { nextData = { ok: false, error: e.message, platforms: [] }; }
   }
-  renderGatewayPage();
+  if (seq !== gwLoadSeq) return;
+  gwData = nextData;
+  const p = $('#gateway-page');
+  if (p && !p.hidden) renderGatewayPage();
 }
 
 function gwStatusOf(p) {
@@ -53,6 +59,7 @@ function renderGatewayPage() {
   const stateEl = $('#gw-service-state'), metaEl = $('#gw-service-meta'), dot = $('#gw-live-dot');
   if (!d.ok) {
     if (stateEl) stateEl.textContent = '无法读取';
+    if (dot) dot.classList.toggle('on', false);
     if (metaEl) metaEl.textContent = d.error || '';
   } else {
     if (stateEl) stateEl.textContent = d.running ? '运行中' : '已停止';
@@ -143,7 +150,12 @@ function gwCardHtml(p) {
 }
 
 function gwCopy(text) {
-  try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text); return true; } } catch {}
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(() => {});
+      return true;
+    }
+  } catch {}
   const ta = document.createElement('textarea');
   ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
   document.body.appendChild(ta); ta.select();
@@ -220,6 +232,7 @@ function gwRunAction(op) {
     } finally {
       gwActionBusy = false;
       btns.forEach((b) => { b.disabled = false; });
+      renderGatewayPage();
     }
   };
 }

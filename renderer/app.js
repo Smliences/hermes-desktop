@@ -55,7 +55,11 @@ function setActiveTab(id, silent) {
   if (_cur) _cur.unread = false;
   if (_sc) _sc._userScrolledAway = !!(_cur && _cur._scrolledAway);
   closeSubpages();
-  document.querySelectorAll('.vt').forEach((b) => b.classList.toggle('active', b.dataset.view === 'chat'));
+  document.querySelectorAll('.vt').forEach((b) => {
+    const on = b.dataset.view === 'chat';
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
   renderTabs(); renderChat(); renderSessions(); updateStatus();
   if (_sc && _cur && _cur._scrolledAway && typeof _cur._scrollTop === 'number') {
     _sc.scrollTop = _cur._scrollTop;
@@ -387,7 +391,11 @@ function initFocusRefresh() {
 document.querySelectorAll('.vt').forEach((b) => {
   b.onclick = () => {
     state.view = b.dataset.view;
-    document.querySelectorAll('.vt').forEach((x) => x.classList.toggle('active', x === b));
+    document.querySelectorAll('.vt').forEach((x) => {
+      const on = x === b;
+      x.classList.toggle('active', on);
+      x.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
     renderChat();
   };
 });
@@ -553,6 +561,16 @@ $('#chat').addEventListener('click', (e) => {
     }
     return;
   }
+});
+$('#chat').addEventListener('input', (e) => {
+  const inp = e.target && e.target.closest && e.target.closest('[data-clarify-input]');
+  if (!inp) return;
+  const msg = inp.closest('.msg');
+  const item = msg && msg._item;
+  const qid = inp.dataset.clarifyInput || '';
+  if (!item || !qid || item.settled) return;
+  item.customInputs = item.customInputs || {};
+  item.customInputs[qid] = String(inp.value || '');
 });
 
 /* ---------- 危险操作审批与服务端交互提问（clarify / sudo / secret） ---------- */
@@ -724,7 +742,10 @@ async function init() {
   newTab();
   updateStatus();
   if (hasNative) {
-    api.onEvent(({ tabId, evt }) => { state.turnTab.set(evt.turnId, tabId); routeEvent(evt); });
+    api.onEvent(({ tabId, evt }) => {
+      if (evt && evt.turnId) state.turnTab.set(evt.turnId, tabId);
+      routeEvent(evt, tabId);
+    });
     api.onError(({ tabId, message }) => {
       const tab = state.tabs.find((t) => t.id === tabId); if (!tab) return;
       tab.items.push({ kind: 'error', text: message, failure: parseFailure('', message) });
@@ -743,16 +764,21 @@ async function init() {
       tab.items.push({ kind: 'user', text: String(text), ts: Date.now(), fromOrb: true });
       tab.running = true;
       tab.showTyping = true;
+      tab.startedAt = Date.now();
+      tab.deltas = 0;
+      tab.segDeltas = 0;
+      tab.usageBase = (tab.usage && tab.usage.total) || 0;
       tab.activity = '思考中…';
       if (tab.title === '新会话') tab.title = String(text).slice(0, 24);
       if (tab.id === state.activeTabId) { renderChat(); syncActivityBar(); syncComposerState(); }
       renderTabs();
+      if (typeof renderSessions === 'function') renderSessions();
     });
     // 小窗里点了「允许 / 拒绝」：主窗口那张卡立刻收口，
     // 否则它 24s 的自动拒绝定时器还会对同一个 requestId 再表一次态。
     // 球下拉选了某个 profile 里的会话：主进程已经先展开主窗，这里只负责
     // 「切 profile（复用既有后端重启链路）」或「直接打开当前 profile 的会话」。
-    if (api.onOrbOpenSession) api.onOrbOpenSession((p) => {
+    if (api.onOrbOpenSession) api.onOrbOpenSession(async (p) => {
       if (!p || !p.profile) return;
       if (p.needsSwitch) {
         // doSwitchProfile 内部会 location.reload()；把待打开会话记到
@@ -762,7 +788,10 @@ async function init() {
             profile: p.profile, sessionId: p.sessionId || '', at: Date.now(),
           }));
         } catch {}
-        doSwitchProfile(p.profile);
+        const ok = await doSwitchProfile(p.profile);
+        if (!ok) {
+          try { sessionStorage.removeItem('orb:open-session'); } catch {}
+        }
         return;
       }
       if (p.sessionId) openSession(p.sessionId);
@@ -812,7 +841,11 @@ async function init() {
     if (raw) {
       sessionStorage.removeItem('orb:open-session');
       const p = JSON.parse(raw);
-      if (p && p.sessionId && Number.isFinite(p.at) && Date.now() - p.at < 30000) {
+      const curPf = (typeof pfSnapshot !== 'undefined' && pfSnapshot && pfSnapshot.current)
+        || ($('#pf-name') && $('#pf-name').textContent.trim())
+        || '';
+      const pfOk = !p.profile || !curPf || p.profile === curPf;
+      if (p && p.sessionId && pfOk && Number.isFinite(p.at) && Date.now() - p.at < 30000) {
         openSession(p.sessionId);
       }
     }

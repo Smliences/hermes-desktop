@@ -200,9 +200,11 @@ async function kbDispatchRun(dryRun) {
       kbDpState('派发失败', 'err');
     }
   } finally {
-    KB.dispatch.busy = false;
-    if (preview) preview.disabled = false;
-    kbRenderCapacity(); // 含「并发已满则禁用真派发」，不能无条件放开按钮
+    if (my === KB.dispatch.epoch) {
+      KB.dispatch.busy = false;
+      if (preview) preview.disabled = false;
+      kbRenderCapacity(); // 含「并发已满则禁用真派发」，不能无条件放开按钮
+    }
   }
 }
 function kbDispatchConfirm() {
@@ -223,24 +225,5 @@ function kbDispatchConfirm() {
     note: `本看板并发上限 ${max}，当前在跑 ${cap.running} 个 worker，本次最多新增 ${cap.room} 个：它们会以各自的受让人 profile（hermes -p <受让人>）启动，可能消耗模型额度；调度器还会顺带回收超时 / 崩溃的 worker。这是真实写入，不是预览。`,
     confirmLabel: '确认派发',
     onGo: () => kbDispatchRun(false),
-  });
-}
-/** 抽屉里的「提交派发」：把 triage / todo / blocked 等推进到 ready。 */
-function kbSubmitTask(id, host) {
-  if (!/^t_[A-Za-z0-9_-]{1,64}$/.test(String(id || ''))) return;
-  const a = kbApi();
-  if (!host || !a || !a.kanbanSubmitTask) { toast('此页需要 Hermes 桌面端才能提交派发', 1800); return; }
-  opConfirm(host, {
-    title: '把这个任务提交派发？',
-    cmd: `PATCH /api/plugins/kanban/tasks/${id}  { status: "ready" }`,
-    note: '状态推进到 ready 后，运行中的调度器（默认每 60 秒一次）可能立即认领它并启动 agent worker，产生模型调用。若不想被自动派发，请让任务留在 triage / todo。',
-    confirmLabel: '提交派发',
-    onGo: async () => {
-      const r = await a.kanbanSubmitTask(id, kbParams());
-      if (!r || !r.ok) { toast('提交失败：' + ((r && r.error) || '未知错误'), 2600); return; }
-      toast('任务已进入 ready 队列', 1800);
-      await kanbanLoad(true); // 写后回读
-      if (KB.dispatch.open) kbDispatchLoadWorkers();
-    },
   });
 }

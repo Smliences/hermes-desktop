@@ -180,8 +180,10 @@ function createOrbChat(opts) {
     const area = screen.getDisplayMatching(b).workArea;
     const width = Math.min(b.width, area.width);
     const height = Math.min(b.height, area.height);
-    const x = clamp(b.x, area.x + EDGE, area.x + area.width - width - EDGE);
-    const y = clamp(b.y, area.y + EDGE, area.y + area.height - height - EDGE);
+    const maxX = Math.max(area.x + EDGE, area.x + area.width - width - EDGE);
+    const maxY = Math.max(area.y + EDGE, area.y + area.height - height - EDGE);
+    const x = clamp(b.x, area.x + EDGE, maxX);
+    const y = clamp(b.y, area.y + EDGE, maxY);
     if (x !== b.x || y !== b.y || width !== b.width || height !== b.height) {
       win.setBounds({ x: Math.round(x), y: Math.round(y), width, height });
     }
@@ -245,8 +247,9 @@ function createOrbChat(opts) {
       }
     });
     win.webContents.setWindowOpenHandler(({ url }) => {
-      if (safeExternal(url)) shell.openExternal(url);
-      else log.warn('orbchat', 'blocked window.open', { url: String(url || '').slice(0, 120) });
+      let origin = '';
+      try { origin = new URL(url).origin; } catch {}
+      log.warn('orbchat', 'blocked window.open', { origin: origin || 'invalid' });
       return { action: 'deny' };
     });
     win.setAlwaysOnTop(true, 'pop-up-menu', 1);

@@ -183,6 +183,8 @@ function kbSetColTarget(next) {
 }
 /** 指针靠近 chip 行或看板横向区的左右边缘就自动横向滚动 */
 function kbDragAutoScroll(x, y) {
+  KbDrag.vel = 0; KbDrag.scrollEl = null;
+  KbDrag.velY = 0; KbDrag.scrollYEl = null;
   const row = $('#kb-dock-workers'), dock = $('#kb-dock');
   if (row && dock) {
     const d = dock.getBoundingClientRect();
@@ -193,8 +195,6 @@ function kbDragAutoScroll(x, y) {
     }
   }
   const board = $('#kb-scroll') || $('#kb-columns');
-  KbDrag.vel = 0; KbDrag.scrollEl = null;
-  KbDrag.velY = 0; KbDrag.scrollYEl = null;
   if (board && board.scrollWidth > board.clientWidth + 1) {
     const br = board.getBoundingClientRect();
     if (y >= br.top && y <= br.bottom) {
@@ -255,7 +255,7 @@ function kbDragReset(instant) {
   if (dock) dock.classList.remove('is-drag');
   KbDrag.armed = false; KbDrag.on = false; KbDrag.id = ''; KbDrag.title = '';
   KbDrag.status = ''; KbDrag.card = null; KbDrag.ghost = null; KbDrag.target = null;
-  KbDrag.col = null; KbDrag.vel = 0; KbDrag.gh = 0;
+  KbDrag.col = null; KbDrag.vel = 0; KbDrag.velY = 0; KbDrag.scrollEl = null; KbDrag.scrollYEl = null; KbDrag.gh = 0;
   kbDockHint(KB_DOCK_IDLE);
   return wasOn;
 }

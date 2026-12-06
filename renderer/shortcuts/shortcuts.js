@@ -61,10 +61,16 @@ function findPaintCount() {
   const el = $('#find-count');
   if (!el) return;
   const n = FIND_STATE.ranges.length;
-  if (!FIND_STATE.query) { el.textContent = '0/0'; el.classList.remove('empty'); return; }
+  const prev = $('#find-prev'), next = $('#find-next');
+  if (!FIND_STATE.query) {
+    el.textContent = '0/0';
+    el.classList.remove('empty');
+    if (prev) prev.disabled = true;
+    if (next) next.disabled = true;
+    return;
+  }
   el.textContent = n ? `${FIND_STATE.index + 1}/${n}` : '0/0';
   el.classList.toggle('empty', !n);
-  const prev = $('#find-prev'), next = $('#find-next');
   if (prev) prev.disabled = !n;
   if (next) next.disabled = !n;
 }
@@ -259,7 +265,7 @@ function comboFromEvent(e) {
     else if (CODE_KEY_MAP[code]) k = CODE_KEY_MAP[code];
   }
   // '?' 是 shift+/ 的产物，作为固定别名直接归一化，避免记成 shift+?
-  if (k === '?') return '?';
+  if (k === '?' && !e.metaKey && !e.ctrlKey && !e.altKey) return '?';
   parts.push(k);
   return parts.join('+');
 }
@@ -391,6 +397,13 @@ window.addEventListener('keydown', (e) => {
         else if (dpCard) dpCard.remove();
         else if (!$('#kb-dispatch-panel').hidden) kbDispatchToggle(false);
         else closeKanbanPage();
+      } else if (pg.id === 'groups-page') {
+        if (typeof GRP !== 'undefined' && GRP.mentionOpen && typeof grpCloseMention === 'function') grpCloseMention();
+        else if (typeof GRP !== 'undefined' && GRP.modelModal && GRP.modelModal.open && typeof grpCloseModelModal === 'function') grpCloseModelModal();
+        else if (typeof GRP !== 'undefined' && GRP.createOpen && typeof grpCloseCreateModal === 'function') grpCloseCreateModal();
+        else if (typeof GRP !== 'undefined' && GRP.drawerOpen && typeof grpRenderStage === 'function') {
+          GRP.drawerOpen = false; GRP.drawerDirty = false; GRP.disbandConfirm = false; grpRenderStage();
+        } else if (typeof closeGroupsPage === 'function') closeGroupsPage();
       } else toggleSubpage(pg, false);
       return;
     }
@@ -585,13 +598,17 @@ function retryFailedTurn(item) {
     openModelPicker();
     return;
   }
-  retryFrom(target);
-  toast('已用 ' + (state.config.model || '默认模型') + ' 重新发起');
+  const ok = retryFrom(target);
+  if (ok !== false) toast('已用 ' + (state.config.model || '默认模型') + ' 重新发起');
 }
 function setView(view) {
   const v = view === 'trace' ? 'trace' : 'chat';
   state.view = v;
-  document.querySelectorAll('.vt').forEach((b) => b.classList.toggle('active', b.dataset.view === v));
+  document.querySelectorAll('.vt').forEach((b) => {
+    const on = b.dataset.view === v;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
   renderChat();
 }
 

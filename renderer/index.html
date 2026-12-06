@@ -124,9 +124,9 @@
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M4.5 6.5l2.2 1.5-2.2 1.5M8.3 10h3.2"/></svg>
           </button>
         </div>
-        <nav id="view-tabs" aria-label="视图切换">
-          <button class="vt active" data-view="chat">对话</button>
-          <button class="vt" data-view="trace">轨迹</button>
+        <nav id="view-tabs" role="tablist" aria-label="视图切换">
+          <button type="button" class="vt active" role="tab" aria-selected="true" data-view="chat">对话</button>
+          <button type="button" class="vt" role="tab" aria-selected="false" data-view="trace">轨迹</button>
         </nav>
       </header>
 

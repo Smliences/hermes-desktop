@@ -196,7 +196,7 @@
 .us-trigger.is-open .us-caret { transform: rotate(180deg); }
 
 .us-pop {
-  position: fixed; z-index: 220; max-height: 272px; overflow-y: auto;
+  position: fixed; z-index: calc(var(--z-modal) + 20); max-height: 272px; overflow-y: auto;
   padding: 6px; border: 1px solid var(--glass-pop-border); border-radius: 14px;
   background: var(--glass-pop-bg); color: var(--text); box-shadow: var(--glass-pop-shadow);
   backdrop-filter: blur(22px) saturate(180%);

@@ -211,8 +211,7 @@ function setModel(m, provider) {
   state.config.model = m;
   if (provider !== undefined) state.config.modelProvider = provider || '';
   if (hasNative) {
-    api.setConfig({ model: state.config.model });
-    api.setConfig({ modelProvider: state.config.modelProvider || '' });
+    api.setConfig({ model: state.config.model, modelProvider: state.config.modelProvider || '' });
   }
   // 用户已主动做出选择，本次会话不再反复提示漂移
   dismissModelDrift();

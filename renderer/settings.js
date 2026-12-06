@@ -175,6 +175,8 @@ function toggleSettings(show) {
     const activeNav = $('#set-nav .set-nav-item.active') || $('#set-close');
     if (activeNav) { try { activeNav.focus({ preventScroll: true }); } catch {} }
   } else {
+    if (typeof window.closeUiSelects === 'function') window.closeUiSelects();
+    if (typeof subscribeCatalog === 'function') subscribeCatalog(null);
     settingsDraft = {};
     if (typeof applySettings === 'function') applySettings();
   }
@@ -312,76 +314,90 @@ function buildControl(c) {
   }
   if (c.type === 'cards') {
     const wrap = document.createElement('div'); wrap.className = 'set-cards';
-    const render = () => {
-      wrap.innerHTML = '';
-      c.options.forEach((o) => {
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.className = 'set-card' + (o.v === val() ? ' active' : '');
-        const icoHtml = THEME_CARD_ICONS[o.v] || esc(o.ico);
-        card.innerHTML = `<span class="set-card-ico" aria-hidden="true">${icoHtml}</span>${esc(o.label)}`;
-        card.onclick = () => { settingsDraft[c.key] = o.v; markSettingsDirty(); previewSettingsIfLive(c.key); render(); };
-        wrap.appendChild(card);
+    const cards = c.options.map((o) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      const icoHtml = THEME_CARD_ICONS[o.v] || esc(o.ico);
+      card.innerHTML = `<span class="set-card-ico" aria-hidden="true">${icoHtml}</span>${esc(o.label)}`;
+      card.onclick = () => { settingsDraft[c.key] = o.v; markSettingsDirty(); previewSettingsIfLive(c.key); sync(); };
+      wrap.appendChild(card);
+      return { o, card };
+    });
+    const sync = () => {
+      const cur = val();
+      cards.forEach(({ o, card }) => {
+        const active = o.v === cur;
+        card.className = 'set-card' + (active ? ' active' : '');
+        card.setAttribute('aria-pressed', active ? 'true' : 'false');
       });
     };
-    render();
+    sync();
     return wrap;
   }
   if (c.type === 'presets') {
     const wrap = document.createElement('div'); wrap.className = 'set-preset-grid';
-    const render = () => {
-      wrap.innerHTML = '';
-      c.options.forEach((o) => {
-        const card = document.createElement('button');
-        card.type = 'button';
-        const active = o.v === val();
+    const cards = c.options.map((o) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.innerHTML = `<span class="set-preset-swatch" style="background:${o.swatch}" aria-hidden="true"></span>` +
+        `<span class="set-preset-meta"><strong>${esc(o.label)}</strong><span>${esc(o.desc || '')}</span></span>`;
+      card.onclick = () => { settingsDraft[c.key] = o.v; markSettingsDirty(); previewSettingsIfLive(c.key); sync(); };
+      wrap.appendChild(card);
+      return { o, card };
+    });
+    const sync = () => {
+      const cur = val();
+      cards.forEach(({ o, card }) => {
+        const active = o.v === cur;
         card.className = 'set-preset-card' + (active ? ' active' : '');
         card.setAttribute('aria-pressed', active ? 'true' : 'false');
-        card.innerHTML = `<span class="set-preset-swatch" style="background:${o.swatch}" aria-hidden="true"></span>` +
-          `<span class="set-preset-meta"><strong>${esc(o.label)}</strong><span>${esc(o.desc || '')}</span></span>`;
-        card.onclick = () => { settingsDraft[c.key] = o.v; markSettingsDirty(); previewSettingsIfLive(c.key); render(); };
-        wrap.appendChild(card);
       });
     };
-    render();
+    sync();
     return wrap;
   }
   if (c.type === 'segmented') {
     const wrap = document.createElement('div'); wrap.className = 'set-seg';
-    const render = () => {
-      wrap.innerHTML = '';
-      c.options.forEach((o) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        const active = o.v === val();
+    const btns = c.options.map((o) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = o.label;
+      btn.onclick = () => { settingsDraft[c.key] = o.v; markSettingsDirty(); previewSettingsIfLive(c.key); sync(); };
+      wrap.appendChild(btn);
+      return { o, btn };
+    });
+    const sync = () => {
+      const cur = val();
+      btns.forEach(({ o, btn }) => {
+        const active = o.v === cur;
         btn.className = active ? 'on' : '';
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-        btn.textContent = o.label;
-        btn.onclick = () => { settingsDraft[c.key] = o.v; markSettingsDirty(); previewSettingsIfLive(c.key); render(); };
-        wrap.appendChild(btn);
       });
     };
-    render();
+    sync();
     return wrap;
   }
   if (c.type === 'accents') {
     const wrap = document.createElement('div'); wrap.className = 'set-accent-row';
-    const render = () => {
-      wrap.innerHTML = '';
-      c.options.forEach((o) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        const active = o.v === val();
+    const btns = c.options.map((o) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.style.background = o.color;
+      btn.title = o.label;
+      btn.setAttribute('aria-label', o.label);
+      btn.onclick = () => { settingsDraft[c.key] = o.v; markSettingsDirty(); previewSettingsIfLive(c.key); sync(); };
+      wrap.appendChild(btn);
+      return { o, btn };
+    });
+    const sync = () => {
+      const cur = val();
+      btns.forEach(({ o, btn }) => {
+        const active = o.v === cur;
         btn.className = 'set-accent-dot' + (active ? ' on' : '');
-        btn.style.background = o.color;
-        btn.title = o.label;
-        btn.setAttribute('aria-label', o.label);
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-        btn.onclick = () => { settingsDraft[c.key] = o.v; markSettingsDirty(); previewSettingsIfLive(c.key); render(); };
-        wrap.appendChild(btn);
       });
     };
-    render();
+    sync();
     return wrap;
   }
   if (c.type === 'action') {
@@ -401,6 +417,8 @@ function buildControl(c) {
 /* 异步 custom 面板的代次戳：切分类后旧 CLI 结果不得写进新面板。 */
 let settingsPanelEpoch = 0;
 function renderSettingsPanel() {
+  if (typeof window.closeUiSelects === 'function') window.closeUiSelects();
+  if (typeof subscribeCatalog === 'function') subscribeCatalog(null);
   const cat = SETTINGS_CATEGORIES.find((c) => c.id === settingsCat);
   const panel = $('#set-panel'); panel.innerHTML = '';
   settingsPanelEpoch++;
@@ -769,7 +787,8 @@ function renderHealthPanel(panel, cat) {
   panel.appendChild(head);
   const actions = document.createElement('div'); actions.className = 'hc-actions';
   const runQuick = document.createElement('button');
-  runQuick.type = 'button'; runQuick.className = 'hc-quick'; runQuick.textContent = '运行快速检查（4 项）';
+  runQuick.type = 'button'; runQuick.className = 'hc-quick';
+  runQuick.textContent = healthRunning ? '运行中…' : '运行快速检查（4 项）';
   runQuick.disabled = !isNativeCLI() || healthRunning;
   const note = document.createElement('span'); note.className = 'hc-note';
   note.textContent = '命令由服务层白名单固定，串行执行，均不带 --fix / --live，不发真实网络探测。';
@@ -817,7 +836,14 @@ function renderHealthPanel(panel, cat) {
       }
       if (settingsPanelEpoch === myEpoch) toast('快速检查完成', 1400);
     } finally {
-      healthRunning = false; runQuick.disabled = false; runQuick.textContent = '运行快速检查（4 项）';
+      healthRunning = false;
+      runQuick.disabled = !isNativeCLI();
+      runQuick.textContent = '运行快速检查（4 项）';
+      const liveBtn = $('#set-panel .hc-quick');
+      if (liveBtn && liveBtn !== runQuick) {
+        liveBtn.disabled = !isNativeCLI();
+        liveBtn.textContent = '运行快速检查（4 项）';
+      }
     }
   };
 }
@@ -878,14 +904,30 @@ async function refreshProfileChip() {
   $('#pf-chip').title = `当前 Profile：${snap.current}（点击切换）`;
 }
 
+let pfSwitching = false;
 /** 真正执行切换：主进程停后端 → 换 home → 重新拉起，随后重载渲染层重建所有列表。 */
 async function doSwitchProfile(name) {
   if (!pfNative()) { toast('当前环境不支持切换 Profile', 2200); return false; }
+  if (pfSwitching) return false;
+  pfSwitching = true;
   toast(`正在切换到 ${name}…`, 2000);
   let r;
-  try { r = await api.profileSwitch(name); } catch (e) { toast('切换失败：' + (e?.message || e), 3000); return false; }
-  if (!r || !r.ok) { toast('切换失败：' + ((r && r.error) || '未知错误'), 3000); return false; }
-  if (r.changed === false) return true;
+  try {
+    r = await api.profileSwitch(name);
+  } catch (e) {
+    pfSwitching = false;
+    toast('切换失败：' + (e?.message || e), 3000);
+    return false;
+  }
+  if (!r || !r.ok) {
+    pfSwitching = false;
+    toast('切换失败：' + ((r && r.error) || '未知错误'), 3000);
+    return false;
+  }
+  if (r.changed === false) {
+    pfSwitching = false;
+    return true;
+  }
   location.reload();
   return true;
 }

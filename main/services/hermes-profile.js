@@ -91,7 +91,7 @@ function pluginsDir(name) { return path.join(home(name), 'plugins'); }
 /** 终端 CLI 的 sticky 默认（只读，仅用于设置页提示差异）。 */
 function cliActive() {
   try {
-    const n = fs.readFileSync(path.join(root(), 'active_profile'), 'utf8-sig').trim();
+    const n = fs.readFileSync(path.join(root(), 'active_profile'), 'utf8').replace(/^\uFEFF/, '').trim();
     return n || 'default';
   } catch { return 'default'; }
 }
@@ -154,7 +154,6 @@ function setCurrent(name) {
   if (!validName(name)) return { ok: false, error: 'profile 名称无效' };
   if (!exists(name)) return { ok: false, error: `profile 不存在：${name}` };
   if (name === currentName) return { ok: true, changed: false, snapshot: snapshot() };
-  currentName = name;
   try {
     fs.mkdirSync(path.dirname(storePath), { recursive: true });
     const tmp = storePath + '.tmp';
@@ -163,6 +162,7 @@ function setCurrent(name) {
   } catch (err) {
     return { ok: false, error: `保存选择失败：${err.message}` };
   }
+  currentName = name;
   const snap = snapshot();
   for (const fn of listeners) { try { fn(name, snap); } catch {} }
   return { ok: true, changed: true, snapshot: snap };

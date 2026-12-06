@@ -317,6 +317,8 @@ async function kbMkdirSubmit() {
     }
     kbMkdirToggle(false);
     toast('已新建文件夹 ' + dir, 2000);
+  } catch (e) {
+    kbModalErr((e && e.message) || '新建文件夹失败');
   } finally {
     if (okBtn) okBtn.disabled = false;
   }

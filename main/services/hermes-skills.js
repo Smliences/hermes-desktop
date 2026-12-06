@@ -124,8 +124,12 @@ yamlCfg.watch(() => {
 
 /** 作废内存 + 磁盘缓存（切换 profile 后必须走这里，别让旧 profile 的
  *  磁盘列表在下一次读取时被当成缓存再拿出来）。 */
+let _gen = 0;
 function invalidate() {
+  _gen += 1;
+  if (_diskTimer) { clearTimeout(_diskTimer); _diskTimer = null; }
   _cache = null;
+  _inflight = null;
   _diskTried = false;
   const file = cachePath();
   if (file) { try { fs.unlinkSync(file); } catch {} }
@@ -134,7 +138,9 @@ function invalidate() {
 /** 真正跑一次枚举（Python）；并发调用共享同一个 in-flight。 */
 function refresh() {
   if (_inflight) return _inflight;
-  _inflight = (async () => {
+  const gen = _gen;
+  const prof = profile.current();
+  const p = (async () => {
     const rt = resolveRuntime();
     if (!rt) return { ok: false, error: 'hermes 运行时未找到', skills: [], disabled: [] };
     const script = BOOT.replace('<ROOT>', rt.root) + `
@@ -149,15 +155,20 @@ print(json.dumps({'skills': skills, 'disabled': disabled}, ensure_ascii=False))
     }
     try {
       const data = JSON.parse(r.stdout.trim().split('\n').pop());
-      _cache = { skills: data.skills || [], disabled: data.disabled || [], at: Date.now() };
-      writeDisk();
-      emit();
-      return { ok: true, skills: _cache.skills, disabled: _cache.disabled };
+      const skills = data.skills || [];
+      const disabled = data.disabled || [];
+      if (gen === _gen && profile.current() === prof) {
+        _cache = { skills, disabled, at: Date.now() };
+        writeDisk();
+        emit();
+      }
+      return { ok: true, skills, disabled };
     } catch (err) {
       return { ok: false, error: `JSON 解析失败：${err.message}`, skills: [], disabled: [] };
     }
-  })().finally(() => { _inflight = null; });
-  return _inflight;
+  })().finally(() => { if (_inflight === p) _inflight = null; });
+  _inflight = p;
+  return p;
 }
 
 /**

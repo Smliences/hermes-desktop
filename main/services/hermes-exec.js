@@ -86,6 +86,7 @@ function runExecFile(bin, argv, opts = {}) {
       });
       child.on('error', (err) => finish({ ok: false, timedOut: false, code: -1, text: '', error: String(err) }));
       if (child.stdin) {
+        child.stdin.on('error', () => {});
         if (input) child.stdin.write(input);
         child.stdin.end();
       }

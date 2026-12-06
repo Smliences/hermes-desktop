@@ -49,7 +49,8 @@ let _inflight = null;
  *  （回合结束时 liveByTab 会清空），所以这里缓存一份，失效时清空重取。 */
 const _liveByStored = new Map();
 
-function invalidate() { _cache = null; _inflight = null; _liveByStored.clear(); }
+let _gen = 0;
+function invalidate() { _gen += 1; _cache = null; _inflight = null; _liveByStored.clear(); }
 /** 仅清理活会话 id 映射（serve 重启但未切 profile 时调用，目录缓存仍可复用）。 */
 function invalidateLiveSessions() { _liveByStored.clear(); }
 
@@ -144,12 +145,15 @@ async function catalog(gw) {
   if (_inflight) return _inflight;
   if (!gw) return emptyCatalog('gateway 未连接');
 
-  _inflight = (async () => {
+  const gen = _gen;
+  const p = (async () => {
     try {
       // 只读、无副作用，不需要 session_id；profile 由主进程的连接身份决定，渲染层无权指定
       const raw = await gw.rpc('commands.catalog', key ? { profile: key } : {}, CATALOG_TIMEOUT_MS);
       const data = { ok: true, at: Date.now(), ...normalizeCatalog(raw) };
-      _cache = { key, at: Date.now(), data };
+      if (gen === _gen && (profile.current() || '') === key) {
+        _cache = { key, at: Date.now(), data };
+      }
       log.info('commands', 'catalog', { count: data.commands.length, categories: data.categories.length });
       return data;
     } catch (err) {
@@ -157,10 +161,11 @@ async function catalog(gw) {
       log.warn('commands', 'catalog failed', { err: msg });
       return emptyCatalog(msg);
     } finally {
-      _inflight = null;
+      if (_inflight === p) _inflight = null;
     }
   })();
-  return _inflight;
+  _inflight = p;
+  return p;
 }
 
 /**

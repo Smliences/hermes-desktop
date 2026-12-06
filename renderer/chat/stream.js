@@ -82,7 +82,11 @@ function renderChat() {
     const backBtn = empty.querySelector('#trace-back-chat');
     if (backBtn) backBtn.onclick = () => {
       state.view = 'chat';
-      document.querySelectorAll('.vt').forEach((b) => b.classList.toggle('active', b.dataset.view === 'chat'));
+      document.querySelectorAll('.vt').forEach((b) => {
+        const on = b.dataset.view === 'chat';
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
       renderChat();
     };
     $('#landing').hidden = true;
@@ -498,9 +502,12 @@ function renderItem(item, header = false, sub = false) {
           }).join('')}</div>`
         : '';
       const curText = String((item.answers || {})[q.qid] || '');
+      const draftVal = item.customInputs && typeof item.customInputs[q.qid] === 'string'
+        ? item.customInputs[q.qid]
+        : (choices ? '' : curText);
       const inputHtml = item.settled
         ? (curText ? `<div class="cl-ans">${esc(curText)}</div>` : '')
-        : `<input type="text" class="cl-input" data-clarify-input="${esc(q.qid)}" value="${esc(choices ? '' : curText)}" placeholder="${choices ? '或输入自定义补充…' : '输入你的回答…'}" />`;
+        : `<input type="text" class="cl-input" data-clarify-input="${esc(q.qid)}" value="${esc(draftVal)}" placeholder="${choices ? '或输入自定义补充…' : '输入你的回答…'}" />`;
       return `<div class="cl-q"><div class="cl-qt">${idx + 1}. ${esc(q.question)}${q.multiSelect ? ' <span class="cl-tag">可多选</span>' : ''}</div>${choices}${inputHtml}</div>`;
     }).join('');
     const acts = item.settled

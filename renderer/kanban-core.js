@@ -471,6 +471,7 @@ function closeKanbanPage() {
     renderRailKanban(); // rail 还在看：保留轮询，也别作废在途响应
   } else {
     kanbanStopPolling();
+    KB.busy = false;
     KB.epoch += 1; // 作废所有在途响应
   }
   KB.detailEpoch += 1;

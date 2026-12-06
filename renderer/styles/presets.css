@@ -25,17 +25,17 @@
   --radius: 11px; --radius-lg: 16px;
 }
 
-/* ── 2. 强调色（浅色 & 深色均保证文本对比度 >= 4.5:1） ── */
+/* ── 2. 强调色（浅色 & 深色均保证文本与填充按钮对比度 >= 4.5:1） ── */
 [data-accent="blue"] {
   --blue: #007aff; --blue-text: #0066d6; --accent: #007aff;
   --blue-soft: rgba(0, 122, 255, 0.11);
 }
 [data-accent="terracotta"] {
-  --blue: #c96442; --blue-text: #a94b2b; --accent: #c96442;
+  --blue: #b85332; --blue-text: #a94b2b; --accent: #c96442;
   --blue-soft: rgba(201, 100, 66, 0.13);
 }
 [data-accent="emerald"] {
-  --blue: #0f9f6e; --blue-text: #047857; --accent: #0f9f6e;
+  --blue: #047857; --blue-text: #047857; --accent: #0f9f6e;
   --blue-soft: rgba(15, 159, 110, 0.12);
 }
 [data-accent="violet"] {
@@ -52,19 +52,19 @@
   --blue-soft: rgba(59, 130, 246, 0.18);
 }
 [data-theme="dark"][data-accent="terracotta"] {
-  --blue: #d97757; --blue-text: #f3a68c; --accent: #d97757;
+  --blue: #b85332; --blue-text: #f3a68c; --accent: #d97757;
   --blue-soft: rgba(217, 119, 87, 0.20);
 }
 [data-theme="dark"][data-accent="emerald"] {
-  --blue: #10b981; --blue-text: #6ee7b7; --accent: #10b981;
+  --blue: #047857; --blue-text: #6ee7b7; --accent: #10b981;
   --blue-soft: rgba(16, 185, 129, 0.18);
 }
 [data-theme="dark"][data-accent="violet"] {
-  --blue: #8b5cf6; --blue-text: #c4b5fd; --accent: #8b5cf6;
+  --blue: #7c3aed; --blue-text: #c4b5fd; --accent: #8b5cf6;
   --blue-soft: rgba(139, 92, 246, 0.20);
 }
 [data-theme="dark"][data-accent="graphite"] {
-  --blue: #6b7280; --blue-text: #e5e7eb; --accent: #9ca3af;
+  --blue: #4b5563; --blue-text: #e5e7eb; --accent: #9ca3af;
   --blue-soft: rgba(156, 163, 175, 0.18);
 }
 
@@ -196,6 +196,12 @@
   backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
   -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
 }
+[data-theme="dark"][data-preset="liquid-glass"] #composer,
+[data-theme="dark"][data-preset="liquid-glass"] .grp-composer {
+  background: var(--glass-card-bg);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
 
 /* ── 5. 预设：极简纯平（Minimal Flat · 零模糊低功耗） ── */
 [data-preset="minimal-flat"] {
@@ -206,6 +212,7 @@
   --card-shadow: none;
   --elev-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
   --elev: 0 4px 16px rgba(15, 23, 42, 0.10);
+  --glass-pop-shadow: 0 6px 20px rgba(15, 23, 42, 0.12);
   --glass-bg: #ffffff;
   --glass-bg-hover: #f6f7f9;
   --glass-pop-bg: #ffffff;
@@ -226,6 +233,9 @@
   --sidebar-fill: #111216;
   --canvas: #16181d;
   --canvas-ambient: #16181d;
+  --elev-sm: 0 1px 4px rgba(0, 0, 0, 0.42);
+  --elev: 0 6px 22px rgba(0, 0, 0, 0.48);
+  --glass-pop-shadow: 0 8px 26px rgba(0, 0, 0, 0.52);
   --glass-bg: #1c1f26;
   --glass-bg-hover: #232730;
   --glass-pop-bg: #1c1f26;
@@ -324,6 +334,9 @@
   --glass-shadow-hover: 3px 3px 0 rgba(17, 20, 17, 0.13);
   --glass-card-shadow: 2px 2px 0 rgba(17, 20, 17, 0.07);
   --glass-card-shadow-hover: 3px 3px 0 rgba(17, 20, 17, 0.12);
+  --glass-pop-shadow: 3px 3px 0 rgba(17, 20, 17, 0.14);
+  --elev-sm: 2px 2px 0 rgba(17, 20, 17, 0.10);
+  --elev: 4px 4px 0 rgba(17, 20, 17, 0.16);
   --nav-active: #ffffff;
   --nav-active-border: rgba(17, 20, 17, 0.22);
   --nav-active-shadow: 2px 2px 0 rgba(17, 20, 17, 0.08);
@@ -354,6 +367,9 @@
   --glass-shadow-hover: 3px 3px 0 rgba(0, 0, 0, 0.65);
   --glass-card-shadow: 2px 2px 0 rgba(0, 0, 0, 0.45);
   --glass-card-shadow-hover: 3px 3px 0 rgba(0, 0, 0, 0.58);
+  --glass-pop-shadow: 3px 3px 0 rgba(0, 0, 0, 0.60);
+  --elev-sm: 2px 2px 0 rgba(0, 0, 0, 0.48);
+  --elev: 4px 4px 0 rgba(0, 0, 0, 0.62);
   --nav-active: #1a201a;
   --nav-active-border: rgba(234, 240, 234, 0.22);
   --nav-active-shadow: 2px 2px 0 rgba(0, 0, 0, 0.48);
@@ -369,4 +385,28 @@
 [data-blur="off"] * {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+}
+
+/* ── 9. 无障碍降级：系统开启「降低透明度」时液态玻璃退回高对比实底 ── */
+@media (prefers-reduced-transparency: reduce) {
+  [data-preset="liquid-glass"] {
+    --glass-bg: #ffffff;
+    --glass-bg-hover: #f5f7fb;
+    --glass-pop-bg: #ffffff;
+    --glass-card-bg: #ffffff;
+    --glass-card-bg-hover: #f7f9fc;
+    --nav-active: #ffffff;
+  }
+  [data-theme="dark"][data-preset="liquid-glass"] {
+    --glass-bg: #222634;
+    --glass-bg-hover: #2b3042;
+    --glass-pop-bg: #202430;
+    --glass-card-bg: #202430;
+    --glass-card-bg-hover: #282d3d;
+    --nav-active: #272c3c;
+  }
+  [data-preset="liquid-glass"] * {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
 }

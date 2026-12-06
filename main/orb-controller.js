@@ -529,8 +529,10 @@ function createOrbController(deps) {
 
   /* 主窗口渲染层上报当前会话上下文（节流后的快照）。
      迷你聊天窗据此绑定「同一个会话」，主进程只做缓存、不解析内容。 */
+  let onOrbContext = null;
   function registerContextIpc() {
-    ipcMain.on('orb:context', (event, ctx) => {
+    if (onOrbContext) ipcMain.removeListener('orb:context', onOrbContext);
+    onOrbContext = (event, ctx) => {
       const mainWindow = getMainWindow();
       if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) return;
       if (!ctx || typeof ctx !== 'object' || typeof ctx.tabId !== 'string' || !ctx.tabId) return;
@@ -555,7 +557,8 @@ function createOrbController(deps) {
       };
       if (orbChat && orbChat.isOpen()) orbChat.pushSync();
       syncOrb();
-    });
+    };
+    ipcMain.on('orb:context', onOrbContext);
   }
 
   function fanoutEvent(tabId, evt) {
@@ -640,6 +643,7 @@ function createOrbController(deps) {
       }
     },
     destroy() {
+      if (onOrbContext) { ipcMain.removeListener('orb:context', onOrbContext); onOrbContext = null; }
       if (orbTimer) { clearTimeout(orbTimer); orbTimer = null; }
       if (orb) { orb.destroy(); orb = null; }
       if (orbChat) { orbChat.destroy(); orbChat = null; }
