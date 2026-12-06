@@ -193,7 +193,12 @@
 [data-preset="liquid-glass"] .ir-btn.active,
 [data-preset="liquid-glass"] .set-nav-item.active,
 [data-preset="liquid-glass"] .pv-tab-pill,
-[data-preset="liquid-glass"] .pf-chip {
+[data-preset="liquid-glass"] .pf-chip,
+[data-preset="liquid-glass"] .approval-card,
+[data-preset="liquid-glass"] .clarify-card,
+[data-preset="liquid-glass"] .tool-stream > .tool-item.open,
+[data-preset="liquid-glass"] .step-group.open,
+[data-preset="liquid-glass"] .grp-action-card {
   backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
   -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
 }

@@ -57,7 +57,7 @@ function renderPvRecent() {
  *  谁可见谁就驱动刷新；两个都不可见时轮询彻底停掉，不空转打 REST。 */
 function railKanbanVisible() {
   const rail = $('#rail');
-  return !!rail && !rail.hidden && railTab === 'kanban';
+  return !!rail && !rail.hidden && !rail.classList.contains('is-closing') && railTab === 'kanban';
 }
 function kanbanAnyVisible() {
   const page = $('#kanban-page');
@@ -103,23 +103,46 @@ function togglePvMenu(force) {
   m.hidden = !open;
   if (btn) btn.setAttribute('aria-expanded', String(open));
 }
+let railCloseTimer = null;
 function toggleRail(force) {
   const rail = $('#rail');
-  const show = force !== undefined ? force : rail.hidden;
+  const isOpen = !rail.hidden && !rail.classList.contains('is-closing');
+  const show = force !== undefined ? force : !isOpen;
   const toggleBtn = $('#btn-rail-toggle');
   if (toggleBtn) {
     toggleBtn.classList.toggle('on', show);
     toggleBtn.setAttribute('aria-expanded', String(show));
   }
+  if (railCloseTimer) { clearTimeout(railCloseTimer); railCloseTimer = null; }
   if (!show) {
     togglePvMenu(false);
-    rail.hidden = true;
     if (pvReloadTimer) { clearTimeout(pvReloadTimer); pvReloadTimer = null; }
-    if (!kanbanAnyVisible()) kanbanStopPolling();
     if (pvAvailable()) api.previewUnwatch();
+    const reduce = typeof window === 'undefined' || !window.matchMedia || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (rail.hidden || reduce) {
+      rail.classList.remove('is-opening', 'is-closing');
+      rail.hidden = true;
+      if (!kanbanAnyVisible()) kanbanStopPolling();
+      return;
+    }
+    rail.classList.remove('is-opening');
+    rail.classList.add('is-closing');
+    if (!kanbanAnyVisible()) kanbanStopPolling();
+    railCloseTimer = setTimeout(() => {
+      railCloseTimer = null;
+      rail.classList.remove('is-closing');
+      rail.hidden = true;
+    }, 140);
     return;
   }
+  const wasHidden = rail.hidden || rail.classList.contains('is-closing');
+  rail.classList.remove('is-closing');
   rail.hidden = false;
+  if (wasHidden) {
+    rail.classList.remove('is-opening');
+    void rail.offsetWidth;
+    rail.classList.add('is-opening');
+  }
   setRailTab(railTab, true);
   if (typeof syncPvTabPill === 'function') syncPvTabPill(true);
   if (pvAvailable() && (pv.kind === 'file' || pv.kind === 'dir') && pv.filePath) {

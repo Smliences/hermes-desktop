@@ -6,7 +6,18 @@
   border: 1px solid var(--card-border); border-radius: 12px;
   background: var(--canvas); box-shadow: var(--card-shadow);
   overflow: hidden;
+  will-change: transform, opacity;
 }
+@keyframes rail-slide-in {
+  from { opacity: 0; transform: translateX(18px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes rail-slide-out {
+  from { opacity: 1; transform: translateX(0); }
+  to   { opacity: 0; transform: translateX(18px); }
+}
+#rail.is-opening { animation: rail-slide-in .2s cubic-bezier(.22, 1, .36, 1) both; }
+#rail.is-closing { animation: rail-slide-out .14s cubic-bezier(.4, 0, 1, 1) both; pointer-events: none; }
 /* 左缘调宽手柄：与左侧栏手柄同套发丝描边语言，默认宽度仍是定版的 400px。
    默认完全透明不抢层级，hover / 键盘焦点 / 拖拽时才亮起陶土细线与中部抓握点。 */
 #rail-resize {
@@ -559,5 +570,5 @@ button.pv-dir-item:focus-visible { outline: 1.5px solid var(--glass-focus-border
 }
 @media (prefers-reduced-motion: reduce) {
   .rkb-caret, .rkb-card, .rkb-btn, .rkb-stat, .rkb-more, .pv-tab-pill { transition: none; }
-  .rkb-btn.is-busy svg, .pv-anim-r, .pv-anim-l { animation: none !important; }
+  .rkb-btn.is-busy svg, .pv-anim-r, .pv-anim-l, #rail.is-opening, #rail.is-closing { animation: none !important; }
 }

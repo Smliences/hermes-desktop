@@ -256,7 +256,7 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
 .md-details { border-color: var(--line-2); }
 .tool-detail { background: var(--glass-card-bg); border-color: var(--glass-card-border); }
 /* 运行中的图标必须与 --red 分得开：--blue 是陶土橙，和失败同色系，这里用赭黄 */
-.tool-row.running .ticon { color: var(--yellow); }
+.tool-row.running .ticon { color: var(--accent); }
 .spin { color: var(--blue); }
 .tool-row.error .ticon, .tool-detail pre.err-text, .error-card .e-title, .msg-error .content { color: var(--red); }
 .error-card { border-color: color-mix(in srgb, var(--red) 32%, transparent); }

@@ -61,6 +61,10 @@ function setActiveTab(id, silent) {
     b.setAttribute('aria-selected', on ? 'true' : 'false');
   });
   renderTabs(); renderChat(); renderSessions(); updateStatus();
+  if (prev && prev.id !== id && typeof animateTabPanel === 'function') {
+    const target = $('#landing') && !$('#landing').hidden ? $('#landing') : $('#chat');
+    if (target) animateTabPanel(target, 1, 'y');
+  }
   if (_sc && _cur && _cur._scrolledAway && typeof _cur._scrollTop === 'number') {
     _sc.scrollTop = _cur._scrollTop;
     if (typeof syncScrollBottomBtn === 'function') syncScrollBottomBtn();
