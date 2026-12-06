@@ -30,7 +30,7 @@
 .turn-head { display: flex; align-items: center; gap: 7px; margin-bottom: 7px; }
 .turn-avatar { width: 18px; height: 18px; border-radius: 5px; object-fit: cover; }
 .turn-name { font-size: 13px; font-weight: 500; color: var(--text); }
-.msg-assistant .content { min-width: 0; font-size: 14px; line-height: 24px; color: var(--text); }
+.msg-assistant .content { min-width: 0; font-size: var(--msg-font-size, 14px); line-height: 24px; color: var(--text); }
 .msg-error .content { color: var(--red); font-size: 13px; }
 
 /* Markdown：段距/标题/代码字号全部按 dsh 的 16px 正文比例（实测段距 16px、h2 22px） */
@@ -176,7 +176,7 @@
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .tool-row .tmeta-dur { font-size: .82em; color: var(--caption); }
-.tool-row .tmeta .ta { color: var(--green); font-style: normal; }
+.tool-row .tmeta .ta { color: var(--green-text); font-style: normal; }
 .tool-row .tmeta .td { color: var(--red); font-style: normal; }
 /* 箭头常显（WB 原版是 hover 才显），默认朝右，展开转朝下；贴右缘对齐 */
 .tool-row .tchev {
@@ -253,7 +253,7 @@
   border-radius: 3px; padding: 2px 8px; font-size: 1em;
   background: color-mix(in srgb, var(--text-2) 10%, transparent);
 }
-.tool-detail-head .tdh-state.done { color: var(--green); background: color-mix(in srgb, var(--green) 12%, transparent); }
+.tool-detail-head .tdh-state.done { color: var(--green-text); background: color-mix(in srgb, var(--green) 12%, transparent); }
 .tool-detail-head .tdh-state.error { color: var(--red); background: color-mix(in srgb, var(--red) 10%, transparent); }
 .tool-detail-head .tdh-state.running { color: var(--yellow); background: color-mix(in srgb, var(--yellow) 12%, transparent); }
 .tool-detail-head .tdh-pv-btn {
@@ -501,7 +501,7 @@
 .chip { font-size: 11.5px; color: var(--text-2); background: var(--fill-2); border-radius: var(--r-xs); padding: 3px 8px; }
 /* ── chip 下拉菜单（dsh pop 规格：r12、menu-bg、elev 投影） ── */
 #chip-menu {
-  position: fixed; z-index: 1000;
+  position: fixed; z-index: var(--z-popover);
   background: var(--canvas); border: 1px solid var(--line-2);
   box-shadow: var(--elev);
   border-radius: var(--r-md); min-width: 240px; max-height: 392px;
@@ -551,7 +551,7 @@
 .wb-menu-caret { flex: 0 0 auto; width: 12px; text-align: center; color: var(--caption); font-size: 13px; line-height: 1; }
 .wb-menu-row.has-sub[aria-expanded="true"] .wb-menu-caret { color: var(--accent); }
 #chip-submenu {
-  position: fixed; z-index: 1001;
+  position: fixed; z-index: calc(var(--z-popover) + 1);
   background: var(--canvas); border: 1px solid var(--line-2);
   box-shadow: var(--elev); border-radius: var(--r-md);
   min-width: 196px; max-width: min(360px, calc(100vw - 16px)); max-height: 392px; padding: 5px;
