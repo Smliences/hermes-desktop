@@ -847,8 +847,10 @@ body.kb-dragging .kb-col.is-empty.over .kb-col-empty {
 .kb-modal {
   position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1051;
   width: min(500px, 92%); max-height: 88%; display: flex; flex-direction: column;
-  background: var(--canvas); border: 1px solid var(--line-2);
-  border-radius: var(--r-xl); box-shadow: var(--elev);
+  background: var(--glass-pop-bg); border: 1px solid var(--glass-pop-border);
+  border-radius: var(--r-xl); box-shadow: var(--glass-pop-shadow);
+  backdrop-filter: blur(var(--lg-blur, 22px)) saturate(var(--lg-sat, 180%));
+  -webkit-backdrop-filter: blur(var(--lg-blur, 22px)) saturate(var(--lg-sat, 180%));
 }
 /* 弹窗自身是 display:flex；移出看板页后不再被 #kanban-page [hidden] 兜底，显式收回 hidden */
 .kb-modal[hidden], .kb-modal-mask[hidden] { display: none !important; }

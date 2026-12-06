@@ -847,14 +847,22 @@ if (pvTabsBar) {
 }
 const pvWebviewEl = $('#pv-webview');
 if (pvWebviewEl && typeof pvWebviewEl.addEventListener === 'function') {
+  const setWvLoading = (loading) => {
+    const stage = pvWebviewEl.closest && pvWebviewEl.closest('.pv-stage');
+    if (stage) stage.classList.toggle('is-loading', !!loading && pv.type === 'url');
+  };
   const syncWvUrl = (nextUrl) => {
     if (pv.type !== 'url' || !nextUrl || nextUrl === 'about:blank') return;
     pv.url = nextUrl;
-    $('#pv-path').value = nextUrl;
+    const pathInp = $('#pv-path');
+    if (pathInp && document.activeElement !== pathInp) pathInp.value = nextUrl;
     try { pv.label = new URL(nextUrl).host; } catch {}
     snapshotActivePvTab();
     renderPvTabs();
+    updatePvNavBtns();
   };
+  pvWebviewEl.addEventListener('did-start-loading', () => setWvLoading(true));
+  pvWebviewEl.addEventListener('did-stop-loading', () => { setWvLoading(false); updatePvNavBtns(); });
   pvWebviewEl.addEventListener('did-navigate', (e) => syncWvUrl(e.url));
   pvWebviewEl.addEventListener('did-navigate-in-page', (e) => syncWvUrl(e.url));
   pvWebviewEl.addEventListener('page-title-updated', (e) => {
@@ -864,6 +872,7 @@ if (pvWebviewEl && typeof pvWebviewEl.addEventListener === 'function') {
     renderPvTabs();
   });
   pvWebviewEl.addEventListener('did-fail-load', (e) => {
+    setWvLoading(false);
     if (pv.type !== 'url' || !e || e.errorCode === -3 || e.isMainFrame === false) return;
     pvState(`网页加载失败 (${e.errorDescription || e.errorCode})`, true);
   });
@@ -890,11 +899,27 @@ $('#pv-path').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.pr
 const pvHistory = { stack: [], idx: -1, navigating: false };
 function updatePvNavBtns() {
   const b = $('#pv-back'), f = $('#pv-fwd'), c = $('#pv-clear');
-  if (b) b.disabled = pvHistory.idx <= 0;
-  if (f) f.disabled = pvHistory.idx < 0 || pvHistory.idx >= pvHistory.stack.length - 1;
+  const wv = $('#pv-webview');
+  const wvBack = pv.type === 'url' && wv && !wv.hidden && typeof wv.canGoBack === 'function' && wv.canGoBack();
+  const wvFwd = pv.type === 'url' && wv && !wv.hidden && typeof wv.canGoForward === 'function' && wv.canGoForward();
+  if (b) b.disabled = !wvBack && pvHistory.idx <= 0;
+  if (f) f.disabled = !wvFwd && (pvHistory.idx < 0 || pvHistory.idx >= pvHistory.stack.length - 1);
   if (c) c.disabled = !pv.url && !pv.filePath;
 }
 async function goPvHistory(delta) {
+  const wv = $('#pv-webview');
+  if (pv.type === 'url' && wv && !wv.hidden) {
+    if (delta < 0 && typeof wv.canGoBack === 'function' && wv.canGoBack()) {
+      try { wv.goBack(); } catch {}
+      updatePvNavBtns();
+      return;
+    }
+    if (delta > 0 && typeof wv.canGoForward === 'function' && wv.canGoForward()) {
+      try { wv.goForward(); } catch {}
+      updatePvNavBtns();
+      return;
+    }
+  }
   const nextIdx = pvHistory.idx + delta;
   if (nextIdx < 0 || nextIdx >= pvHistory.stack.length) return;
   pvHistory.idx = nextIdx;

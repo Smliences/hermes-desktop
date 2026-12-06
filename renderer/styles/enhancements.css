@@ -22,8 +22,10 @@
 .help-box {
   width: 560px; max-width: calc(100vw - 48px); max-height: 74vh;
   display: flex; flex-direction: column; overflow: hidden;
-  background: var(--canvas); border: 1px solid var(--line-2);
-  border-radius: var(--r-lg); box-shadow: var(--elev);
+  background: var(--glass-pop-bg); border: 1px solid var(--glass-pop-border);
+  border-radius: var(--r-lg); box-shadow: var(--glass-pop-shadow);
+  backdrop-filter: blur(var(--lg-blur, 22px)) saturate(var(--lg-sat, 180%));
+  -webkit-backdrop-filter: blur(var(--lg-blur, 22px)) saturate(var(--lg-sat, 180%));
   animation: pop-in .14s ease-out;
 }
 .help-head { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line); }

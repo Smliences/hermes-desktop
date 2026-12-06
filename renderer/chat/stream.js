@@ -489,6 +489,32 @@ function renderItem(item, header = false, sub = false) {
         else head.appendChild(btn);
       }
     }
+    const copyNodes = [...body.querySelectorAll('.detail-content, .stdout-content .content')];
+    if (copyNodes.length) {
+      const head = body.querySelector('.tool-detail-head');
+      const stateBadge = head && head.querySelector('.tdh-state');
+      if (head) {
+        const cpBtn = document.createElement('button');
+        cpBtn.type = 'button';
+        cpBtn.className = 'tdh-pv-btn tdh-copy-btn';
+        cpBtn.textContent = '复制';
+        cpBtn.title = '复制工具详情内容';
+        cpBtn.onclick = async (e) => {
+          e.stopPropagation();
+          const text = copyNodes.map((n) => n.textContent || '').filter(Boolean).join('\n\n');
+          if (!text) return;
+          try {
+            await navigator.clipboard.writeText(text);
+            cpBtn.textContent = '已复制';
+            setTimeout(() => { if (cpBtn.isConnected) cpBtn.textContent = '复制'; }, 1400);
+          } catch {
+            if (typeof toast === 'function') toast('复制失败', 1400);
+          }
+        };
+        if (stateBadge) head.insertBefore(cpBtn, stateBadge);
+        else head.appendChild(cpBtn);
+      }
+    }
   } else if (item.kind === 'error') {
     el.className = 'msg msg-error';
     el.innerHTML = item.failure

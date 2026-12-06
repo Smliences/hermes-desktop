@@ -3232,7 +3232,7 @@ async function run() {
     assert.strictEqual(steerCall.params.execution_generation, 4, 'canonical session.steer 必须带最新 execution_generation');
 
     ch.abort('tab-hg');
-    await doneP;
+    await Promise.all([doneP, new Promise((r) => setTimeout(r, 160))]);
     const intCall = rpcCalls.find((c) => c.method === 'session.interrupt');
     assert.ok(intCall, 'abort 应调用 session.interrupt');
     assert.strictEqual(intCall.params.execution_generation, 4, 'canonical session.interrupt 必须带 execution_generation');
@@ -3304,7 +3304,7 @@ async function run() {
       // 中途纠偏 + 停止
       await ch.steer('tab-desktop', '改方向');
       ch.abort('tab-desktop');
-      await doneP;
+      await Promise.all([doneP, new Promise((r) => setTimeout(r, 160))]);
 
       // 斜杠命令
       commandsMod.invalidate();
@@ -3343,26 +3343,30 @@ async function run() {
   section('27. 深度体检回归：项目参数防选项注入 / 看板原因文案 / Profile BOM 读取');
   await t('createProjectArgv 与 projectActionArgv 拒绝以 - 开头的选项注入与控制字符', () => {
     const pcli = svc('hermes-project-cli.js');
-    assert.strictEqual(pcli.createProjectArgv({ name: '--help', path: '/tmp' }), null, 'leading - 应被拒');
-    assert.strictEqual(pcli.createProjectArgv({ name: '-x', path: '/tmp' }), null, 'leading -x 应被拒');
-    assert.strictEqual(pcli.createProjectArgv({ name: 'ok\nname', path: '/tmp' }), null, '控制字符应被拒');
-    assert.ok(Array.isArray(pcli.createProjectArgv({ name: 'my-proj', path: '/tmp' })), '正常项目名应放行');
-    assert.strictEqual(pcli.projectActionArgv('rename', { projectId: 'pj_1', name: '--evil' }), null, 'rename leading - 应被拒');
-    assert.ok(Array.isArray(pcli.projectActionArgv('rename', { projectId: 'pj_1', name: 'Renamed' })), '正常 rename 应放行');
+    assert.ok(pcli.createProjectArgv('--help', ['/tmp']).error, 'leading - 应被拒');
+    assert.ok(pcli.createProjectArgv('-x', ['/tmp']).error, 'leading -x 应被拒');
+    assert.ok(pcli.createProjectArgv('ok\nname', ['/tmp']).error, '控制字符应被拒');
+    assert.ok(Array.isArray(pcli.createProjectArgv('my-proj', ['/tmp']).argv), '正常项目名应放行');
+    assert.ok(pcli.projectActionArgv('rename', { id: 'pj_1', name: '--evil' }).error, 'rename leading - 应被拒');
+    assert.ok(Array.isArray(pcli.projectActionArgv('rename', { id: 'pj_1', name: 'Renamed' }).argv), '正常 rename 应放行');
   });
 
   await t('profile.cliActive() 兼容 UTF-8 BOM 且不抛出无效 encoding 异常', () => {
-    const profileMod = svc('hermes-profile.js');
     const bomDir = path.join(tmp, 'bom-hermes');
     fs.mkdirSync(bomDir, { recursive: true });
     fs.writeFileSync(path.join(bomDir, 'active_profile'), '\uFEFFstudy\n', 'utf8');
     const prevHome = process.env.HERMES_HOME;
+    const modKey = require.resolve('../main/services/hermes-profile');
+    const prevCached = require.cache[modKey];
     try {
       process.env.HERMES_HOME = bomDir;
-      assert.strictEqual(profileMod.cliActive(), 'study');
+      delete require.cache[modKey];
+      const freshProfile = require(modKey);
+      assert.strictEqual(freshProfile.cliActive(), 'study');
     } finally {
       if (prevHome === undefined) delete process.env.HERMES_HOME;
       else process.env.HERMES_HOME = prevHome;
+      require.cache[modKey] = prevCached;
     }
   });
 
@@ -3510,7 +3514,7 @@ async function run() {
     // 7. Markdown relative link with #anchor strips #anchor
     await ctx.loadPreviewInput('/tmp/b.md');
     els['pv-doc'].dispatch('click', {
-      target: { closest: () => ({ getAttribute: (k) => (k === 'href' ? 'rel.md#sec' : null) }) },
+      target: { closest: (sel) => (sel === 'a[href]' ? { getAttribute: (k) => (k === 'href' ? 'rel.md#sec' : null) } : null) },
       preventDefault: () => {},
     });
     await new Promise((r) => setTimeout(r, 25));
@@ -3541,6 +3545,331 @@ async function run() {
     assert.strictEqual(getPv().url, 'https://github.com/', '切回网址页签应恢复 https://github.com/');
     await ctx.closePvTab(urlTabId);
     assert.strictEqual(getPv().filePath, '/tmp/rel.md', '关闭当前页签应自动回落邻近页签');
+
+    // 11. 主进程 <webview> 拦截 will-navigate 非 http(s) 协议 & profile:switch 释放旧 preview watch
+    const mainSrc = fs.readFileSync(path.join(ROOT, 'main/main.js'), 'utf8');
+    const ipcSrc = fs.readFileSync(path.join(ROOT, 'main/ipc-handlers.js'), 'utf8');
+    assert.ok(/contents\.on\('will-navigate'/.test(mainSrc), '主进程 web-contents-created 应拦截 webview will-navigate');
+    assert.ok(/profile:switch[\s\S]{0,1200}hermesPreview\.unwatch\(\)/.test(ipcSrc), 'profile:switch 应释放旧工作区预览监听');
+  });
+
+  // ── 29. 低覆盖核心服务模块补强（config-yaml / preview / export / tools / mcp / plugins / skills） ──
+  console.log('\n29. 核心服务模块深度单测补强（行级 YAML / 预览监听 / 导出 / 工具 / MCP / 插件 / 技能）');
+
+  await t('hermes-config-yaml：行级增删、注释保留、防注入、原子落盘与目录监听', async () => {
+    const y = require('../main/services/hermes-config-yaml');
+    const sample = [
+      '# header comment',
+      'model:',
+      '  default: gpt-5',
+      'plugins:',
+      '  enabled:',
+      '    - "alpha" # inline comment',
+      "    - 'beta'",
+      '  disabled:',
+      '    - gamma',
+      'skills:',
+      '  disabled:',
+      '    - old-skill',
+      '',
+    ].join('\n');
+
+    const lists = y.readLists(sample);
+    assert.deepStrictEqual(lists['plugins.enabled'], ['alpha', 'beta']);
+    assert.deepStrictEqual(lists['plugins.disabled'], ['gamma']);
+    assert.deepStrictEqual(lists['skills.disabled'], ['old-skill']);
+
+    // 拒绝非块结构 inline section
+    assert.throws(() => y.findSection('plugins: []\n', 'plugins'), /不是块结构/);
+
+    // 增删 + 去重 + 拒绝非法注入名
+    const t1 = y.transform(sample, 'plugins', 'enabled', {
+      add: ['alpha', 'delta', '-evil', 'bad\nline', 'a|b', ''],
+      remove: ['beta'],
+    });
+    assert.strictEqual(t1.changed, true);
+    assert.ok(t1.text.includes('# header comment'), '注释应原样保留');
+    assert.deepStrictEqual(y.readLists(t1.text)['plugins.enabled'], ['alpha', 'delta']);
+
+    // 无变化短路
+    const tSame = y.transform(sample, 'plugins', 'enabled', { add: ['alpha'], remove: ['nope'] });
+    assert.strictEqual(tSame.changed, false);
+
+    // 不存在的 section & 不存在的 list key
+    const tNewSec = y.transform('model:\n  default: x\n', 'skills', 'disabled', { add: ['s1'] });
+    assert.strictEqual(tNewSec.changed, true);
+    assert.deepStrictEqual(y.readLists(tNewSec.text)['skills.disabled'], ['s1']);
+    const tNewKey = y.transform('plugins:\n  enabled:\n    - a\n', 'plugins', 'disabled', { add: ['b'] });
+    assert.strictEqual(tNewKey.changed, true);
+    assert.deepStrictEqual(y.readLists(tNewKey.text)['plugins.disabled'], ['b']);
+    const tNoopKey = y.transform('plugins:\n  enabled:\n    - a\n', 'plugins', 'disabled', { remove: ['x'] });
+    assert.strictEqual(tNoopKey.changed, false);
+
+    // 真实临时 config.yaml 原子写 + 多订阅 watch / rewatch / dispose
+    const origCfg = profile.configPath;
+    const cfgDir = fs.mkdtempSync(path.join(tmp, 'yaml-'));
+    const cfgFile = path.join(cfgDir, 'config.yaml');
+    fs.writeFileSync(cfgFile, sample, 'utf8');
+    profile.configPath = () => cfgFile;
+    try {
+      let hits = 0;
+      const unsub = y.watch(() => { hits += 1; });
+      y.rewatch();
+      const m1 = await y.mutate('skills', 'disabled', { add: ['s2'], remove: ['old-skill'] });
+      assert.strictEqual(m1.ok, true);
+      assert.strictEqual(m1.changed, true);
+      assert.deepStrictEqual(m1.lists['skills.disabled'], ['s2']);
+      const m2 = await y.mutate('skills', 'disabled', { add: ['s2'] });
+      assert.strictEqual(m2.ok, true);
+      assert.strictEqual(m2.changed, false);
+      // 触发一次文件写入等待防抖回调
+      await new Promise((r) => setTimeout(r, 260));
+      assert.ok(hits >= 1, 'watch 应在 config.yaml 改写后触发回调');
+      unsub();
+      y.dispose();
+    } finally {
+      profile.configPath = origCfg;
+      y.dispose();
+    }
+  });
+
+  await t('hermes-preview：file://、超大文本拦截、坏软链目录与 watch/unwatch 去抖', async () => {
+    const pvDir = fs.mkdtempSync(path.join(tmp, 'pv-cov-'));
+    const mdFile = path.join(pvDir, 'note.md');
+    const bigFile = path.join(pvDir, 'big.txt');
+    const pngFile = path.join(pvDir, 'pic.png');
+    const envFile = path.join(pvDir, '.env');
+    fs.writeFileSync(mdFile, '# hello\n', 'utf8');
+    fs.writeFileSync(bigFile, 'x'.repeat(preview.MAX_TEXT_BYTES + 16), 'utf8');
+    fs.writeFileSync(pngFile, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    fs.writeFileSync(envFile, 'SECRET=1\n', 'utf8');
+    fs.mkdirSync(path.join(pvDir, 'sub-dir'));
+    try { fs.symlinkSync(path.join(pvDir, 'missing-target.md'), path.join(pvDir, 'broken.md')); } catch {}
+    try { fs.symlinkSync(envFile, path.join(pvDir, 'sneaky.txt')); } catch {}
+
+    // file:// 带 hash/query 解析 & 非法 file://
+    const fUrl = require('url').pathToFileURL(mdFile).href + '?v=1#top';
+    assert.strictEqual(preview.resolveLocal(fUrl).filePath, mdFile);
+    assert.strictEqual(preview.resolveLocal('file://bad\u0000path').ok, false);
+    assert.strictEqual(preview.resolveLocal('http://').ok, false);
+
+    // readText 拒绝图片与超 512KB 文本，正常读取 md
+    assert.strictEqual(preview.readText(pngFile).ok, false);
+    assert.strictEqual(preview.readText(bigFile).ok, false);
+    const rd = preview.readText(mdFile);
+    assert.strictEqual(rd.ok, true);
+    assert.strictEqual(rd.text, '# hello\n');
+
+    // listDir：目录排前、坏软链跳过、sneaky.txt 标记不可预览、非目录报错
+    const ld = preview.listDir(pvDir);
+    assert.strictEqual(ld.ok, true);
+    assert.strictEqual(ld.entries[0].name, 'sub-dir');
+    assert.strictEqual(ld.entries[0].isDir, true);
+    assert.ok(!ld.entries.some((e) => e.name === 'broken.md'), '坏软链应跳过');
+    const sneaky = ld.entries.find((e) => e.name === 'sneaky.txt');
+    if (sneaky) assert.strictEqual(sneaky.previewable, false, '指向 .env 的软链应标记不可预览');
+    assert.strictEqual(preview.listDir(mdFile).ok, false);
+
+    // watch / unwatch 参数校验与真实文件改动通知
+    assert.strictEqual(preview.watch('', null).ok, false);
+    assert.strictEqual(preview.watch(path.join(pvDir, 'nope.md'), () => {}).ok, false);
+    let notified = '';
+    const wr = preview.watch(mdFile, (fp) => { notified = fp; });
+    assert.strictEqual(wr.ok, true);
+    fs.writeFileSync(mdFile, '# updated\n', 'utf8');
+    await new Promise((r) => setTimeout(r, 280));
+    assert.strictEqual(notified, mdFile, '文件改动后应去抖回调');
+    assert.strictEqual(preview.unwatch().ok, true);
+  });
+
+  await t('hermes-export / hermes-tools / hermes-mcp / hermes-plugins / hermes-skills：假 CLI + 磁盘缓存全链路', async () => {
+    const fakeDir = fs.mkdtempSync(path.join(tmp, 'fake-cli-'));
+    const fakeBin = path.join(fakeDir, 'fake-hermes');
+    const fakeData = path.join(fakeDir, 'userdata');
+    fs.mkdirSync(fakeData, { recursive: true });
+    // 构造一个可执行 Node 假 CLI（支持 export / tools / mcp / plugins）
+    fs.writeFileSync(fakeBin, `#!${process.execPath}
+const fs = require('fs');
+const path = require('path');
+const args = process.argv.slice(2);
+// 剥掉 -p <profile>
+let i = 0;
+if (args[0] === '-p') i = 2;
+const cmd = args.slice(i);
+if (cmd[0] === 'sessions' && cmd[1] === 'export') {
+  const fmt = cmd[cmd.indexOf('--format') + 1];
+  const sid = cmd[cmd.indexOf('--session-id') + 1];
+  const target = cmd[cmd.length - 1];
+  if (sid === 'fail_cli') { process.stderr.write('export boom\\n'); process.exit(1); }
+  if (sid === 'empty_out') { fs.writeFileSync(fmt === 'md' ? path.join(target, 'a.md') : target, ''); process.exit(0); }
+  if (sid === 'no_file') { process.exit(0); }
+  const out = fmt === 'md' ? path.join(target, 'exported.md') : target;
+  fs.writeFileSync(out, '# exported ' + sid + '\\n');
+  process.exit(0);
+}
+if (cmd[0] === 'tools' && cmd[1] === 'list') {
+  console.log('CLI Tools (cli):');
+  console.log('  ✓ enabled  web  Web Search');
+  console.log('  ✗ disabled  terminal  Terminal');
+  console.log('Telegram (telegram):');
+  console.log('  ✓ enabled  tg_send  Send');
+  process.exit(0);
+}
+if (cmd[0] === 'tools' && (cmd[1] === 'enable' || cmd[1] === 'disable')) {
+  console.log('ok');
+  process.exit(0);
+}
+if (cmd[0] === 'mcp' && cmd[1] === 'list') {
+  console.log('MCP Servers:');
+  console.log('Name             Transport                 Tools   Status');
+  console.log('──────────────────────────────────────────────────────────');
+  console.log('  local-demo     http://127.0.0.1:8080/mcp   all     ✓ enabled');
+  process.exit(0);
+}
+if (cmd[0] === 'mcp' && cmd[1] === 'test') {
+  console.log('Transport: http://127.0.0.1:8080/mcp');
+  console.log('✓ Connected (42ms)');
+  console.log('✓ Tools discovered: 2');
+  console.log('    ping_tool    Ping server');
+  console.log('    echo_tool    Echo text');
+  process.exit(0);
+}
+if (cmd[0] === 'mcp' && (cmd[1] === 'add' || cmd[1] === 'remove')) {
+  console.log('✓ Saved');
+  process.exit(0);
+}
+if (cmd[0] === 'plugins' && cmd[1] === 'list') {
+  console.log(JSON.stringify([{ name: 'demo-plg', description: 'Demo plugin', enabled: true, version: '1.0.0' }]));
+  process.exit(0);
+}
+if (cmd[0] === 'plugins' && (cmd[1] === 'enable' || cmd[1] === 'disable')) {
+  console.log('ok');
+  process.exit(0);
+}
+if (cmd[0] === 'plugins' && (cmd[1] === 'info' || cmd[1] === 'show')) {
+  console.log(JSON.stringify({ name: 'demo-plg', version: '1.0.0', capabilities: ['tools'] }));
+  process.exit(0);
+}
+process.exit(0);
+`, { mode: 0o755 });
+
+    const prevBin = process.env.HERMES_BIN;
+    const origDataDir = profile.dataDir;
+    const origCfgPath = profile.configPath;
+    const fakeCfg = path.join(fakeDir, 'config.yaml');
+    fs.writeFileSync(fakeCfg, 'plugins:\n  enabled:\n    - demo-plg\nskills:\n  disabled:\n    - old-sk\n', 'utf8');
+    process.env.HERMES_BIN = fakeBin;
+    profile.dataDir = () => fakeData;
+    profile.configPath = () => fakeCfg;
+
+    const freshRequire = (modPath) => {
+      const full = require.resolve(modPath);
+      delete require.cache[full];
+      return require(full);
+    };
+
+    try {
+      // 1) hermes-export
+      const exp = freshRequire('../main/services/hermes-export');
+      assert.strictEqual((await exp.exportSession({ sessionId: '../bad', format: 'md', outPath: '/tmp/a.md' })).ok, false);
+      assert.strictEqual((await exp.exportSession({ sessionId: 's_1', format: 'exe', outPath: '/tmp/a.exe' })).ok, false);
+      assert.strictEqual((await exp.exportSession({ sessionId: 's_1', format: 'md', outPath: 'rel.md' })).ok, false);
+      const outMd = path.join(fakeDir, 'out.md');
+      const rMd = await exp.exportSession({ sessionId: 's_1', format: 'md', outPath: outMd });
+      assert.strictEqual(rMd.ok, true);
+      assert.ok(fs.readFileSync(outMd, 'utf8').includes('s_1'));
+      const outHtml = path.join(fakeDir, 'out.html');
+      assert.strictEqual((await exp.exportSession({ sessionId: 's_2', format: 'html', outPath: outHtml })).ok, true);
+      assert.strictEqual((await exp.exportSession({ sessionId: 'empty_out', format: 'md', outPath: path.join(fakeDir, 'e.md') })).ok, false);
+      assert.strictEqual((await exp.exportSession({ sessionId: 'no_file', format: 'md', outPath: path.join(fakeDir, 'n.md') })).ok, false);
+      assert.strictEqual((await exp.exportSession({ sessionId: 'fail_cli', format: 'md', outPath: path.join(fakeDir, 'f.md') })).ok, false);
+
+      // 2) hermes-tools（列表 + 缓存命中 + 开关 + 非法名拦截）
+      const tools = freshRequire('../main/services/hermes-tools');
+      let toolEvts = 0;
+      tools.setEmitter(() => { toolEvts += 1; });
+      tools.invalidate();
+      const tl1 = await tools.listTools({ force: true });
+      assert.strictEqual(tl1.ok, true);
+      assert.strictEqual(tl1.sections.length, 1);
+      assert.deepStrictEqual(tl1.otherPlatforms, ['telegram']);
+      assert.ok(toolEvts >= 1);
+      const tl2 = await tools.listTools();
+      assert.strictEqual(tl2.cached, true);
+      assert.strictEqual((await tools.setTool('bad name!', true)).ok, false);
+      const te = await tools.setTool('web', true);
+      assert.strictEqual(te.ok, true);
+      tools.invalidate();
+
+      // 3) hermes-mcp（列表 + 缓存 + test + add/remove + 校验）
+      const mcp = freshRequire('../main/services/hermes-mcp');
+      mcp.setEmitter(() => {});
+      mcp.invalidate();
+      const ml1 = await mcp.listServers({ force: true });
+      assert.strictEqual(ml1.ok, true);
+      assert.strictEqual(ml1.servers.length, 1);
+      assert.strictEqual(ml1.servers[0].name, 'local-demo');
+      const ml2 = await mcp.listServers();
+      assert.strictEqual(ml2.cached, true);
+      const mt = await mcp.testServer('local-demo');
+      assert.strictEqual(mt.ok, true);
+      assert.strictEqual(mt.toolCount, 2);
+      assert.deepStrictEqual(mt.tools, ['ping_tool', 'echo_tool']);
+      assert.strictEqual((await mcp.addServer({ name: 'bad name', url: 'https://example.com' })).ok, false);
+      assert.strictEqual((await mcp.addServer({ name: 'srv1', url: 'http://10.0.0.1/mcp' })).ok, false);
+      assert.strictEqual((await mcp.addServer({ name: 'srv1', url: 'http://127.0.0.1:8080/mcp' })).ok, true);
+      assert.strictEqual((await mcp.removeServer('bad name')).ok, false);
+      assert.strictEqual((await mcp.removeServer('local-demo')).ok, true);
+      mcp.invalidate();
+
+      // 4) hermes-plugins（列表 + 缓存 + info + 开关）
+      const plg = freshRequire('../main/services/hermes-plugins');
+      plg.setEmitter(() => {});
+      plg.invalidate();
+      const pl1 = await plg.listPlugins({ force: true });
+      assert.strictEqual(pl1.ok, true);
+      assert.strictEqual(pl1.plugins.length, 1);
+      const pl2 = await plg.listPlugins();
+      assert.strictEqual(pl2.cached, true);
+      const pi = await plg.showPlugin('demo-plg');
+      assert.strictEqual(pi.ok, true);
+      assert.strictEqual(pi.plugin.name, 'demo-plg');
+      assert.strictEqual((await plg.setPluginEnabled('demo-plg', true)).ok, true);
+      assert.strictEqual((await plg.setPluginEnabled('-bad', true)).ok, false);
+      plg.invalidate();
+
+      // 5) hermes-skills（磁盘缓存命中 + cachedOnly + 核心技能拦截 + YAML 开关）
+      const sk = freshRequire('../main/services/hermes-skills');
+      sk.setEmitter(() => {});
+      sk.invalidate();
+      const skPending = await sk.listSkills({ cachedOnly: true });
+      assert.strictEqual(skPending.pending, true);
+      sk.invalidate(); // 重置 _diskTried，再写入磁盘缓存以测试冷启磁盘命中
+      fs.writeFileSync(path.join(fakeData, 'catalog-skills.json'), JSON.stringify({
+        profile: profile.current(),
+        at: Date.now(),
+        skills: [{ name: 'demo-skill', description: 'Demo' }],
+        disabled: ['old-sk'],
+      }));
+      const skHit = await sk.listSkills();
+      assert.strictEqual(skHit.ok, true);
+      assert.strictEqual(skHit.cached, true);
+      assert.strictEqual(skHit.skills[0].name, 'demo-skill');
+      assert.strictEqual((await sk.setSkillEnabled('hermes-agent', false)).ok, false, '核心技能不可停用');
+      assert.strictEqual((await sk.setSkillEnabled('-evil', false)).ok, false, '非法技能名应拦截');
+      const skOff = await sk.setSkillEnabled('demo-skill', false);
+      assert.strictEqual(skOff.ok, true);
+      assert.ok(skOff.disabled.includes('demo-skill'));
+      const skOn = await sk.setSkillEnabled('demo-skill', true);
+      assert.strictEqual(skOn.ok, true);
+      assert.ok(!skOn.disabled.includes('demo-skill'));
+      sk.invalidate();
+    } finally {
+      if (prevBin === undefined) delete process.env.HERMES_BIN;
+      else process.env.HERMES_BIN = prevBin;
+      profile.dataDir = origDataDir;
+      profile.configPath = origCfgPath;
+    }
   });
 
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}

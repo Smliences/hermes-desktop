@@ -100,12 +100,14 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
 .palette-box, .settings-box {
   background: var(--glass-pop-bg); border-color: var(--glass-pop-border);
   box-shadow: var(--glass-pop-shadow);
-  backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(var(--lg-blur, 22px)) saturate(var(--lg-sat, 180%));
+  -webkit-backdrop-filter: blur(var(--lg-blur, 22px)) saturate(var(--lg-sat, 180%));
 }
 .storage-pop, .session-menu, .pf-menu {
   background: var(--glass-pop-bg); border-color: var(--glass-pop-border);
   box-shadow: var(--glass-pop-shadow);
-  backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(var(--lg-blur, 22px)) saturate(var(--lg-sat, 180%));
+  -webkit-backdrop-filter: blur(var(--lg-blur, 22px)) saturate(var(--lg-sat, 180%));
   border-radius: 14px;
 }
 .storage-grid div { background: var(--fill-2); }

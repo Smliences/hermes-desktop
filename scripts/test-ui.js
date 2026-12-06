@@ -245,14 +245,32 @@ let CHROME_BIN = null;
 
   /* S8 深色主题对比度 */
   console.log('\nS8 深色主题对比度');
-  await cdp.ev(`(() => { closeKanbanPage(); document.documentElement.setAttribute('data-theme', 'dark'); return 1; })()`);
+  await cdp.ev(`(() => { closeKanbanPage(); if (typeof applySettings === 'function') applySettings({ ...settingsRead(), theme: 'dark' }); else document.documentElement.setAttribute('data-theme', 'dark'); return 1; })()`);
   await cdp.ev(`(showKanban(true), 1)`); await sleep(1200);
   await sleep(300); // 主题切换后等样式重算，别读到中间态
   const s8 = await cdp.ev(`(() => {
-    const lum = (c) => { const [r, g, b] = String(c).match(/\\d+/g).slice(0, 3).map((x) => { const v = x / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const parseRgb = (c) => {
+      const m = String(c || '').match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/);
+      if (!m) return null;
+      const a = m[4] === undefined ? 1 : Number(m[4]);
+      return a < 0.5 ? null : [Number(m[1]), Number(m[2]), Number(m[3])];
+    };
+    const lum = ([r, g, b]) => {
+      const f = (x) => { const v = x / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
     const el = document.querySelector('.kb-card-title'); if (!el) return null;
-    let n = el; while (n) { const c = getComputedStyle(n).backgroundColor; if (c && c !== 'rgba(0, 0, 0, 0)') break; n = n.parentElement; }
-    const a = lum(getComputedStyle(el).color), b = lum(getComputedStyle(n).backgroundColor);
+    const fg = parseRgb(getComputedStyle(el).color);
+    let bg = null, n = el;
+    while (n) { bg = parseRgb(getComputedStyle(n).backgroundColor); if (bg) break; n = n.parentElement; }
+    if (!bg) {
+      const probe = document.createElement('span');
+      probe.style.backgroundColor = 'var(--canvas)';
+      document.body.appendChild(probe);
+      bg = parseRgb(getComputedStyle(probe).backgroundColor);
+      probe.remove();
+    }
+    const a = fg ? lum(fg) : 0, b = bg ? lum(bg) : 0;
     return { ratio: Math.round(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) * 100) / 100, theme: document.documentElement.dataset.theme };
   })()`);
   ok('深色主题卡片标题对比度 ≥ 4.5:1', s8 && s8.theme === 'dark' && s8.ratio >= 4.5, JSON.stringify(s8));
@@ -260,7 +278,7 @@ let CHROME_BIN = null;
 
   /* S9 内联指令菜单 + 新会话落地页 */
   console.log('\nS9 内联指令菜单（/ 起手）与落地页');
-  await cdp.ev(`(() => { document.documentElement.setAttribute('data-theme', 'light'); setView('chat'); newTab(); return 1; })()`);
+  await cdp.ev(`(() => { if (typeof applySettings === 'function') applySettings({ ...settingsRead(), theme: 'light' }); else document.documentElement.setAttribute('data-theme', 'light'); setView('chat'); newTab(); return 1; })()`);
   await sleep(500);
   const s9a = await cdp.ev(`(() => ({ greet: !!document.querySelector('#landing .landing-greet'), chips: document.querySelectorAll('#landing .landing-chip').length, empty: document.getElementById('main').classList.contains('empty') }))()`);
   ok('极简落地页只显示问候且无多余中部元素（#main.empty）', s9a.greet && s9a.chips === 0 && s9a.empty, JSON.stringify(s9a));

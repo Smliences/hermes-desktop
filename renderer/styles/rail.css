@@ -200,6 +200,14 @@ body.rail-resizing iframe { pointer-events: none; }
 .pv-state { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--caption); font: 400 10.5px/1.3 var(--mono); }
 .pv-state.err { color: var(--red); }
 .pv-stage { flex: 1; min-height: 0; position: relative; border-top: 1px solid var(--line); background: var(--canvas); }
+.pv-stage.is-loading::after {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; z-index: 6;
+  background: linear-gradient(90deg, transparent 0%, var(--accent) 45%, transparent 100%);
+  background-size: 200% 100%;
+  animation: pv-load-bar 1.1s linear infinite;
+  pointer-events: none;
+}
+@keyframes pv-load-bar { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 #pv-frame { width: 100%; height: 100%; border: 0; display: block; background: #fff; }
 #pv-webview { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--canvas); }
 #pv-webview[hidden] { display: none; }
