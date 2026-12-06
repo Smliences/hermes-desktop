@@ -3238,6 +3238,108 @@ async function run() {
     assert.strictEqual(intCall.params.execution_generation, 4, 'canonical session.interrupt 必须带 execution_generation');
   });
 
+  await t('host-gateway 切到非 default profile 时，所有会话级 RPC 均携带 profile 路由字段', async () => {
+    const profileMod = require('../main/services/hermes-profile');
+    const { ChatChannel } = require('../main/services/hermes-chat');
+    const commandsMod = require('../main/services/hermes-commands');
+    const { GatewayConnection } = require('../main/services/gateway-client');
+    const origCurrent = profileMod.current;
+    profileMod.current = () => 'desktop';
+    try {
+      const rpcCalls = [];
+      let emitEvt = null;
+      const fakeBackend = {
+        mode: 'host-gateway',
+        state: 'ready',
+        port: 49999,
+        token: 'tok-host-123456',
+        generation: 1,
+        hasControlSocket: () => false,
+        start: async () => 49999,
+        stop: () => {},
+      };
+      const fakeGw = {
+        connected: true,
+        connect: () => {},
+        close: () => {},
+        onRequest: () => {},
+        onEvent: (fn) => { emitEvt = fn; },
+        rpc: async (method, params) => {
+          rpcCalls.push({ method, params });
+          if (method === 'session.create') {
+            return { session_id: 'live-desktop-1', stored_session_id: 'stored-desktop-1', execution_generation: 1, revision: 1, info: { model: 'm1', provider: 'p1' } };
+          }
+          if (method === 'session.resume') {
+            return { session_id: 'live-desktop-1', execution_generation: 1, revision: 1 };
+          }
+          if (method === 'session.mutate') {
+            return { ok: true, revision: 2, execution_generation: 1 };
+          }
+          if (method === 'prompt.submit') {
+            return { status: 'started', execution_generation: 2 };
+          }
+          return { ok: true, output: 'ok' };
+        },
+      };
+      const ch = new ChatChannel('', { backend: fakeBackend, createGateway: () => fakeGw, abortGraceMs: 120 });
+      ch.setApprovalHandler(() => true);
+      const doneP = new Promise((resolve) => {
+        ch.submit('tab-desktop', {
+          query: 'hello desktop',
+          model: 'm1',
+          provider: 'p2',
+          attachments: ['/tmp/example.txt'],
+        }, {
+          onEvent: () => {},
+          onError: () => {},
+          onClose: (sum) => resolve(sum),
+        });
+      });
+      await new Promise((r) => setTimeout(r, 40));
+
+      // 触发审批 + 响应（走 approval.respond RPC）
+      await ch._handleApproval({ session_id: 'live-desktop-1', request_id: 'req-app-1', tool: 'terminal', command: 'ls' });
+      ch.respondApproval('req-app-1', 'once', 'tab-desktop');
+
+      // 中途纠偏 + 停止
+      await ch.steer('tab-desktop', '改方向');
+      ch.abort('tab-desktop');
+      await doneP;
+
+      // 斜杠命令
+      commandsMod.invalidate();
+      await commandsMod.exec(fakeGw, { sessionId: 'stored-desktop-1', command: '/status' });
+
+      // 断线重连回放（session.events.since）
+      const gwConn = new GatewayConnection({ host: '127.0.0.1', port: 49999, token: 't' });
+      const replayCalls = [];
+      gwConn.rpc = async (method, params) => { replayCalls.push({ method, params }); return { events: [] }; };
+      await gwConn._fetchSessionReplay('live-desktop-1', 5, gwConn._replayGen);
+
+      const expectedMethods = [
+        'session.create',
+        'session.mutate',
+        'file.attach',
+        'prompt.submit',
+        'approval.respond',
+        'session.steer',
+        'session.interrupt',
+        'session.resume',
+        'slash.exec',
+      ];
+      for (const m of expectedMethods) {
+        const hit = rpcCalls.find((c) => c.method === m);
+        assert.ok(hit, `应调用 ${m}`);
+        assert.strictEqual(hit.params.profile, 'desktop', `${m} 必须携带 profile=desktop，否则 host-gateway 会路由到 default 报 permission_denied`);
+      }
+      assert.strictEqual(replayCalls.length, 1);
+      assert.strictEqual(replayCalls[0].method, 'session.events.since');
+      assert.strictEqual(replayCalls[0].params.profile, 'desktop', 'session.events.since 必须携带 profile=desktop');
+    } finally {
+      profileMod.current = origCurrent;
+    }
+  });
+
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
 
   console.log('\n' + '─'.repeat(56));

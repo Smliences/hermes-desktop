@@ -402,6 +402,8 @@ class GatewayConnection {
     try {
       const sessionEpochBefore = this._replayEpochBySession.get(sid);
       const params = { session_id: sid, last_seen: lastSeen };
+      const curProf = profile.current();
+      if (curProf) params.profile = curProf;
       if (sessionEpochBefore) params.replay_epoch = sessionEpochBefore;
       const result = await this.rpc('session.events.since', params, this._replayTimeoutMs);
       if (this._replayGen !== gen) return;

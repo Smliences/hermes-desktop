@@ -191,7 +191,8 @@ async function exec(gw, { sessionId, command } = {}) {
   if (cmd.length > MAX_COMMAND_LEN) return { ok: false, error: '命令过长' };
   if (!gw) return { ok: false, error: 'gateway 未连接' };
 
-  const run = async (liveId) => gw.rpc('slash.exec', { session_id: liveId, command: cmd }, EXEC_TIMEOUT_MS);
+  const curProf = profile.current();
+  const run = async (liveId) => gw.rpc('slash.exec', { session_id: liveId, command: cmd, ...(curProf ? { profile: curProf } : {}) }, EXEC_TIMEOUT_MS);
 
   try {
     let live = '';
