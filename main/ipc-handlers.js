@@ -546,6 +546,7 @@ function registerIpcHandlers(deps) {
       hermesCommands.invalidate(); // 命令目录按 profile 隔离，切了就作废
       invalidateModelOptionsCache(); // 模型目录按 profile 隔离，切了就作废
       kbPrevStatuses.clear(); // 看板通知状态按 profile 隔离
+      try { hermesPreview.unwatch(); } catch {} // 切 profile 时释放旧工作区的文件监听器
       yamlCfg.rewatch();
       if (!chat.backend || chat.backend.mode !== 'host-gateway') chat.startBackend();
       clearTimeout(warmTimers.plugins); clearTimeout(warmTimers.skills);

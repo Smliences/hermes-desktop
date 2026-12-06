@@ -269,9 +269,16 @@ function boot() {
     return mainWindow;
   }
 
-  // 预览 <webview> 内点击 target="_blank" 链接：留在当前 webview 内跳转，绝不弹出新的 Electron 窗口
+  // 预览 <webview> 安全护栏：target="_blank" 留在当前 webview 内跳转；will-navigate 仅放行 http(s)/about:blank
   app.on('web-contents-created', (_event, contents) => {
     if (!contents || contents.getType() !== 'webview') return;
+    contents.on('will-navigate', (navEvent, navUrl) => {
+      const target = String(navUrl || '');
+      if (target && target !== 'about:blank' && !/^https?:\/\//i.test(target)) {
+        navEvent.preventDefault();
+        log.warn('preview', 'blocked webview navigation', { scheme: target.split(':')[0] || '' });
+      }
+    });
     contents.setWindowOpenHandler(({ url }) => {
       if (/^https?:\/\//i.test(String(url || ''))) {
         try { contents.loadURL(url); } catch {}

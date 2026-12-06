@@ -159,7 +159,9 @@ function markSettingsDirty() {
   if (!dirty) hideUnsavedSettingsBar();
 }
 function toggleSettings(show) {
-  $('#settings-page').hidden = !show;
+  const page = $('#settings-page');
+  const wasOpen = !!(page && !page.hidden);
+  page.hidden = !show;
   hideUnsavedSettingsBar();
   if (show) {
     settingsDraft = {};
@@ -178,7 +180,7 @@ function toggleSettings(show) {
     if (typeof window.closeUiSelects === 'function') window.closeUiSelects();
     if (typeof subscribeCatalog === 'function') subscribeCatalog(null);
     settingsDraft = {};
-    if (typeof applySettings === 'function') applySettings();
+    if (wasOpen && typeof applySettings === 'function') applySettings();
   }
 }
 function requestCloseSettings() {

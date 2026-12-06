@@ -3541,6 +3541,12 @@ async function run() {
     assert.strictEqual(getPv().url, 'https://github.com/', '切回网址页签应恢复 https://github.com/');
     await ctx.closePvTab(urlTabId);
     assert.strictEqual(getPv().filePath, '/tmp/rel.md', '关闭当前页签应自动回落邻近页签');
+
+    // 11. 主进程 <webview> 拦截 will-navigate 非 http(s) 协议 & profile:switch 释放旧 preview watch
+    const mainSrc = fs.readFileSync(path.join(ROOT, 'main/main.js'), 'utf8');
+    const ipcSrc = fs.readFileSync(path.join(ROOT, 'main/ipc-handlers.js'), 'utf8');
+    assert.ok(/contents\.on\('will-navigate'/.test(mainSrc), '主进程 web-contents-created 应拦截 webview will-navigate');
+    assert.ok(/profile:switch[\s\S]{0,1200}hermesPreview\.unwatch\(\)/.test(ipcSrc), 'profile:switch 应释放旧工作区预览监听');
   });
 
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
