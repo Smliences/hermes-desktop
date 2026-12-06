@@ -187,9 +187,24 @@
     0 4px 14px -4px rgba(0, 0, 0, 0.42),
     inset 0 1px 0 rgba(255, 255, 255, calc(var(--lg-rim) * 0.26));
 }
+[data-preset="liquid-glass"] #frame {
+  background:
+    radial-gradient(540px 380px at 8% 4%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 64%),
+    radial-gradient(460px 360px at 14% 94%, rgba(167, 139, 250, 0.14), transparent 62%),
+    radial-gradient(560px 400px at 86% 12%, rgba(56, 189, 248, 0.10), transparent 65%),
+    var(--frame-bg);
+}
+[data-theme="dark"][data-preset="liquid-glass"] #frame {
+  background:
+    radial-gradient(540px 380px at 8% 4%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 62%),
+    radial-gradient(460px 360px at 14% 94%, rgba(139, 92, 246, 0.16), transparent 60%),
+    radial-gradient(560px 400px at 86% 12%, rgba(14, 165, 233, 0.12), transparent 64%),
+    var(--frame-bg);
+}
 [data-preset="liquid-glass"] .new-session-btn,
 [data-preset="liquid-glass"] .sb-item.active,
 [data-preset="liquid-glass"] .sb-item.on,
+[data-preset="liquid-glass"] .sb-menu > .ui-tab-pill,
 [data-preset="liquid-glass"] .ir-btn.active,
 [data-preset="liquid-glass"] .set-nav-item.active,
 [data-preset="liquid-glass"] .pv-tab-pill,
