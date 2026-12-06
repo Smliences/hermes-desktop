@@ -37,14 +37,15 @@ body.rail-resizing iframe { pointer-events: none; }
   #rail-resize::after, #rail-resize::before { transition: none; }
 }
 .rail-head { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px 0 12px; border-bottom: 1px solid var(--line); }
-.rail-tabs { display: flex; gap: 2px; background: var(--fill-2); padding: 2px; border-radius: var(--r-sm); }
+.rail-tabs { position: relative; display: flex; gap: 2px; background: var(--fill-2); padding: 2px; border-radius: var(--r-sm); }
 .rail-tabs .rt {
-  position: relative; display: inline-flex; align-items: center; gap: 5px;
+  position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 5px;
   height: 24px; padding: 0 11px; border: none; background: transparent; color: var(--text-3);
   font: 400 12px/1 var(--sans); border-radius: 6px; cursor: pointer; transition: background .12s, color .12s;
 }
 .rail-tabs .rt:hover { color: var(--text); }
 .rail-tabs .rt.active { background: var(--canvas); color: var(--text); box-shadow: 0 1px 2px #0f111514; }
+.rail-tabs:has(> .ui-tab-pill) .rt.active { background: transparent; box-shadow: none; font-weight: 500; }
 .rail-tabs .rt:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: -2px; }
 .rt-dot {
   width: 6px; height: 6px; border-radius: 50%; background: var(--accent);

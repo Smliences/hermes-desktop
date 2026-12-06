@@ -63,20 +63,26 @@ function kanbanAnyVisible() {
   const page = $('#kanban-page');
   return (!!page && !page.hidden) || railKanbanVisible();
 }
-function setRailTab(tab) {
+function setRailTab(tab, immediatePill) {
+  const prevTab = railTab;
   railTab = tab === 'kanban' ? 'kanban' : 'preview';
+  const dir = prevTab !== railTab ? (railTab === 'kanban' ? 1 : -1) : 0;
   try { localStorage.setItem(RAIL_TAB_KEY, railTab); } catch {}
   document.querySelectorAll('#rail-tabs .rt').forEach((b) => {
     const on = b.dataset.rail === railTab;
     b.classList.toggle('active', on);
     b.setAttribute('aria-selected', String(on));
   });
+  if (typeof syncSlidingPill === 'function') syncSlidingPill($('#rail-tabs'), '.rt.active', !!immediatePill);
   if (railTab === 'preview') {
     const dot = $('#rt-pv-dot');
     if (dot) dot.hidden = true;
   }
   $('#preview-pane').hidden = railTab !== 'preview';
   $('#kanban-pane').hidden = railTab !== 'kanban';
+  if (dir && typeof animateTabPanel === 'function') {
+    animateTabPanel(railTab === 'kanban' ? $('#kanban-pane') : $('#preview-pane'), dir);
+  }
   $('#rail-hint').textContent = railTab === 'kanban'
     ? (KB.error ? '同步失败' : '实时同步')
     : (pv.kind === 'url' ? '远程网页' : (PV_TYPE_LABEL[pv.type] || '本地文件'));
@@ -114,7 +120,7 @@ function toggleRail(force) {
     return;
   }
   rail.hidden = false;
-  setRailTab(railTab);
+  setRailTab(railTab, true);
   if (typeof syncPvTabPill === 'function') syncPvTabPill(true);
   if (pvAvailable() && (pv.kind === 'file' || pv.kind === 'dir') && pv.filePath) {
     api.previewWatch(pv.filePath);
@@ -272,11 +278,16 @@ function renderPreviewViews() {
   $('#pv-views').hidden = false;
   updatePvTools();
 }
-function setPvView(view) {
-  if (!pvViews(pv.type).some(([v]) => v === view)) return;
+async function setPvView(view) {
+  const views = pvViews(pv.type);
+  const prevIdx = views.findIndex(([v]) => v === pv.view);
+  const nextIdx = views.findIndex(([v]) => v === view);
+  if (nextIdx < 0) return;
+  const dir = prevIdx >= 0 && prevIdx !== nextIdx ? (nextIdx > prevIdx ? 1 : -1) : 0;
   pv.view = view;
   renderPreviewViews();
-  renderPreviewContent();
+  await renderPreviewContent();
+  if (dir) animatePvStage(dir);
 }
 function fmtPvBytes(n) {
   const v = Number(n) || 0;

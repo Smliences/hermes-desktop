@@ -89,3 +89,34 @@ document.addEventListener('keydown', (e) => {
     first.focus();
   }
 }, true);
+
+/** 全站统一页签切换方向动效（dir: 1 右/下, -1 左/上; axis: 'x' | 'y'） */
+function animateTabPanel(el, dir, axis) {
+  if (!el || !dir) return;
+  const cls = axis === 'y'
+    ? (dir > 0 ? 'ui-tab-d' : 'ui-tab-u')
+    : (dir > 0 ? 'ui-tab-r' : 'ui-tab-l');
+  el.classList.remove('ui-tab-r', 'ui-tab-l', 'ui-tab-d', 'ui-tab-u');
+  void el.offsetWidth;
+  el.classList.add(cls);
+}
+/** 水平分段条共享滑动胶囊指示器（#rail-tabs 等复用，纯 GPU transform + width） */
+function syncSlidingPill(bar, activeSel, immediate) {
+  if (!bar || bar.hidden || typeof bar.querySelector !== 'function') return;
+  let pill = bar.querySelector('.ui-tab-pill');
+  if (!pill && typeof document !== 'undefined' && typeof document.createElement === 'function') {
+    pill = document.createElement('div');
+    pill.className = 'ui-tab-pill';
+    pill.setAttribute('aria-hidden', 'true');
+    if (typeof bar.prepend === 'function') bar.prepend(pill);
+    else bar.appendChild(pill);
+  }
+  const active = bar.querySelector(activeSel);
+  if (!pill) return;
+  if (!active || !active.offsetWidth) { pill.style.opacity = '0'; return; }
+  if (immediate) pill.style.transition = 'none';
+  pill.style.width = `${active.offsetWidth}px`;
+  pill.style.transform = `translateX(${active.offsetLeft}px)`;
+  pill.style.opacity = '1';
+  if (immediate) { void pill.offsetWidth; pill.style.transition = ''; }
+}

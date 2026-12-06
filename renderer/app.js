@@ -390,13 +390,16 @@ function initFocusRefresh() {
 /* ---------- 对话/轨迹 视图切换 ---------- */
 document.querySelectorAll('.vt').forEach((b) => {
   b.onclick = () => {
+    const prev = state.view;
     state.view = b.dataset.view;
+    const dir = prev !== state.view ? (state.view === 'trace' ? 1 : -1) : 0;
     document.querySelectorAll('.vt').forEach((x) => {
       const on = x === b;
       x.classList.toggle('active', on);
       x.setAttribute('aria-selected', on ? 'true' : 'false');
     });
     renderChat();
+    if (dir && typeof animateTabPanel === 'function') animateTabPanel($('#chat'), dir);
   };
 });
 

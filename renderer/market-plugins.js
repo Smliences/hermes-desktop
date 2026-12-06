@@ -765,9 +765,12 @@ async function mkCheckUpdates() {
 function mkSwitchKind(kind) {
   if (kind !== 'skills' && kind !== 'plugins') return;
   if (mk.busy) { toast('还有命令在执行，请稍候', 1800); return; }
+  const prevKind = mk.kind;
+  const dir = prevKind && prevKind !== kind ? (kind === 'skills' ? 1 : -1) : 0;
   mk.kind = kind; mk.confirm = null; mk.armed.clear(); mk.expanded.clear(); mk.inspect.clear();
   mk.updates.clear();
   document.querySelectorAll('.mk-tab').forEach((b) => b.classList.toggle('active', b.dataset.kind === kind));
+  if (dir && typeof animateTabPanel === 'function') animateTabPanel($('#mk-results'), dir);
   $('#mk-source').hidden = kind !== 'skills';
   $('#mk-check-updates').hidden = kind !== 'plugins';
   $('#mk-source-note').textContent = kind === 'plugins'
