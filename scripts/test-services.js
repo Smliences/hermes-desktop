@@ -3384,6 +3384,23 @@ async function run() {
     assert.strictEqual(rw.url, wiki, '平衡括号 URL 不应被截断尾括号');
     const wrapped = pvSvc.resolveLocal(`(${wiki})`);
     assert.strictEqual(wrapped.ok, false, '未剥前导 ( 的串不是合法 URL');
+    // 目录支持：resolveLocal 返回 kind=dir，readText 拒绝目录，listDir 正确排序并拦截指向 .env 的符号链接
+    const subDir = path.join(pvDir, 'sub');
+    fs.mkdirSync(subDir, { recursive: true });
+    fs.writeFileSync(path.join(pvDir, 'readme.md'), '# hi');
+    const rd = pvSvc.resolveLocal(pvDir);
+    assert.strictEqual(rd.ok, true);
+    assert.strictEqual(rd.kind, 'dir');
+    assert.strictEqual(rd.type, 'dir');
+    assert.strictEqual(pvSvc.readText(pvDir).ok, false, 'readText 不得读取目录');
+    const ld = pvSvc.listDir(pvDir);
+    assert.strictEqual(ld.ok, true);
+    assert.strictEqual(ld.entries[0].isDir, true, '目录应排在文件前面');
+    assert.strictEqual(ld.entries[0].name, 'sub');
+    const mdItem = ld.entries.find((e) => e.name === 'readme.md');
+    assert.ok(mdItem && mdItem.previewable === true && mdItem.type === 'doc', '白名单文件应标记可预览');
+    const sneakItem = ld.entries.find((e) => e.name === 'sneaky.txt');
+    assert.ok(sneakItem && sneakItem.previewable === false, '指向 .env 的符号链接应标记不可预览');
   });
 
   await t('renderer/preview/preview.js：iframe 切离卸载 / #hash 刷新 / CSV BOM+多列 / 相对路径跟随 / Markdown #anchor / 图片错误 / 自动刷新状态', async () => {

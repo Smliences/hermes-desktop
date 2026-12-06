@@ -190,6 +190,35 @@ body.rail-resizing iframe { pointer-events: none; }
 .pv-recent-item:hover { background: var(--fill-3); color: var(--text); }
 .pv-recent-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pv-recent-type { flex-shrink: 0; font: 400 10px/1 var(--mono); color: var(--caption); }
+.pv-dir-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding-bottom: 10px; margin-bottom: 8px; border-bottom: 1px solid var(--line);
+}
+.pv-dir-up {
+  height: 24px; padding: 0 9px; border: 1px solid var(--line-2); border-radius: var(--r-xs);
+  background: var(--canvas); color: var(--text-2); cursor: pointer; font: 400 11px/1 var(--sans);
+  transition: background .12s, color .12s;
+}
+.pv-dir-up:hover { background: var(--fill-3); color: var(--text); }
+.pv-dir-up:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: -1px; }
+.pv-dir-stat { font: 400 11px/1.4 var(--mono); color: var(--caption); margin-left: auto; }
+.pv-dir-empty { padding: 28px 12px; text-align: center; color: var(--caption); font-size: 12px; }
+.pv-dir-list { display: flex; flex-direction: column; gap: 2px; }
+.pv-dir-item {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 28px;
+  padding: 4px 8px; border: 0; border-radius: var(--r-xs);
+  background: transparent; color: var(--text-2); text-align: left;
+  font: 400 12px/1.4 var(--sans);
+}
+button.pv-dir-item { cursor: pointer; transition: background .12s, color .12s; }
+button.pv-dir-item:hover { background: var(--fill-2); color: var(--text); }
+button.pv-dir-item:focus-visible { outline: 1.5px solid var(--glass-focus-border); outline-offset: -2px; }
+.pv-dir-item.is-dir .pv-dir-name { color: var(--text); font-weight: 500; }
+.pv-dir-item.is-dim { opacity: .55; cursor: default; }
+.pv-dir-ico { flex-shrink: 0; width: 14px; text-align: center; color: var(--caption); font-size: 11px; }
+.pv-dir-item.is-dir .pv-dir-ico { color: var(--accent); }
+.pv-dir-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-dir-meta { flex-shrink: 0; font: 400 10.5px/1 var(--mono); color: var(--caption); }
 
 /* ══════════ 右侧 rail：看板速览 ══════════
    400px 放不下五列等分，所以做成一屏速览，三层信息：

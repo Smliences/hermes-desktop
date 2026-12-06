@@ -12,8 +12,8 @@ const pv = {
 };
 // 只看通道是否存在：浏览器 Demo 桥也实现了预览，别用 hasNative 把它挡在门外
 const pvAvailable = () => typeof api.previewResolve === 'function';
-const PV_TYPE_LABEL = { url: '远程网页', web: '网页', pdf: 'PDF', image: '图片', doc: '文档', table: '表格' };
-/** 每种类型可用的视图：render=原生渲染，source=原始文本，table=表格解析。 */
+const PV_TYPE_LABEL = { url: '远程网页', web: '网页', pdf: 'PDF', image: '图片', doc: '文档', table: '表格', dir: '目录' };
+/** 每种类型可用的视图：render=原生渲染，source=原始文本，table=表格解析，dir=目录浏览。 */
 const PV_VIEWS = {
   url: [['render', '网页']],
   web: [['render', '渲染'], ['source', '源码']],
@@ -21,6 +21,7 @@ const PV_VIEWS = {
   image: [['render', '图片']],
   doc: [['render', '渲染'], ['source', '源码']],
   table: [['table', '表格'], ['source', '源码']],
+  dir: [['dir', '目录']],
 };
 const pvViews = (type) => PV_VIEWS[type] || [['render', '渲染']];
 const pvBaseDir = () => (activeTab() && activeTab().cwd) || pv.baseDir || undefined;
@@ -105,7 +106,7 @@ function toggleRail(force) {
   }
   rail.hidden = false;
   setRailTab(railTab);
-  if (pvAvailable() && pv.kind === 'file' && pv.filePath) {
+  if (pvAvailable() && (pv.kind === 'file' || pv.kind === 'dir') && pv.filePath) {
     api.previewWatch(pv.filePath);
   }
 }
@@ -243,8 +244,68 @@ function setPvView(view) {
   renderPreviewViews();
   renderPreviewContent();
 }
+function fmtPvBytes(n) {
+  const v = Number(n) || 0;
+  if (v < 1024) return `${v} B`;
+  if (v < 1024 * 1024) return `${(v / 1024).toFixed(1)} KB`;
+  return `${(v / (1024 * 1024)).toFixed(1)} MB`;
+}
+function pvDirHtml(data) {
+  const entries = Array.isArray(data && data.entries) ? data.entries : [];
+  const dirs = entries.filter((e) => e.isDir).length;
+  const files = entries.length - dirs;
+  const upBtn = data && data.parentDir
+    ? `<button class="pv-dir-up" type="button" data-pv-dir-open="${esc(data.parentDir)}" title="${esc(data.parentDir)}">↑ 上级目录</button>`
+    : '';
+  const summary = `${dirs} 个目录 · ${files} 个文件` + (data && data.truncated ? `（共 ${data.total} 项，仅显示前 ${entries.length} 项）` : '');
+  const head = `<div class="pv-dir-head">${upBtn}<span class="pv-dir-stat">${esc(summary)}</span></div>`;
+  if (!entries.length) return head + '<div class="pv-dir-empty">目录为空</div>';
+  const rows = entries.map((e) => {
+    const ico = e.isDir ? '▸' : (e.previewable ? '◇' : '·');
+    const meta = e.isDir
+      ? '目录'
+      : (e.previewable ? `${PV_TYPE_LABEL[e.type] || e.ext.slice(1) || '文件'} · ${fmtPvBytes(e.size)}` : `${e.ext ? e.ext.slice(1) : '文件'} · 不支持预览`);
+    if (e.isDir || e.previewable) {
+      return `<button class="pv-dir-item${e.isDir ? ' is-dir' : ''}" type="button" data-pv-dir-open="${esc(e.path)}" title="${esc(e.path)}">` +
+        `<span class="pv-dir-ico" aria-hidden="true">${ico}</span>` +
+        `<span class="pv-dir-name">${esc(e.name)}</span>` +
+        `<span class="pv-dir-meta">${esc(meta)}</span>` +
+        `</button>`;
+    }
+    return `<div class="pv-dir-item is-dim" title="${esc(e.path)}">` +
+      `<span class="pv-dir-ico" aria-hidden="true">${ico}</span>` +
+      `<span class="pv-dir-name">${esc(e.name)}</span>` +
+      `<span class="pv-dir-meta">${esc(meta)}</span>` +
+      `</div>`;
+  }).join('');
+  return head + `<div class="pv-dir-list">${rows}</div>`;
+}
 async function renderPreviewContent() {
   updatePvTools();
+  if (pv.type === 'dir') {
+    if (typeof api.previewListDir !== 'function') {
+      pvState('此环境不支持目录浏览', true);
+      return false;
+    }
+    const seq = ++pvReadSeq;
+    const targetPath = pv.filePath;
+    let r;
+    try { r = await api.previewListDir(targetPath); }
+    catch (err) {
+      if (seq !== pvReadSeq || pv.filePath !== targetPath) return false;
+      pvState('读取目录失败：' + String((err && err.message) || err), true);
+      return false;
+    }
+    if (seq !== pvReadSeq || pv.filePath !== targetPath) return false;
+    if (!r || !r.ok) {
+      pvState((r && r.error) || '读取目录失败', true);
+      return false;
+    }
+    pvShow('#pv-doc');
+    $('#pv-doc').innerHTML = pvDirHtml(r);
+    pvState(`${r.total} 项`);
+    return true;
+  }
   // 文本视图要读原文；iframe / img 类型完全不碰内容，只给 URL
   if (pv.view === 'source' || pv.view === 'table' || pv.type === 'doc') {
     const res = await pvReadText();
@@ -271,7 +332,9 @@ async function renderPreviewContent() {
 async function setPreview(res) {
   if (!res || !res.ok) { pvState((res && res.error) || '加载失败', true); return false; }
   const isFile = res.kind === 'file';
-  const target = isFile ? res.filePath : res.url;
+  const isDir = res.kind === 'dir';
+  const isLocal = isFile || isDir;
+  const target = isLocal ? res.filePath : res.url;
   if (!pvHistory.navigating && target && pvHistory.stack[pvHistory.idx] !== target) {
     pvHistory.stack = pvHistory.stack.slice(0, pvHistory.idx + 1);
     pvHistory.stack.push(target);
@@ -279,12 +342,12 @@ async function setPreview(res) {
     pvHistory.idx = pvHistory.stack.length - 1;
   }
   pv.url = res.url; pv.filePath = res.filePath || ''; pv.label = res.label || '';
-  pv.kind = res.kind; pv.type = res.type || (isFile ? 'web' : 'url');
+  pv.kind = res.kind; pv.type = res.type || (isDir ? 'dir' : (isFile ? 'web' : 'url'));
   pv.ext = res.ext || ''; pv.baseDir = res.baseDir || pv.baseDir;
   pv.srcdoc = res.srcdoc || '';
   pv.text = ''; pv.textLoadedFor = ''; pv.view = ''; pv.imgActual = false;
   $('#pv-path').value = target;
-  pvState(isFile ? (pv.type === 'web' ? '已加载（沙箱模式）' : '已加载') : '网页预览');
+  pvState(isDir ? '目录浏览' : (isFile ? (pv.type === 'web' ? '已加载（沙箱模式）' : '已加载') : '网页预览'));
   updatePvNavBtns();
   pushPvRecent({ target, label: res.label, type: pv.type });
   // 用户正在 rail 里看看板时，别把页签抢回预览：内容照常备好，切回来就是最新的
@@ -297,7 +360,7 @@ async function setPreview(res) {
   renderPreviewViews();
   await renderPreviewContent();
   if (!pvAvailable()) return true;
-  if (isFile) await api.previewWatch(res.filePath);
+  if (isLocal) await api.previewWatch(res.filePath);
   else await api.previewUnwatch();
   return true;
 }
@@ -447,6 +510,12 @@ $('#pv-img').addEventListener('error', () => {
   if (pv.type === 'image' && pv.url) pvState('图片加载失败', true);
 });
 $('#pv-doc').addEventListener('click', async (e) => {
+  const dirBtn = e.target.closest && e.target.closest('[data-pv-dir-open]');
+  if (dirBtn) {
+    const target = dirBtn.dataset.pvDirOpen;
+    if (target) loadPreviewInput(target);
+    return;
+  }
   const a = e.target.closest && e.target.closest('a[href]');
   if (!a) return;
   const href = String(a.getAttribute('href') || '').trim();

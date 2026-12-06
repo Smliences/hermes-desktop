@@ -270,12 +270,13 @@ function registerIpcHandlers(deps) {
   handle('preview:resolve', (_e, input, baseDir) => hermesPreview.resolveLocal(input, baseDir));
   // 文本类才开放内容读取，白名单与 512KB 上限在 hermes-preview 里二次校验
   handle('preview:read', (_e, input, baseDir) => hermesPreview.readText(input, baseDir));
+  handle('preview:list-dir', (_e, input, baseDir) => hermesPreview.listDir(input, baseDir));
   handle('preview:pick', async () => {
     const win = getMainWindow();
     const allExts = Array.from(hermesPreview.EXTS, (ext) => ext.replace(/^\./, ''));
     const r = await dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, {
-      title: '选择要预览的文件',
-      properties: ['openFile'],
+      title: '选择要预览的文件或目录',
+      properties: ['openFile', 'openDirectory'],
       // macOS NSOpenPanel 默认只启用 filters[0] 且隐藏格式下拉菜单，
       // 因此把「支持预览的文件」合集放第一位，保证所有白名单类型立即可选，同时仍不开放 '*'
       filters: [
