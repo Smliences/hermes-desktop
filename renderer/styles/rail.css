@@ -11,7 +11,7 @@
    默认完全透明不抢层级，hover / 键盘焦点 / 拖拽时才亮起陶土细线与中部抓握点。 */
 #rail-resize {
   position: absolute; left: 0; top: 0; width: 8px; height: 100%;
-  cursor: col-resize; z-index: 30; -webkit-app-region: no-drag;
+  cursor: col-resize; z-index: var(--z-resize); -webkit-app-region: no-drag;
   touch-action: none;
 }
 #rail-resize::after {

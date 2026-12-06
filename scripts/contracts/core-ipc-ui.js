@@ -179,7 +179,7 @@ module.exports = function runSuite(ctx) {
     assert.ok(appSrc.includes('技能安装没有停用 / 依赖开关'), '技能确认卡缺少真实权限说明');
     assert.ok(appSrc.includes('hermes skills install ${esc(it.id)} --yes'), '技能确认卡未展示实际命令');
     assert.ok(appSrc.includes('const confirmNote = isPlugin'), '风险提示未按类别区分');
-    assert.ok(cssSrc.includes('.mk-perm code { font: 400 10.5px/1.4 var(--mono); color: var(--green); min-width: 0; overflow-wrap: anywhere; }'),
+    assert.ok(cssSrc.includes('.mk-perm code { font: 400 10.5px/1.4 var(--mono); color: var(--green-text); min-width: 0; overflow-wrap: anywhere; }'),
       '长命令需要可换行，否则确认卡会横向溢出');
   });
   t('只读更新检查通道两端齐备且技能页不暴露不可靠解析', () => {

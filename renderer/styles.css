@@ -18,6 +18,15 @@
   --r-xs: 5px; --r-sm: 8px; --r-md: 10px; --r-lg: 14px; --r-xl: 18px; --r-2xl: 20px;
   --ease: cubic-bezier(0.2, 0, 0, 1);
 
+  /* 统一 z-index 层叠阶梯 */
+  --z-base: 0;
+  --z-sticky: 10;
+  --z-resize: 30;
+  --z-menu: 200;
+  --z-popover: 1000;
+  --z-modal: 1100;
+  --z-toast: 1200;
+
   /* 字体：现代无衬线 UI 与标题 + 等宽代码 */
   --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
@@ -32,8 +41,8 @@
   --card-shadow: 0 4px 20px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.04);
   --text: #16181d;        /* 深炭黑正文 */
   --text-2: #4b5263;
-  --text-3: #788092;
-  --caption: #71788a;     /* WCAG AA >= 4.5:1 */
+  --text-3: #646973;      /* WCAG AA >= 4.5:1（白底 5.51 / 侧栏 4.78） */
+  --caption: #686b72;     /* WCAG AA >= 4.5:1（白底 5.34 / 侧栏 4.63） */
   --line: rgba(15, 23, 42, 0.07);        /* 极细发丝分割线 */
   --line-2: rgba(15, 23, 42, 0.12);      /* 控件发丝描边 */
   --hover: rgba(15, 23, 42, 0.045);
@@ -48,6 +57,7 @@
   --red: #dc2626;
   --red-soft: #fef2f2;
   --green: #16a34a;
+  --green-text: #15803d;  /* 绿色文字/胶囊专用（白底 5.02:1，AA） */
   --yellow: #b45309;
   --sidebar-fill: #eceff4;
   --nav-hover: rgba(15, 23, 42, 0.055);
@@ -55,7 +65,7 @@
   --nav-active-border: rgba(15, 23, 42, 0.075);
   --nav-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88);
   --bubble: #f1f3f7;      /* 用户消息：柔和中性浅灰气泡 */
-  --meta-fg: #71788a;
+  --meta-fg: #686b72;
   --meta-line: rgba(15, 23, 42, 0.06);
   --elev-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 12px rgba(15, 23, 42, 0.06);
   --elev: 0 4px 12px rgba(15, 23, 42, 0.08), 0 16px 36px rgba(15, 23, 42, 0.12);
@@ -115,6 +125,7 @@
   --red: #f87171;
   --red-soft: rgba(248, 113, 113, 0.18);
   --green: #4ade80;
+  --green-text: #4ade80;
   --yellow: #fbbf24;
   --sidebar-fill: #15161b; /* 融入底托的深石墨侧栏 */
   --nav-hover: rgba(255, 255, 255, 0.06);
@@ -230,7 +241,7 @@ input, textarea { font-family: var(--sans); }
 /* 右缘拖拽调宽手柄（覆盖整高；悬停/焦点/拖拽时显示 2px 指示线） */
 #sb-resize {
   position: absolute; top: 0; right: 0; width: 6px; height: 100%;
-  cursor: col-resize; z-index: 30; -webkit-app-region: no-drag; touch-action: none;
+  cursor: col-resize; z-index: var(--z-resize); -webkit-app-region: no-drag; touch-action: none;
 }
 #sb-resize::after {
   content: ''; position: absolute; right: 0; top: 0; width: 2px; height: 100%;
@@ -437,7 +448,7 @@ body.resizing iframe { pointer-events: none; }
   background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
 #session-list .s-ptoggle:hover { color: var(--text); }
-#session-list .s-ptoggle:focus-visible { outline: none; }
+#session-list .s-ptoggle:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--glass-focus-border); }
 /* 折叠箭头常占位只淡出，展开时悬停才显形 —— 避免文字左右跳 */
 #session-list .s-pcaret {
   width: 10px; height: 10px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
@@ -476,7 +487,7 @@ body.resizing iframe { pointer-events: none; }
 
 /* 会话操作菜单（固定在视口坐标，跟随 ⋯ 按钮） */
 .session-menu {
-  position: fixed; z-index: 220; width: 172px; padding: 5px;
+  position: fixed; z-index: calc(var(--z-menu) + 20); width: 172px; padding: 5px;
   background: var(--canvas); border: 1px solid var(--line-2); border-radius: var(--r-md);
   box-shadow: var(--elev); display: flex; flex-direction: column; gap: 1px;
   max-height: min(360px, 66vh); overflow-y: auto;
@@ -493,7 +504,7 @@ body.resizing iframe { pointer-events: none; }
 
 /* 会话空间浮层（贴在侧栏底部、齿轮上方） */
 .storage-pop {
-  position: absolute; left: 10px; right: 10px; bottom: 52px; z-index: 30;
+  position: absolute; left: 10px; right: 10px; bottom: 52px; z-index: var(--z-resize);
   background: var(--canvas); border: 1px solid var(--line-2); border-radius: var(--r-md);
   box-shadow: var(--elev); padding: 12px 13px;
 }

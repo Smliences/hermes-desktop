@@ -423,10 +423,10 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
   box-shadow: var(--glass-card-shadow-hover);
 }
 .gw-card-actions button:hover { color: var(--blue-text); }
-.gw-badge.ok { color: var(--green); background: color-mix(in srgb, var(--green) 11%, transparent); border-color: color-mix(in srgb, var(--green) 30%, transparent); }
+.gw-badge.ok { color: var(--green-text); background: color-mix(in srgb, var(--green) 11%, transparent); border-color: color-mix(in srgb, var(--green) 30%, transparent); }
 .gw-badge.part { color: var(--yellow); background: color-mix(in srgb, var(--yellow) 12%, transparent); border-color: color-mix(in srgb, var(--yellow) 30%, transparent); }
 .gw-badge.off { color: var(--red); background: var(--red-soft); border-color: color-mix(in srgb, var(--red) 26%, transparent); }
-.gw-env-keys code.present { background: color-mix(in srgb, var(--green) 11%, transparent); color: var(--green); }
+.gw-env-keys code.present { background: color-mix(in srgb, var(--green) 11%, transparent); color: var(--green-text); }
 .gw-prof-card.current { border-color: var(--accent); background: var(--blue-soft); }
 .gw-prof-badge { background: var(--blue); }
 .gw-prof-badge.dim { background: var(--fill-3); color: var(--text-3); }
@@ -454,7 +454,7 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
   box-shadow: var(--glass-card-shadow-hover);
 }
 .cat-card.off { opacity: .62; }
-.cat-badge.ok { color: var(--green); background: color-mix(in srgb, var(--green) 11%, transparent); border-color: color-mix(in srgb, var(--green) 28%, transparent); }
+.cat-badge.ok { color: var(--green-text); background: color-mix(in srgb, var(--green) 11%, transparent); border-color: color-mix(in srgb, var(--green) 28%, transparent); }
 .cat-badge.off { color: var(--text-3); background: var(--fill-2); border-color: var(--line-2); }
 .cat-tag, .mk-trust { border-color: var(--line-2); color: var(--text-3); }
 .cat-card.expanded .cat-foot span { color: var(--blue-text); }
@@ -476,7 +476,7 @@ button:active:not(:disabled) { filter: brightness(.96); transform: scale(.97); }
 .mk-skel { background: var(--fill-2); border-color: var(--line); }
 .mk-skel span { background: var(--fill-3); }
 .plg-switch { background: var(--fill-3); }
-.plg-switch::after { background: var(--canvas); box-shadow: 0 1px 2px #14141333; }
+.plg-switch::after { background: var(--on-blue); box-shadow: 0 1px 2px color-mix(in srgb, var(--n-1000) 20%, transparent); }
 .plg-switch.on { background: var(--blue); }
 /* 交互修复：开关点击热区向外扩展 8px，不改变视觉尺寸与布局 */
 .plg-switch::before { content: ''; position: absolute; inset: -8px; }
